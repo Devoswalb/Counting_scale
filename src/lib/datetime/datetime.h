@@ -40,6 +40,26 @@ void datetime_from_epoch(uint32_t epoch, DateTime *out);
 bool datetime_parse_date(const char *text, DateTime *dt);
 bool datetime_parse_time(const char *text, DateTime *dt);
 
+// "YYYY-MM-DD HH:MM" o "YYYY-MM-DD HH:MM:SS" (fecha y hora a la vez).
+bool datetime_parse_datetime(const char *text, DateTime *dt);
+
+typedef enum
+{
+    DT_FIELD_YEAR = 0,
+    DT_FIELD_MONTH,
+    DT_FIELD_DAY,
+    DT_FIELD_HOUR,
+    DT_FIELD_MINUTE,
+    DT_FIELD_SECOND,
+    DT_FIELD_COUNT
+} DateTimeField;
+
+// Cambia un campo. Al cambiar año o mes, el día se recorta al último día
+// del mes si hace falta (31 de enero -> febrero = 28/29). Un día que no
+// existe en el mes actual se rechaza. Solo modifica `dt` si tiene éxito.
+bool datetime_set_field(DateTime *dt, DateTimeField field, int32_t value);
+int32_t datetime_get_field(const DateTime *dt, DateTimeField field);
+
 // "YYYY-MM-DD HH:MM:SS"
 void datetime_format(const DateTime *dt, char *out, size_t size);
 

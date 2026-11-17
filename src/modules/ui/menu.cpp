@@ -101,6 +101,19 @@ void menu_input(MenuInputEvent ev)
 
             edit_value = menu_get_current_value(&item);
 
+            // Partir de un valor dentro del rango (p. ej. año 2000 si el
+            // reloj no está ajustado y el valor leído es 0).
+            const DomainCapabilities *caps = get_domain_caps(menu_item_get_domain(&item));
+            const ParamType param = menu_item_get_param(&item);
+            if (caps && param < PARAM_COUNT && caps->param_ranges[param].has_range)
+            {
+                const ParamRange &range = caps->param_ranges[param];
+                if (edit_value < range.min)
+                    edit_value = range.min;
+                if (edit_value > range.max)
+                    edit_value = range.max;
+            }
+
             state = MENU_STATE_EDIT;
 
             Console_Print(MSG_LOG, "EDIT %ld", edit_value);

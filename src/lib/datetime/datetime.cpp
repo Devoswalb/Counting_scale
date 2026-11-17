@@ -145,6 +145,107 @@ bool datetime_parse_time(const char *text, DateTime *dt)
     return true;
 }
 
+bool datetime_parse_datetime(const char *text, DateTime *dt)
+{
+    // "YYYY-MM-DD" + ' ' + "HH:MM[:SS]"
+    if (!text || !dt || text[0] == '\0')
+        return false;
+
+    char date[11];
+    for (uint8_t i = 0; i < 10; i++)
+    {
+        if (text[i] == '\0')
+            return false;
+        date[i] = text[i];
+    }
+    date[10] = '\0';
+    if (text[10] != ' ')
+        return false;
+
+    DateTime candidate = *dt;
+    if (!datetime_parse_date(date, &candidate) ||
+        !datetime_parse_time(text + 11, &candidate))
+        return false;
+
+    *dt = candidate;
+    return true;
+}
+
+bool datetime_set_field(DateTime *dt, DateTimeField field, int32_t value)
+{
+    if (!dt)
+        return false;
+
+    DateTime c = *dt;
+    switch (field)
+    {
+    case DT_FIELD_YEAR:
+        if (value < DATETIME_MIN_YEAR || value > DATETIME_MAX_YEAR)
+            return false;
+        c.year = static_cast<uint16_t>(value);
+        break;
+    case DT_FIELD_MONTH:
+        if (value < 1 || value > 12)
+            return false;
+        c.month = static_cast<uint8_t>(value);
+        break;
+    case DT_FIELD_DAY:
+        if (value < 1 || value > datetime_days_in_month(c.year, c.month))
+            return false;
+        c.day = static_cast<uint8_t>(value);
+        break;
+    case DT_FIELD_HOUR:
+        if (value < 0 || value > 23)
+            return false;
+        c.hour = static_cast<uint8_t>(value);
+        break;
+    case DT_FIELD_MINUTE:
+        if (value < 0 || value > 59)
+            return false;
+        c.minute = static_cast<uint8_t>(value);
+        break;
+    case DT_FIELD_SECOND:
+        if (value < 0 || value > 59)
+            return false;
+        c.second = static_cast<uint8_t>(value);
+        break;
+    default:
+        return false;
+    }
+
+    // Recortar el día al cambiar de año o mes.
+    const uint8_t last = datetime_days_in_month(c.year, c.month);
+    if (c.day > last)
+        c.day = last;
+
+    if (!datetime_is_valid(&c))
+        return false;
+
+    *dt = c;
+    return true;
+}
+
+int32_t datetime_get_field(const DateTime *dt, DateTimeField field)
+{
+    switch (field)
+    {
+    case DT_FIELD_YEAR:
+        return dt->year;
+    case DT_FIELD_MONTH:
+        return dt->month;
+    case DT_FIELD_DAY:
+        return dt->day;
+    case DT_FIELD_HOUR:
+        return dt->hour;
+    case DT_FIELD_MINUTE:
+        return dt->minute;
+    case DT_FIELD_SECOND:
+        return dt->second;
+    default:
+        return -1;
+    }
+}
+
 void datetime_format(const DateTime *dt, char *out, size_t size)
 {
     snprintf(out, size, "%04u-%02u-%02u %02u:%02u:%02u",

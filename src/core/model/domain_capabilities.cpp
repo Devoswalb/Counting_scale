@@ -3,6 +3,7 @@
 #include "domain_capabilities.h"
 #include "core/model/bitmask.h"
 #include "config/machine_config.h"
+#include "lib/datetime/datetime.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
@@ -97,11 +98,30 @@ static const DomainCapabilities domain_table[] =
          },
          {
             .domain = DOMAIN_CLOCK,
-            .supported_params_mask = 0,
+            .supported_params_mask =
+            BIT32(PARAM_YEAR) |
+            BIT32(PARAM_MONTH) |
+            BIT32(PARAM_DAY) |
+            BIT32(PARAM_HOUR) |
+            BIT32(PARAM_MINUTE) |
+            BIT32(PARAM_SECOND),
             .supported_cmds_mask =
             BIT32(EVT_SET) |
             BIT32(EVT_GET),
-            .param_ranges = {0, 0, false},
+            // El día se valida contra el mes en el dominio (28..31).
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = PARAM_UNUSED,
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = PARAM_UNUSED,
+                [PARAM_TIME] = PARAM_UNUSED,
+                [PARAM_YEAR] = {.min = DATETIME_MIN_YEAR, .max = DATETIME_MAX_YEAR, .max_step = 1, .has_range = true},
+                [PARAM_MONTH] = {.min = 1, .max = 12, .max_step = 1, .has_range = true},
+                [PARAM_DAY] = {.min = 1, .max = 31, .max_step = 1, .has_range = true},
+                [PARAM_HOUR] = {.min = 0, .max = 23, .max_step = 1, .has_range = true},
+                [PARAM_MINUTE] = {.min = 0, .max = 59, .max_step = 5, .has_range = true},
+                [PARAM_SECOND] = {.min = 0, .max = 59, .max_step = 5, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}
          },
 };

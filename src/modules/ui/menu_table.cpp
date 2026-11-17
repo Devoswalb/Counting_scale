@@ -34,6 +34,13 @@ const char label_led_state2[] PROGMEM = "Estado 2";
 const char label_led_state0[] PROGMEM = "Led OFF";
 const char label_led_time[] PROGMEM = "Time";
 const char label_led_duty[] PROGMEM = "Duty";
+const char label_clock[] PROGMEM = "Clock";
+const char label_year[] PROGMEM = "Year";
+const char label_month[] PROGMEM = "Month";
+const char label_day[] PROGMEM = "Day";
+const char label_hour[] PROGMEM = "Hour";
+const char label_minute[] PROGMEM = "Minute";
+const char label_second[] PROGMEM = "Second";
 
 const MenuItem menu_table[] PROGMEM =
     {
@@ -54,6 +61,16 @@ const MenuItem menu_table[] PROGMEM =
         {11, 1, MENU_ITEM_PARAM, label_led_time, unit_ms, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_LED), TOK_NUM(0),TOK_PARAM(PARAM_TIME),TOK_NUM(0)}},
         {13, 1, MENU_ITEM_PARAM, label_led_duty, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_LED), TOK_NUM(0),TOK_PARAM(PARAM_DUTY),TOK_NUM(0)}},
         {12, 1, MENU_ITEM_BACK, label_back},
+
+        // Reloj: cada campo se aplica al confirmar (SET CLOCK 0 <campo> <valor>)
+        {14, 255, MENU_ITEM_SUBMENU, label_clock},
+        {15, 14, MENU_ITEM_PARAM, label_year, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_YEAR), TOK_NUM(0)}},
+        {16, 14, MENU_ITEM_PARAM, label_month, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_MONTH), TOK_NUM(0)}},
+        {17, 14, MENU_ITEM_PARAM, label_day, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_DAY), TOK_NUM(0)}},
+        {18, 14, MENU_ITEM_PARAM, label_hour, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_HOUR), TOK_NUM(0)}},
+        {19, 14, MENU_ITEM_PARAM, label_minute, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_MINUTE), TOK_NUM(0)}},
+        {20, 14, MENU_ITEM_PARAM, label_second, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_SECOND), TOK_NUM(0)}},
+        {21, 14, MENU_ITEM_BACK, label_back},
 };
 
 const uint8_t menu_table_size = sizeof(menu_table) / sizeof(MenuItem);

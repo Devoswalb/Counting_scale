@@ -519,6 +519,68 @@ static void test_datetime()
     check(!datetime_from_rtc_regs(feb30, &decoded, nullptr), "30 de febrero rechazado");
     uint8_t blank[DATETIME_RTC_REG_COUNT] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     check(!datetime_from_rtc_regs(blank, &decoded, nullptr), "registros sin inicializar rechazados");
+
+    // Fecha y hora a la vez
+    DateTime both = {2026, 1, 1, 0, 0, 0};
+    check(datetime_parse_datetime("2026-11-16 22:45", &both) && both.year == 2026 &&
+              both.month == 11 && both.day == 16 && both.hour == 22 && both.minute == 45 &&
+              both.second == 0,
+          "YYYY-MM-DD HH:MM");
+    check(datetime_parse_datetime("2024-02-29 23:59:59", &both) && both.day == 29 && both.second == 59,
+          "YYYY-MM-DD HH:MM:SS");
+    const DateTime both_before = both;
+    const char *bad_both[] = {"2026-11-16", "2026-11-16  22:45", "2026-11-1622:45",
+                              "2023-02-29 10:00", "2026-11-16 24:00", "2026-11", ""};
+    for (const char *text : bad_both)
+        check(!datetime_parse_datetime(text, &both) && same_datetime(both, both_before), text);
+
+    // Ajuste por campo (menú y SET CLOCK 0 <campo> <valor>)
+    DateTime f = {2024, 1, 31, 10, 20, 30};
+    check(datetime_set_field(&f, DT_FIELD_MONTH, 2) && f.month == 2 && f.day == 29,
+          "31 de enero -> febrero bisiesto recorta a 29");
+    check(datetime_set_field(&f, DT_FIELD_YEAR, 2025) && f.year == 2025 && f.day == 28,
+          "29 de febrero -> año no bisiesto recorta a 28");
+    check(!datetime_set_field(&f, DT_FIELD_DAY, 29) && f.day == 28, "día inexistente rechazado");
+    check(datetime_set_field(&f, DT_FIELD_DAY, 1) && f.day == 1, "día válido");
+    check(datetime_set_field(&f, DT_FIELD_HOUR, 23) && f.hour == 23, "hora válida");
+    check(datetime_set_field(&f, DT_FIELD_MINUTE, 0) && f.minute == 0, "minuto válido");
+    check(datetime_set_field(&f, DT_FIELD_SECOND, 59) && f.second == 59, "segundo válido");
+    const DateTime f_before = f;
+    struct FieldCase
+    {
+        DateTimeField field;
+        int32_t value;
+    };
+    const FieldCase bad_fields[] = {
+        {DT_FIELD_YEAR, 1999}, {DT_FIELD_YEAR, 2100}, {DT_FIELD_MONTH, 0}, {DT_FIELD_MONTH, 13},
+        {DT_FIELD_DAY, 0}, {DT_FIELD_HOUR, -1}, {DT_FIELD_HOUR, 24}, {DT_FIELD_MINUTE, 60},
+        {DT_FIELD_SECOND, -1}, {DT_FIELD_SECOND, 60}, {DT_FIELD_COUNT, 1},
+    };
+    for (const FieldCase &c : bad_fields)
+        check(!datetime_set_field(&f, c.field, c.value) && same_datetime(f, f_before),
+              "campo fuera de rango no modifica la fecha");
+    check(datetime_get_field(&f, DT_FIELD_YEAR) == 2025 && datetime_get_field(&f, DT_FIELD_SECOND) == 59,
+          "lectura de campos");
+
+    // Lenguaje de comandos: SET CLOCK 0 HOUR 14
+    char raw[5][32] = {"set", "clock", "0", "hour", "14"};
+    Token typed[5] = {};
+    Event event = {};
+    check(classify_tokens(raw, 5, typed) == 0, "clasificar SET CLOCK 0 HOUR 14");
+    check(evaluate_command(typed, 5, &event) && event.type == EVT_SET &&
+              event.domain == DOMAIN_CLOCK && event.param == PARAM_HOUR && event.value == 14,
+          "evento SET CLOCK HOUR");
+    const char *fields[] = {"YEAR", "MONTH", "DAY", "HOUR", "MINUTE", "SECOND"};
+    const ParamType params[] = {PARAM_YEAR, PARAM_MONTH, PARAM_DAY, PARAM_HOUR, PARAM_MINUTE, PARAM_SECOND};
+    for (unsigned i = 0; i < 6; i++)
+    {
+        char word[1][32] = {};
+        snprintf(word[0], sizeof(word[0]), "%s", fields[i]);
+        Token token = {};
+        check(classify_tokens(word, 1, &token) == 0 && token.type == TOKEN_PARAM &&
+                  token.param == params[i],
+              fields[i]);
+    }
 }
 
 int main(int argc, char **argv)

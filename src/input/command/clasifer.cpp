@@ -18,6 +18,30 @@ static bool classify_text(const char *text, size_t length, Token *out)
     return true;
 }
 
+// Campos del reloj: YEAR, MONTH, DAY, HOUR, MINUTE, SECOND.
+static bool classify_clock_param(const char *word, Token *out)
+{
+    static const struct
+    {
+        const char *name;
+        ParamType param;
+    } CLOCK_PARAMS[] = {
+        {"YEAR", PARAM_YEAR}, {"MONTH", PARAM_MONTH}, {"DAY", PARAM_DAY},
+        {"HOUR", PARAM_HOUR}, {"MINUTE", PARAM_MINUTE}, {"SECOND", PARAM_SECOND},
+    };
+
+    for (const auto &entry : CLOCK_PARAMS)
+    {
+        if (strcmp(word, entry.name) == 0)
+        {
+            out->type = TOKEN_PARAM;
+            out->param = entry.param;
+            return true;
+        }
+    }
+    return false;
+}
+
 uint8_t classify_tokens(
     char raw_tokens[][COMMAND_TOKEN_BUFFER_SIZE],
     int token_count,
@@ -139,6 +163,9 @@ uint8_t classify_tokens(
         {
             out_tokens[i].type = TOKEN_PARAM;
             out_tokens[i].param = PARAM_TIME;
+        }
+        else if (classify_clock_param(word, &out_tokens[i]))
+        {
         }
 
         // NUMBER

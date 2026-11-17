@@ -1,6 +1,6 @@
 #include "event_types.h"
 
-const char* const EventType_str[EVT_COUNT] =
+const char* const EventType_str[] =
 {
     "EVT_UNKNOW",
     //Eventos externos
@@ -11,6 +11,7 @@ const char* const EventType_str[EVT_COUNT] =
     "EVT_ERROR",
     "EVT_RESET",
     "EVT_SAVE",
+    "EVT_KEY_PRESS",
     //Eventos de error
     "EV_PARSE_UNKNOWN",
     "EV_PARSE_INVALID_PARAM",
@@ -21,3 +22,6 @@ const char* const EventType_str[EVT_COUNT] =
     
 
 };
+
+static_assert(sizeof(EventType_str) / sizeof(EventType_str[0]) == EVT_COUNT,
+              "EventType_str debe tener un texto por cada EventType");

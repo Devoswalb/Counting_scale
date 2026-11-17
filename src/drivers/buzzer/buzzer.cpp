@@ -8,7 +8,8 @@ static uint16_t _duration;
 static uint8_t  _repeat_total;
 static uint8_t  _repeat_count;
 
-static uint32_t _next_time = 0;
+static uint32_t _phase_start = 0;   // inicio de la fase actual
+static uint32_t _phase_length = 0;  // duración de la fase actual
 static uint8_t  _state = 0; // 0=idle, 1=on, 2=off_wait
 
 #define BUZZER_GAP_MS 50
@@ -28,7 +29,8 @@ void buzzer_play(uint16_t freq, uint16_t duration, uint8_t repeat)
 
     _state = 1;
     tone(_pin, _freq);
-    _next_time = millis() + _duration;
+    _phase_start = millis();
+    _phase_length = _duration;
 }
 
 void buzzer_tick(void)
@@ -36,7 +38,8 @@ void buzzer_tick(void)
     if (_state == 0)
         return;
 
-    if (millis() < _next_time)
+    // Resta sin signo: correcta aunque millis() dé la vuelta (cada ~49 días).
+    if (millis() - _phase_start < _phase_length)
         return;
 
     switch (_state)
@@ -52,13 +55,15 @@ void buzzer_tick(void)
             }
 
             _state = 2;
-            _next_time = millis() + BUZZER_GAP_MS;
+            _phase_start = millis();
+            _phase_length = BUZZER_GAP_MS;
             break;
 
         case 2: // pausa → volver a sonar
             tone(_pin, _freq);
             _state = 1;
-            _next_time = millis() + _duration;
+            _phase_start = millis();
+            _phase_length = _duration;
             break;
     }
 }

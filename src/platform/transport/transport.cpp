@@ -16,8 +16,6 @@ void Transport_Send(const char *format, ...)
 
 void Transport_Writeln(const char* msg)
 {
-    Serial.flush();   //
-
     while (*msg)
     {
         Serial.write(*msg++);

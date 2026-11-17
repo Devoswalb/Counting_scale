@@ -14,7 +14,6 @@
 #include "lib/menu/menu.h"
 #include "lib/menu/menu_table.h"
 
-void menu_print(void);
 
 static MachineState fsm_state = MS_IDLE;
 static MachineState g_state;
@@ -186,7 +185,6 @@ void machine_handleEvent(Event &evt)
 
     case DOMAIN_MENU:
         // menu_dirty = true;
-        // menu_print();
         break;
     default:
         Console_Print(MSG_ERR,

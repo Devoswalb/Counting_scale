@@ -1,6 +1,7 @@
 #include <stddef.h>
 
 #include "domain_capabilities.h"
+#include "core/model/bitmask.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
@@ -15,15 +16,15 @@ static const DomainCapabilities domain_table[] =
         // DOMMAIN LED ***
         {.domain = DOMAIN_LED,
          .supported_params_mask =
-             (1u << PARAM_STATE) |
-             (1u << PARAM_DUTY) |
-             (1u << PARAM_TIME),
+             BIT32(PARAM_STATE) |
+             BIT32(PARAM_DUTY) |
+             BIT32(PARAM_TIME),
          .supported_cmds_mask =
-             (1u << EVT_START) |
-             (1u << EVT_STOP) |
-             (1u << EVT_SET) |
-             (1u << EVT_GET) |
-             (1u << EVT_SAVE),
+             BIT32(EVT_START) |
+             BIT32(EVT_STOP) |
+             BIT32(EVT_SET) |
+             BIT32(EVT_GET) |
+             BIT32(EVT_SAVE),
          .param_ranges =
              {
                  [PARAM_UNKNOW] = PARAM_UNUSED,
@@ -36,12 +37,12 @@ static const DomainCapabilities domain_table[] =
         // DOMMAIN MOTOR ***
         {.domain = DOMAIN_MOTOR,
          .supported_params_mask =
-             (1u << PARAM_SPEED),
+             BIT32(PARAM_SPEED),
          .supported_cmds_mask =
-             (1u << EVT_START) |
-             (1u << EVT_STOP) |
-             (1u << EVT_SET) |
-             (1u << EVT_GET),
+             BIT32(EVT_START) |
+             BIT32(EVT_STOP) |
+             BIT32(EVT_SET) |
+             BIT32(EVT_GET),
          .param_ranges =
              {
                  [PARAM_UNKNOW] = PARAM_UNUSED,
@@ -53,8 +54,8 @@ static const DomainCapabilities domain_table[] =
         // DOMMAIN SENSOR ***
         {.domain = DOMAIN_SENSOR,
          .supported_params_mask =
-             (1u << PARAM_STATE),
-         .supported_cmds_mask = (1u << EVT_GET),
+             BIT32(PARAM_STATE),
+         .supported_cmds_mask = BIT32(EVT_GET),
          .param_ranges = {
              [PARAM_UNKNOW] = PARAM_UNUSED,
              [PARAM_STATE] = {.min = 0, .max = 0,.max_step = 0, .has_range = true}, // PARAM_STATE
@@ -66,8 +67,8 @@ static const DomainCapabilities domain_table[] =
             .domain = DOMAIN_CUSTOM,
             .supported_params_mask =0,
             .supported_cmds_mask =
-            (1u << EVT_SAVE) | 
-            (1u << EVT_GET),
+            BIT32(EVT_SAVE) | 
+            BIT32(EVT_GET),
             .param_ranges={0,0,false},
             .id_range = {.min = 0, .max = 5, .has_range = true}
              
@@ -77,8 +78,8 @@ static const DomainCapabilities domain_table[] =
             .domain=DOMAIN_MENU,
             .supported_params_mask =0,
             .supported_cmds_mask =
-            (1u << EVT_SAVE) | 
-            (1u << EVT_GET),
+            BIT32(EVT_SAVE) | 
+            BIT32(EVT_GET),
             .param_ranges={0,0,false},
             .id_range = {.min = 0, .max = 5, .has_range = true}
          },
@@ -120,21 +121,15 @@ bool validate_domain_capabilities_table(void)
             return false;
         }
 
-        if (EVT_COUNT >= 16)
-        {
-            Console_Print(MSG_LOG, "EVT_COUNT too large");
-            return false;
-        }
-
         if (caps->supported_cmds_mask &
-            ~((1u << EVT_COUNT) - 1))
+            ~(BIT32(EVT_COUNT) - 1))
         {
             Console_Print(MSG_LOG, "Invalid event command mask");
             return false;
         }
 
         if (caps->supported_params_mask &
-            ~((1u << PARAM_COUNT) - 1))
+            ~(BIT32(PARAM_COUNT) - 1))
         {
             Console_Print(MSG_LOG, "Invalid param command mask");
 
@@ -159,7 +154,7 @@ bool validate_domain_capabilities_table(void)
         for (uint8_t p = 0; p < PARAM_COUNT; p++)
         {
             bool param_supported =
-                (caps->supported_params_mask & (1u << p)) != 0;
+                (caps->supported_params_mask & BIT32(p)) != 0;
 
             ParamRange range = caps->param_ranges[p];
 
@@ -190,7 +185,7 @@ bool validate_domain_capabilities_table(void)
 
 const DomainCapabilities* get_domain_caps(DomainType domain)
 {
-    for (int i = 0; i <  ARRAY_SIZE(domain_table); i++)
+    for (size_t i = 0; i < ARRAY_SIZE(domain_table); i++)
     {
         if (domain_table[i].domain == domain)
             return &domain_table[i];

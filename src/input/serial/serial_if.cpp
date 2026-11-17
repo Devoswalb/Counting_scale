@@ -7,6 +7,7 @@
 #include "core/model/key_types.h"
 
 #define SERIAL_BAUDRATE 115200
+#define SERIAL_TX_BUFFER 2048
 
 /* ===== Buffer interno ===== */
 
@@ -24,6 +25,8 @@ KeyCode ansi_decode(char c);
 
 void serial_init(void)
 {
+  // Con buffer de TX, Serial.write() solo bloquea si se llena el buffer.
+  Serial.setTxBufferSize(SERIAL_TX_BUFFER);
   Serial.begin(SERIAL_BAUDRATE);
   g_consoleStatus = CONS_BUSY;
   rxIndex = 0;

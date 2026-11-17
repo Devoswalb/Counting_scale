@@ -1,6 +1,7 @@
 #include "semantic_validator.h"
 #include "core/model/event_types.h"
 #include "domain_capabilities.h"
+#include "core/model/bitmask.h"
 #include "core/model/domain_types.h"
 #include "core/model/param_types.h"
 #include "core/model/response_types.h"
@@ -17,7 +18,7 @@ Response validate_semantics(Event *ev)
         return {RESP_ERR_COMMAND, "Domain error"};
 
     // 1️⃣ Validar comando permitido
-    if (!(caps->supported_cmds_mask & (1u << ev->type)))
+    if (!(caps->supported_cmds_mask & BIT32(ev->type)))
         return {RESP_ERR_COMMAND, "Command error sem"};
 
     // 2️⃣ Validar parámetro (si existe)
@@ -25,7 +26,7 @@ Response validate_semantics(Event *ev)
     {
         if (ev->param != 0) // 0 significa "no param" en tu diseño actual
         {
-            if (!(caps->supported_params_mask & (1u << ev->param)))
+            if (!(caps->supported_params_mask & BIT32(ev->param)))
                 return {RESP_ERR_COMMAND, "Param error"};
         }
     }
@@ -33,7 +34,7 @@ Response validate_semantics(Event *ev)
     // validar rangos de parametro
     if (ev->param != PARAM_UNKNOW)
     {
-        if (!(caps->supported_params_mask & (1u << ev->param)))
+        if (!(caps->supported_params_mask & BIT32(ev->param)))
             return {RESP_ERR_COMMAND, "Value out of range"};
 
         int32_t value = ev->value;

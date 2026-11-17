@@ -16,7 +16,6 @@
 static DomainType menu_item_get_domain(const MenuItem *item);
 static ParamType menu_item_get_param(const MenuItem *item);
 static uint8_t menu_item_get_instance(const MenuItem *item);
-void menu_print(MenuView *view);
 //****
 
 #define LABEL_WIDTH 10
@@ -121,7 +120,6 @@ void menu_update(void)
         {
 
             menu_render(&view);
-            menu_print(&view); // Test por consola
         }
         display_render(&view);
         menu_dirty = false;
@@ -139,7 +137,6 @@ void dashboard_render(MenuView *view)
     snprintf(view->lines[1], MENU_LINE_LEN, "Sistema OK");
     snprintf(view->lines[2], MENU_LINE_LEN, "Temp: --");
     snprintf(view->lines[3], MENU_LINE_LEN, "RPM:  --");
-    Console_Print(MSG_DBG, "construyendo dashboard...");
 }
 
 void menu_input(MenuInputEvent ev)
@@ -173,6 +170,12 @@ void menu_input(MenuInputEvent ev)
         ParamType param = menu_item_get_param(&item);
 
         const DomainCapabilities *caps = get_domain_caps(domain);
+        if (!caps || param >= PARAM_COUNT)
+        {
+            Console_Print(MSG_ERR, "Menu item without capabilities");
+            state = MENU_STATE_NAV;
+            return;
+        }
         ParamRange range = caps->param_ranges[param];
 
         int step = accel_update(&acc, ev, 1, range.max_step);
@@ -314,12 +317,12 @@ void menu_render(MenuView *view)
 
                 // snprintf(view->lines[i], MENU_LINE_LEN, "%s = %ld %s", label, val, unit);
 
-                snprintf(view->lines[i], MENU_LINE_LEN, "%-8s=%6ld %s", label, (long)val, unit);
+                snprintf(view->lines[i], MENU_LINE_LEN, "%-8.8s=%6ld %s", label, (long)val, unit);
             }
             else
             {
                 // snprintf(view->lines[i], MENU_LINE_LEN, "%s = %ld", label, val);
-                snprintf(view->lines[i], MENU_LINE_LEN, "%-8s=%6ld", label, (long)val);
+                snprintf(view->lines[i], MENU_LINE_LEN, "%-8.8s=%6ld", label, (long)val);
             }
         }
         else
@@ -394,7 +397,8 @@ static int32_t led_get_duty(uint8_t id)
 static int32_t led_get_time(uint8_t id);
 static int32_t led_get_duty(uint8_t id);
 
-static const DomainAccess domain_access[] =
+// Indexada por DomainType; los dominios no listados quedan sin getters.
+static const DomainAccess domain_access[DOMAIN_COUNT] =
     {
         // DOMAIN_UNKNOW = 0
         {
@@ -421,6 +425,9 @@ static int32_t menu_get_current_value(const MenuItem *item)
     ParamType param = menu_item_get_param(item); // item->tokens[3].param;
 
     // Console_Print(MSG_DBG, "id test %d %d %d", domain, id, param);
+    if (domain >= DOMAIN_COUNT || param >= PARAM_COUNT)
+        return 0;
+
     const DomainAccess *acc = &domain_access[domain];
 
     if (acc->getters[param])
@@ -431,21 +438,3 @@ static int32_t menu_get_current_value(const MenuItem *item)
     return 0;
 }
 
-//* * * * * TEST * * * * * *  BORRAR AL FINAL * * * *
-
-void menu_print(MenuView *view)
-{
-    // MenuView view;
-
-    // menu_render(&view);
-
-    Console_Print(MSG_LOG, "01234567890123456789");
-
-    for (uint8_t i = 0; i < view->count; i++)
-    {
-        if (i == view->cursor)
-            Console_Print(MSG_LOG, "> %s", view->lines[i]);
-        else
-            Console_Print(MSG_LOG, "  %s", view->lines[i]);
-    }
-}

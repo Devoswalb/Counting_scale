@@ -54,9 +54,7 @@ static void led_setDuty(const Event &evt)
     if (!led::setDuty(evt.id, evt.value))
     {
         Console_Print(MSG_ERR, "LED setDuty failed\n");
-        return;
     }
-    led::setDuty(evt.id, evt.value);
 }
 
 static void led_saveTime(const Event &evt)
@@ -74,9 +72,7 @@ static void led_setTime(const Event &evt)
     if (!led::setTime(evt.id, evt.value))
     {
         Console_Print(MSG_ERR, "LED setTime failed\n");
-        return;
     }
-    led::setTime(evt.id, evt.value);
 }
 
 static void led_setState(const Event &evt)

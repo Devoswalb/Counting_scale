@@ -16,6 +16,7 @@ class FakeSerial
 {
 public:
     void begin(unsigned long) {}
+    size_t setTxBufferSize(size_t size) { return size; }
     int available() const;
     int read();
     void write(char value);

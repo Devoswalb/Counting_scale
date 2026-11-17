@@ -26,7 +26,7 @@ private:
   int32_t _periodMs = 0;
   int32_t _onTimeMs = 0;
 
-  int32_t _lastToggle = 0;
+  uint32_t _lastToggle = 0;
 
   int32_t _duty = 0;
   bool _state = false;

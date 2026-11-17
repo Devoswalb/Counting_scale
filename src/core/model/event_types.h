@@ -29,7 +29,7 @@ typedef enum
 
 } EventType;
 
-extern const char* const EventType_str[EVT_COUNT];
+extern const char* const EventType_str[];
 
 
 typedef struct

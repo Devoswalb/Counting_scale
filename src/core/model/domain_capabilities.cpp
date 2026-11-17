@@ -2,6 +2,7 @@
 
 #include "domain_capabilities.h"
 #include "core/model/bitmask.h"
+#include "config/machine_config.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
@@ -70,7 +71,7 @@ static const DomainCapabilities domain_table[] =
             BIT32(EVT_SAVE) | 
             BIT32(EVT_GET),
             .param_ranges={0,0,false},
-            .id_range = {.min = 0, .max = 5, .has_range = true}
+            .id_range = {.min = 0, .max = CONFIG_CUSTOM_SLOTS - 1, .has_range = true}
              
             
          },
@@ -82,6 +83,17 @@ static const DomainCapabilities domain_table[] =
             BIT32(EVT_GET),
             .param_ranges={0,0,false},
             .id_range = {.min = 0, .max = 5, .has_range = true}
+         },
+         {
+            .domain = DOMAIN_SYSTEM,
+            .supported_params_mask = 0,
+            .supported_cmds_mask =
+            BIT32(EVT_START) |
+            BIT32(EVT_STOP) |
+            BIT32(EVT_RESET) |
+            BIT32(EVT_GET),
+            .param_ranges = {0, 0, false},
+            .id_range = {.min = 0, .max = 0, .has_range = true}
          },
 };
 

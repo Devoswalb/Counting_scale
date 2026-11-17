@@ -8,10 +8,13 @@
 #include "support/test_checks.h"
 #include "input/command/clasifer.h"
 #include "input/command/evaluator.h"
-#include "core/domains/domain_led.h"
+#include "domains/domain_led.h"
 #include "lib/utils/utils.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
+#include "modules/persistence/persistence.h"
+#include "core/event/event_queue.h"
+#include "core/fsm/machine.h"
 
 static unsigned checks = 0;
 static unsigned failures = 0;
@@ -30,6 +33,18 @@ void Console_Print(MessageType type, const char *format, ...)
     va_start(args, format);
     vsnprintf(last_message, sizeof(last_message), format, args);
     va_end(args);
+}
+
+// Doble de la configuración persistente: en RAM, cuenta los guardados.
+static MachineConfig fake_config = {};
+static unsigned config_saves = 0;
+const MachineConfig *machine_config_get() { return &fake_config; }
+MachineConfig *machine_config_edit() { return &fake_config; }
+void machine_config_mark_dirty() {}
+bool machine_config_save()
+{
+    ++config_saves;
+    return true;
 }
 
 void reset_console_capture()
@@ -195,13 +210,191 @@ static void test_led_limits()
         check(!led::setDuty(id, 50), "ID inválido en setDuty");
         check(!led::setTime(id, 1000), "ID inválido en setTime");
         check(!led::setState(id, 1), "ID inválido en setState");
-        check(!led::saveTime(id, 1000), "ID inválido en saveTime");
+        check(led::getConfigTime(id) == -1, "ID inválido en getConfigTime");
         check(!led::start(id), "ID inválido en start");
         check(!led::stop(id), "ID inválido en stop");
         check(led::getTime(id) == -1, "ID inválido en getTime");
         check(led::getDuty(id) == -1, "ID inválido en getDuty");
     }
     check(gpio_writes == before, "ID inválido no modifica GPIO");
+}
+
+static void test_single_word_commands()
+{
+    for (EventType cmd : {EVT_START, EVT_STOP, EVT_RESET, EVT_GET})
+    {
+        Token token = {};
+        token.type = TOKEN_CMD;
+        token.cmd = cmd;
+        Event event = {};
+        check(evaluate_command(&token, 1, &event), "comando de una palabra aceptado");
+        check(event.type == cmd && event.domain == DOMAIN_SYSTEM && event.id == 0,
+              "comando de una palabra va al dominio SYSTEM");
+    }
+
+    char raw[1][32] = {"reset"};
+    Token token = {};
+    check(classify_tokens(raw, 1, &token) == 0 && token.type == TOKEN_CMD &&
+              token.cmd == EVT_RESET,
+          "RESET reconocido sin distinguir mayúsculas");
+}
+
+static void test_led_domain_config()
+{
+    led::led_init();
+    const DomainOps *ops = domain_led_ops();
+    check(ops && ops->handle && ops->get && ops->safe_stop, "LED registra handle, get y safe_stop");
+
+    // Arranque: la configuración persistente se aplica a cada LED.
+    fake_config.led[0].time_ms = 1500;
+    fake_config.led[0].duty = 30;
+    fake_config.led[1].time_ms = 800;
+    fake_config.led[1].duty = 70;
+    domain_led_init();
+    int32_t value = 0;
+    check(ops->get(0, PARAM_TIME, &value) && value == 1500, "tiempo inicial desde la configuración");
+    check(ops->get(1, PARAM_DUTY, &value) && value == 70, "duty inicial desde la configuración");
+    check(!ops->get(0, PARAM_SPEED, &value), "parámetro no soportado por get");
+    check(!ops->get(2, PARAM_TIME, &value), "ID inexistente en get");
+
+    // SAVE LED <id> TIME <ms>: cambia el tiempo y lo guarda.
+    config_saves = 0;
+    Event save = {};
+    save.type = EVT_SAVE;
+    save.domain = DOMAIN_LED;
+    save.id = 1;
+    save.param = PARAM_TIME;
+    save.value = 2500;
+    machine_led_handle(save);
+    check(fake_config.led[1].time_ms == 2500 && fake_config.led[1].duty == 70,
+          "SAVE LED TIME guarda tiempo y conserva duty");
+    check(config_saves == 1, "SAVE LED TIME escribe la configuración una vez");
+
+    // SAVE LED <id>: guarda los valores configurados aunque el LED esté apagado.
+    led::setDuty(0, 45);
+    save.id = 0;
+    save.param = PARAM_UNKNOW;
+    save.value = 0;
+    machine_led_handle(save);
+    check(fake_config.led[0].duty == 45 && fake_config.led[0].time_ms == 1500,
+          "SAVE LED guarda los valores configurados");
+
+    save.value = 70000;
+    save.param = PARAM_TIME;
+    const unsigned before = config_saves;
+    machine_led_handle(save);
+    check(config_saves == before, "SAVE con tiempo fuera de rango no guarda");
+
+    // Paro seguro: todos los LEDs apagados.
+    led::start(0);
+    led::start(1);
+    ops->safe_stop();
+    check(led::getDuty(0) == 0 && led::getDuty(1) == 0, "safe_stop apaga todos los LEDs");
+}
+
+// Dominio de prueba para la FSM: cuenta eventos recibidos y paros seguros.
+static unsigned fsm_handled = 0;
+static unsigned fsm_safe_stops = 0;
+static void fake_handle(const Event &) { ++fsm_handled; }
+static void fake_safe_stop() { ++fsm_safe_stops; }
+static bool fake_get(uint8_t id, ParamType param, int32_t *out)
+{
+    if (id != 3 || param != PARAM_SPEED)
+        return false;
+    *out = 42;
+    return true;
+}
+static const DomainOps FAKE_OPS = {fake_handle, fake_get, fake_safe_stop};
+
+static unsigned state_changes = 0;
+static void count_state_change(MachineState, MachineState) { ++state_changes; }
+
+static void push_and_run(EventType type, DomainType domain)
+{
+    Event evt = {};
+    evt.type = type;
+    evt.domain = domain;
+    eventQueue_push(evt);
+    machine_update();
+}
+
+static void test_fsm()
+{
+    eventQueue_init();
+    machine_init();
+    machine_register_domain(DOMAIN_MOTOR, &FAKE_OPS);
+    machine_add_state_listener(count_state_change);
+    fsm_handled = fsm_safe_stops = state_changes = 0;
+
+    check(machine_get_state() == MS_IDLE, "arranca en IDLE");
+
+    int32_t value = 0;
+    check(machine_get_param(DOMAIN_MOTOR, 3, PARAM_SPEED, &value) && value == 42,
+          "machine_get_param delega en el dominio");
+    check(!machine_get_param(DOMAIN_SENSOR, 0, PARAM_STATE, &value), "dominio sin registrar en get");
+
+    push_and_run(EVT_SET, DOMAIN_MOTOR);
+    check(fsm_handled == 1, "IDLE entrega SET al dominio");
+
+    push_and_run(EVT_START, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_RUNNING && state_changes == 1, "START global pasa a RUNNING");
+    push_and_run(EVT_STOP, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_IDLE && fsm_safe_stops == 1, "STOP global vuelve a IDLE con paro seguro");
+
+    // Parada de emergencia
+    machine_set_estop(true);
+    check(machine_get_state() == MS_ESTOP && fsm_safe_stops == 2, "E-STOP para todas las salidas");
+    push_and_run(EVT_SET, DOMAIN_MOTOR);
+    push_and_run(EVT_START, DOMAIN_MOTOR);
+    check(fsm_handled == 1, "E-STOP bloquea SET y START");
+    push_and_run(EVT_GET, DOMAIN_MOTOR);
+    check(fsm_handled == 2, "E-STOP permite GET");
+    push_and_run(EVT_RESET, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_ESTOP, "RESET rechazado con la seta pulsada");
+    machine_set_estop(false);
+    check(machine_get_state() == MS_ESTOP, "liberar la seta no rearma sola");
+    push_and_run(EVT_START, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_ESTOP, "START no sale de E-STOP");
+    push_and_run(EVT_RESET, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_IDLE, "liberar + RESET vuelve a IDLE");
+
+    // Fallo
+    machine_raise_fault(FAULT_HW);
+    check(machine_get_state() == MS_FAULT && machine_get_fault() == FAULT_HW, "fallo pasa a FAULT");
+    push_and_run(EVT_SET, DOMAIN_MOTOR);
+    check(fsm_handled == 2, "FAULT bloquea SET");
+    push_and_run(EVT_RESET, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_IDLE && machine_get_fault() == FAULT_NONE, "RESET borra el fallo");
+
+    // E-STOP tiene prioridad sobre un fallo posterior
+    machine_set_estop(true);
+    machine_raise_fault(FAULT_HW);
+    check(machine_get_state() == MS_ESTOP, "un fallo no sustituye a E-STOP");
+    machine_set_estop(false);
+    push_and_run(EVT_RESET, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_IDLE, "rearme tras E-STOP con fallo pendiente");
+
+    // Eventos de interfaz siempre llegan
+    machine_register_domain(DOMAIN_MENU, &FAKE_OPS);
+    machine_set_estop(true);
+    Event key = {};
+    key.type = EVT_KEY_PRESS;
+    key.domain = DOMAIN_MENU;
+    eventQueue_push(key);
+    machine_update();
+    check(fsm_handled == 3, "teclas de la interfaz permitidas en E-STOP");
+    machine_set_estop(false);
+    push_and_run(EVT_RESET, DOMAIN_SYSTEM);
+
+    // Cola llena: se cuentan los descartes
+    eventQueue_init();
+    for (unsigned i = 0; i < EVENT_QUEUE_SIZE + 3; i++)
+    {
+        Event evt = {};
+        eventQueue_push(evt);
+    }
+    check(eventQueue_dropped() == 3, "eventos descartados por cola llena contados");
+    eventQueue_init();
 }
 
 int main(int argc, char **argv)
@@ -212,7 +405,14 @@ int main(int argc, char **argv)
     if (strcmp(group, "all") == 0 || strcmp(group, "ids") == 0)
         test_ids();
     if (strcmp(group, "all") == 0 || strcmp(group, "led") == 0)
+    {
         test_led_limits();
+        test_led_domain_config();
+    }
+    if (strcmp(group, "all") == 0 || strcmp(group, "ids") == 0)
+        test_single_word_commands();
+    if (strcmp(group, "all") == 0 || strcmp(group, "fsm") == 0)
+        test_fsm();
     if (strcmp(group, "all") == 0 || strcmp(group, "input") == 0)
     {
         test_parser_input();

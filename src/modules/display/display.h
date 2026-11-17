@@ -1,7 +1,7 @@
 #pragma once
 
 #include <stdint.h>
-#include "lib/menu/menu.h"
+#include "modules/ui/menu.h"
 #define LCD_COLS 20
 #define LCD_ROWS 4
 

@@ -1,195 +1,263 @@
-#include <stdint.h>
 #include "core/fsm/machine.h"
-#include <string.h>
+
+#include <stddef.h>
 #include "core/event/event_queue.h"
+#include "core/model/names.h"
 #include "modules/console/console.h"
-#include "modules/system/system.h"
-#include "core/domains/domain_led.h"
-#include "core/domains/domain_custom.h"
-#include "lib/utils/interpreter.h"
-#include "lib/interface_hmi/accel_input.h"
-#include "drivers/buzzer/buzzer.h"
 
-#include <stdio.h>
-#include "lib/menu/menu.h"
-#include "lib/menu/menu_table.h"
+#define MAX_STATE_LISTENERS 4
+#define EVENTS_PER_UPDATE 4
 
+static const DomainOps *domain_ops[DOMAIN_COUNT];
+static MachineStateListener listeners[MAX_STATE_LISTENERS];
+static uint8_t listener_count = 0;
 
-static MachineState fsm_state = MS_IDLE;
-static MachineState g_state;
+static MachineState state = MS_IDLE;
+static FaultCode fault = FAULT_NONE;
+static bool estop_active = false;
 
-void fsm_push(ResponseType type, const char *text);
-static void machine_handleEvent(Event &evt);
+static const char *const STATE_NAMES[MS_COUNT] = {"IDLE", "RUNNING", "FAULT", "E-STOP"};
+static const char *const FAULT_NAMES[FAULT_COUNT] = {"NONE", "CONFIG", "STORAGE", "HW"};
 
-#define FSM_QUEUE_SIZE 8
+//------------------------------------------------------------
+// Estado
+//------------------------------------------------------------
 
-static Response responseQueue[FSM_QUEUE_SIZE];
-static uint8_t queueHead = 0;
-static uint8_t queueTail = 0;
+static void set_state(MachineState next)
+{
+    if (next == state)
+        return;
+
+    const MachineState previous = state;
+    state = next;
+    Console_Print(MSG_LOG, "STATE %s -> %s", STATE_NAMES[previous], STATE_NAMES[next]);
+
+    for (uint8_t i = 0; i < listener_count; i++)
+        listeners[i](previous, next);
+}
+
+static void all_domains_safe_stop(void)
+{
+    for (uint8_t d = 0; d < DOMAIN_COUNT; d++)
+    {
+        if (domain_ops[d] && domain_ops[d]->safe_stop)
+            domain_ops[d]->safe_stop();
+    }
+}
+
+void machine_raise_fault(FaultCode code)
+{
+    if (state == MS_ESTOP)
+    {
+        // La parada de emergencia tiene prioridad; se recuerda el fallo.
+        if (fault == FAULT_NONE)
+            fault = code;
+        return;
+    }
+
+    fault = code;
+    all_domains_safe_stop();
+    Console_Print(MSG_ERR, "FAULT %s", FAULT_NAMES[code]);
+    set_state(MS_FAULT);
+}
+
+void machine_set_estop(bool active)
+{
+    if (active == estop_active)
+        return;
+
+    estop_active = active;
+
+    if (active)
+    {
+        all_domains_safe_stop();
+        Console_Print(MSG_ERR, "E-STOP activated");
+        set_state(MS_ESTOP);
+    }
+    else
+    {
+        // Liberar el pulsador no rearma la máquina: hace falta RESET.
+        Console_Print(MSG_LOG, "E-STOP released, send RESET");
+    }
+}
+
+//------------------------------------------------------------
+// Dominio SYSTEM: comandos globales
+//------------------------------------------------------------
+
+static void print_status(void)
+{
+    Console_Print(MSG_NONE, "STATE=%s FAULT=%s ESTOP=%s DROPPED_EVENTS=%u",
+                  STATE_NAMES[state], FAULT_NAMES[fault],
+                  estop_active ? "ACTIVE" : "OK",
+                  static_cast<unsigned>(eventQueue_dropped()));
+}
+
+static void system_handle(const Event &evt)
+{
+    switch (evt.type)
+    {
+    case EVT_START:
+        if (state == MS_IDLE)
+            set_state(MS_RUNNING);
+        else
+            Console_Print(MSG_ERR, "START not allowed in %s", STATE_NAMES[state]);
+        break;
+
+    case EVT_STOP:
+        all_domains_safe_stop();
+        if (state == MS_RUNNING)
+            set_state(MS_IDLE);
+        break;
+
+    case EVT_RESET:
+        if (estop_active)
+        {
+            Console_Print(MSG_ERR, "RESET rejected: E-STOP still active");
+            break;
+        }
+        if (state == MS_FAULT || state == MS_ESTOP)
+        {
+            fault = FAULT_NONE;
+            set_state(MS_IDLE);
+        }
+        break;
+
+    case EVT_GET:
+        print_status();
+        break;
+
+    default:
+        Console_Print(MSG_ERR, "SYSTEM: command not supported");
+        break;
+    }
+}
+
+//------------------------------------------------------------
+// Despacho de eventos
+//------------------------------------------------------------
+
+// En FAULT y E-STOP solo se aceptan consultas, paradas, la interfaz y RESET.
+static bool is_allowed_in_safe_state(const Event &evt)
+{
+    if (evt.domain == DOMAIN_MENU || evt.type == EVT_KEY_PRESS)
+        return true;
+
+    switch (evt.type)
+    {
+    case EVT_GET:
+    case EVT_STOP:
+    case EVT_RESET:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool print_generic_get(const Event &evt)
+{
+    if (evt.type != EVT_GET || evt.param == PARAM_UNKNOW)
+        return false;
+
+    int32_t value;
+    if (!machine_get_param(evt.domain, evt.id, evt.param, &value))
+        return false;
+
+    Console_Print(MSG_NONE, "%s %u %s=%ld",
+                  domain_toString(evt.domain),
+                  static_cast<unsigned>(evt.id),
+                  param_toString(evt.param),
+                  static_cast<long>(value));
+    return true;
+}
+
+static void machine_handle_event(const Event &evt)
+{
+    if ((state == MS_FAULT || state == MS_ESTOP) && !is_allowed_in_safe_state(evt))
+    {
+        Console_Print(MSG_ERR, "Blocked in %s: send RESET", STATE_NAMES[state]);
+        return;
+    }
+
+    if (evt.domain == DOMAIN_SYSTEM)
+    {
+        system_handle(evt);
+        return;
+    }
+
+    if (evt.domain >= DOMAIN_COUNT || !domain_ops[evt.domain])
+    {
+        Console_Print(MSG_ERR, "No handler for domain %s", domain_toString(evt.domain));
+        return;
+    }
+
+    if (print_generic_get(evt))
+        return;
+
+    domain_ops[evt.domain]->handle(evt);
+}
+
+//------------------------------------------------------------
+// API
+//------------------------------------------------------------
 
 void machine_init(void)
 {
-    g_state = MS_IDLE;
-    // led_run_set(RUN_LED_IDLE);
-    queueHead = 0;
-    queueTail = 0;
-    fsm_state = MS_IDLE;
-}
-
-void fsm_dispatchEvent(EventType ev)
-{
-    switch (fsm_state)
-    {
-    case MS_BUSY:
-        break;
-
-    case MS_IDLE:
-
-        if (ev == EVT_START)
-        {
-            fsm_state = MS_RUNNING;
-            fsm_push(RESP_INFO, "processing...");
-        }
-        else if (ev == EV_PARSE_UNKNOWN)
-        {
-            fsm_push(RESP_ERROR, "Unknown command7");
-        }
-        break;
-
-    case MS_RUNNING:
-
-        if (ev == EV_OPERATION_DONE)
-        {
-            fsm_state = MS_IDLE;
-            fsm_push(RESP_OK, "");
-        }
-        break;
-
-    case MS_ERROR:
-
-        if (ev == EVT_RESET)
-        {
-            fsm_state = MS_IDLE;
-            fsm_push(RESP_INFO, "reset done");
-        }
-        break;
-    }
-}
-
-void fsm_push(ResponseType type, const char *text)
-{
-    uint8_t next = (queueHead + 1) % FSM_QUEUE_SIZE;
-
-    if (next != queueTail) // evita overflow
-    {
-        responseQueue[queueHead].type = type;
-        responseQueue[queueHead].text = text;
-        queueHead = next;
-    }
-}
-
-bool fsm_hasOutput(void)
-{
-    return (queueHead != queueTail);
-}
-
-Response fsm_getOutput(void)
-{
-    Response r = responseQueue[queueTail];
-    queueTail = (queueTail + 1) % FSM_QUEUE_SIZE;
-    return r;
-}
-
-MachineState fsm_getState(void)
-{
-    return fsm_state;
+    state = MS_IDLE;
+    fault = FAULT_NONE;
+    estop_active = false;
 }
 
 void machine_update(void)
 {
     Event evt;
 
-    if (eventQueue_pop(&evt))
-    {
-        machine_handleEvent(evt);
-    }
+    for (uint8_t i = 0; i < EVENTS_PER_UPDATE && eventQueue_pop(&evt); i++)
+        machine_handle_event(evt);
 }
 
-void machine_handleEvent(Event &evt)
+void machine_register_domain(DomainType domain, const DomainOps *ops)
 {
-    menu_dirty = true;
-    //   🔴 1. Eventos globales
-    if (evt.type == EVT_ERROR)
-    {
-        g_state = MS_ERROR;
-        return;
-    }
+    if (domain < DOMAIN_COUNT && domain != DOMAIN_SYSTEM && ops && ops->handle)
+        domain_ops[domain] = ops;
+    else
+        Console_Print(MSG_ERR, "Invalid domain registration %d", domain);
+}
 
-    if (evt.type == EVT_KEY_PRESS)
-    {
+bool machine_add_state_listener(MachineStateListener listener)
+{
+    if (!listener || listener_count >= MAX_STATE_LISTENERS)
+        return false;
 
-        buzzer_play(2000, 30, 1);
-        evt.domain = DOMAIN_MENU;
-        ui_notify_activity();
-        if (ui_mode == UI_DASHBOARD)
-        {
-            ui_mode = UI_MENU;
-        }
-        switch (evt.value)
-        {
-        case KEY_UP:
-            menu_input(MENU_UP);
-            break;
-        case KEY_DOWN:
-            menu_input(MENU_DOWN);
-            break;
-        case KEY_RIGHT:
-            menu_input(MENU_ENTER);
-            break;
-        case KEY_OK:
-            menu_input(MENU_ENTER);
-            break;
-        case KEY_LONG:
-            menu_input(MENU_LONG);
-            break;
+    listeners[listener_count++] = listener;
+    return true;
+}
 
-        case KEY_LEFT:
-            menu_input(MENU_BACK);
-            break;
+bool machine_get_param(DomainType domain, uint8_t id, ParamType param, int32_t *out)
+{
+    if (domain >= DOMAIN_COUNT || param >= PARAM_COUNT || !out)
+        return false;
 
-        case KEY_DELETE:
+    const DomainOps *ops = domain_ops[domain];
+    return ops && ops->get && ops->get(id, param, out);
+}
 
-        default:
+MachineState machine_get_state(void)
+{
+    return state;
+}
 
-            break;
-        }
-    }
+FaultCode machine_get_fault(void)
+{
+    return fault;
+}
 
-    // 🔵 2. Delegación por dominio
-    switch (evt.domain)
-    {
-    case DOMAIN_LED:
-        machine_led_handle(evt);
+const char *machine_state_name(MachineState s)
+{
+    return s < MS_COUNT ? STATE_NAMES[s] : "?";
+}
 
-        break;
-
-    case DOMAIN_MOTOR:
-        // machine_motor_handle(evt);
-        Console_Print(MSG_DBG, "routing MOTOR");
-        break;
-
-    case DOMAIN_CUSTOM:
-        machine_custom_handle(evt);
-        Console_Print(MSG_DBG, "routing CUSTOM");
-        break;
-
-    case DOMAIN_MENU:
-        // menu_dirty = true;
-        break;
-    default:
-        Console_Print(MSG_ERR,
-                      "Unknown domain %d\n",
-                      evt.domain);
-        break;
-    }
+const char *machine_fault_name(FaultCode f)
+{
+    return f < FAULT_COUNT ? FAULT_NAMES[f] : "?";
 }

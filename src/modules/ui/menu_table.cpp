@@ -42,10 +42,10 @@ const MenuItem menu_table[] PROGMEM =
         {2, 255, MENU_ITEM_SUBMENU, label_system},
 
         {3, 0, MENU_ITEM_VALUE, label_speed},
-        {4, 0, MENU_ITEM_COMMAND, label_stop},
+        {4, 0, MENU_ITEM_COMMAND, label_stop, NO_UNIT, {TOK_CMD(EVT_STOP)}},
         {5, 0, MENU_ITEM_BACK, label_back},
 
-        {6, 2, MENU_ITEM_COMMAND, label_reset},
+        {6, 2, MENU_ITEM_COMMAND, label_reset, NO_UNIT, {TOK_CMD(EVT_RESET)}},
         {7, 2, MENU_ITEM_BACK, label_back},
 
         {8, 1, MENU_ITEM_COMMAND, label_led_state1, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_LED), TOK_NUM(0),TOK_PARAM(PARAM_STATE),TOK_NUM(1)}},

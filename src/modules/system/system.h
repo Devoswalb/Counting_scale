@@ -1,13 +1,11 @@
 #pragma once
 
-typedef enum {
-    UI_DASHBOARD,
-    UI_MENU
-} ui_mode_t;
+#define FIRMWARE_VERSION "1.1.0-esp32"
 
-extern ui_mode_t ui_mode;
+// Diagnóstico de arranque: versión, motivo del último reinicio y validación
+// de la tabla de capacidades (si falla, la máquina pasa a FAULT).
+void system_init(void);
 
-void system_init();
-
-void ui_notify_activity(void);
-uint32_t getLast_activity(void);
+// Activa el watchdog del bucle principal: si loop() se bloquea más de
+// ~5 s (CONFIG_ESP_TASK_WDT_TIMEOUT_S), el ESP32 se reinicia.
+void system_enable_watchdog(void);

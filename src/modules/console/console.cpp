@@ -2,9 +2,9 @@
 #include "platform/transport/transport.h"
 #include <stdarg.h>
 #include <stdio.h>
-#include "input/serial/serial_if.h"
 
 static ConsoleMode g_consoleMode = CONSOLE_NONE;
+static bool g_promptPending = true;
 
 void Console_SetMode(ConsoleMode mode)
 {
@@ -73,7 +73,19 @@ void Console_Print(MessageType type, const char *format, ...)
      snprintf(finalBuffer, sizeof(finalBuffer), "%s%s", prefix, buffer);
    
 
-    set_stateConsole(CONS_BUSY);
     Transport_Writeln(finalBuffer);
-    set_stateConsole(CONS_READY);
+}
+
+void Console_RequestPrompt(void)
+{
+    g_promptPending = true;
+}
+
+void Console_Update(void)
+{
+    if (g_promptPending)
+    {
+        Transport_Write(">> ");
+        g_promptPending = false;
+    }
 }

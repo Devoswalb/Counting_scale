@@ -46,6 +46,7 @@ void keypad_tick()
 {
     Event ev = {};
     ev.type = EVT_KEY_PRESS;
+    ev.domain = DOMAIN_MENU;
 
     bool send = false;
     uint32_t now = millis();

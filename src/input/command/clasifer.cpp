@@ -81,6 +81,11 @@ uint8_t classify_tokens(
             out_tokens[i].type = TOKEN_CMD;
             out_tokens[i].cmd = EVT_SAVE;
         }
+        else if (strcmp(word, "RESET") == 0)
+        {
+            out_tokens[i].type = TOKEN_CMD;
+            out_tokens[i].cmd = EVT_RESET;
+        }
 
         // DOMAIN
         else if (strcmp(word, "LED") == 0)
@@ -102,6 +107,11 @@ uint8_t classify_tokens(
         {
             out_tokens[i].type = TOKEN_DOMAIN;
             out_tokens[i].domain = DOMAIN_CUSTOM;
+        }
+        else if (strcmp(word, "SYSTEM") == 0)
+        {
+            out_tokens[i].type = TOKEN_DOMAIN;
+            out_tokens[i].domain = DOMAIN_SYSTEM;
         }
 
         // PARAM

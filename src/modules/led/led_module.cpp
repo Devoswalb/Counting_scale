@@ -45,14 +45,20 @@ namespace led
         return leds[id].get_duty();
     }
 
-    bool saveTime(uint8_t id, int32_t timeMs)
+    int32_t getConfigTime(uint8_t id)
     {
-        if (!LedHelper::isValid(id) || timeMs < 0 || timeMs > MAX_TIME_MS)
-            return false;
+        if (!LedHelper::isValid(id))
+            return -1;
 
-        //leds[id].set_time(timeMs);
-        Console_Print(MSG_DBG,"save no implementado");
-        return true;
+        return leds[id].get_config_time();
+    }
+
+    int32_t getConfigDuty(uint8_t id)
+    {
+        if (!LedHelper::isValid(id))
+            return -1;
+
+        return leds[id].get_config_duty();
     }
 
     bool setState(uint8_t id, int32_t rawState)

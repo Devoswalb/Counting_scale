@@ -4,7 +4,6 @@
 #include "input/command/parser.h"
 #include "input/serial/serial_if.h"
 #include "core/event/event_queue.h"
-#include "core/fsm/machine.h"
 #include "core/model/semantic_validator.h"
 
 FakeSerial Serial;
@@ -28,9 +27,7 @@ Response validate_semantics(Event *)
     ++semantic_calls;
     return {RESP_OK, ""};
 }
-bool fsm_hasOutput() { return false; }
-Response fsm_getOutput() { return {RESP_OK, ""}; }
-MachineState fsm_getState() { return MS_IDLE; }
+void Console_RequestPrompt() {}
 
 static void reset_input()
 {

@@ -1,34 +1,62 @@
 #include <Arduino.h>
+#include <esp_system.h>
 #include "system.h"
-#include "platform/transport/transport.h"
+#include "core/fsm/machine.h"
 #include "core/model/domain_capabilities.h"
 #include "modules/console/console.h"
 
-ui_mode_t ui_mode = UI_DASHBOARD;
-
-static uint32_t last_activity = 0;
+static const char *reset_reason_name(esp_reset_reason_t reason)
+{
+    switch (reason)
+    {
+    case ESP_RST_POWERON:
+        return "POWER-ON";
+    case ESP_RST_EXT:
+        return "EXTERNAL PIN";
+    case ESP_RST_SW:
+        return "SOFTWARE";
+    case ESP_RST_PANIC:
+        return "PANIC";
+    case ESP_RST_INT_WDT:
+        return "INTERRUPT WATCHDOG";
+    case ESP_RST_TASK_WDT:
+        return "TASK WATCHDOG";
+    case ESP_RST_WDT:
+        return "OTHER WATCHDOG";
+    case ESP_RST_DEEPSLEEP:
+        return "DEEP SLEEP";
+    case ESP_RST_BROWNOUT:
+        return "BROWNOUT";
+    default:
+        return "UNKNOWN";
+    }
+}
 
 void system_init(void)
 {
-    if (!validate_domain_capabilities_table())
+    const esp_reset_reason_t reason = esp_reset_reason();
+    Console_Print(MSG_FORCE, "Firmware %s", FIRMWARE_VERSION);
+    Console_Print(MSG_FORCE, "Reset reason: %s", reset_reason_name(reason));
+
+    if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT ||
+        reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT ||
+        reason == ESP_RST_BROWNOUT)
     {
-        Console_Print(MSG_FORCE,"CONFIG ERROR ");
-        //while (1); // detener sistema
-    }else
-    {
-        Console_Print(MSG_FORCE,"CONFIG ok");
+        Console_Print(MSG_ERR, "Previous run ended abnormally");
     }
 
-    
-    
+    if (!validate_domain_capabilities_table())
+    {
+        Console_Print(MSG_FORCE, "CONFIG ERROR");
+        machine_raise_fault(FAULT_CONFIG);
+    }
+    else
+    {
+        Console_Print(MSG_FORCE, "CONFIG ok");
+    }
 }
 
-void ui_notify_activity(void)
+void system_enable_watchdog(void)
 {
-    last_activity = millis();
-}
-
-uint32_t getLast_activity()
-{
-    return last_activity;
+    enableLoopWDT(); // el núcleo lo alimenta en cada vuelta de loop()
 }

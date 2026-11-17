@@ -18,6 +18,12 @@ constexpr uint8_t PIN_ENC_B = 33;   // DT
 constexpr uint8_t PIN_ENC_SW = 25;  // pulsador del encoder (INPUT_PULLUP)
 constexpr uint8_t PIN_BUZZER = 26;
 
+// --- Seguridad ---
+// Parada de emergencia: contacto NC a GND con pull-up interno.
+// Activa cuando el pin lee ESTOP_ACTIVE_LEVEL (1 = HIGH: contacto abierto).
+constexpr uint8_t PIN_ESTOP = 4;
+constexpr uint8_t ESTOP_ACTIVE_LEVEL = 1;
+
 // --- LEDs de estado ---
 constexpr uint8_t PIN_LED_ERROR = 27;
 constexpr uint8_t PIN_LED_RUN = 2;  // LED integrado en la mayoría de DevKits
@@ -31,5 +37,5 @@ constexpr uint8_t PIN_MOTOR2_DIR = 17;
 constexpr uint8_t PIN_MOTOR3_STEP = 13;
 constexpr uint8_t PIN_MOTOR3_DIR = 14;
 
-// Libres: GPIO 4 (reservado para parada de emergencia), 5, 15;
+// Libres: GPIO 5, 15;
 // entradas 34, 35, 36, 39 para sensores (admiten ADC).

@@ -1,22 +1,33 @@
 #include "app_run.h"
-#include "core/fsm/machine.h"
-#include "modules/led/led_module.h"
 
-#include "input/serial/serial_if.h"
-#include "lib/menu/menu.h"
+#include "core/fsm/machine.h"
+#include "drivers/buzzer/buzzer.h"
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
-#include "drivers/buzzer/buzzer.h"
+#include "input/serial/serial_if.h"
+#include "modules/console/console.h"
+#include "modules/led/led_module.h"
+#include "modules/safety/estop.h"
+#include "modules/ui/ui.h"
 
+// Ninguna de estas funciones debe bloquear: el watchdog reinicia la placa
+// si una vuelta de loop() tarda más de ~5 s.
 void app_run()
 {
+    // Seguridad primero.
+    estop_update();
+
+    // Entradas -> eventos.
     serial_update();
     encoder_update();
     keypad_tick();
+
+    // Núcleo: procesa eventos y los reparte a los dominios.
     machine_update();
-    menu_update();
-    
+
+    // Salidas.
+    ui_update();
     buzzer_tick();
-    serial_drain_fsm(); // imprime todo lo que FSM haya producido
     led::led_update();
+    Console_Update();
 }

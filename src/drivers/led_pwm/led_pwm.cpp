@@ -24,6 +24,16 @@ int32_t LedPWM::get_duty( )
   return _duty;
 }
 
+int32_t LedPWM::get_config_time()
+{
+  return _setTime;
+}
+
+int32_t LedPWM::get_config_duty()
+{
+  return _setDuty;
+}
+
 void LedPWM::set_duty(uint8_t value)
 {
   _setDuty = value;

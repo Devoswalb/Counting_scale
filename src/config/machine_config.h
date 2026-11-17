@@ -3,22 +3,27 @@
 #include <stdint.h>
 
 #define CONFIG_MAGIC 0x43464731 // "CFG1"
-#define CONFIG_VERSION 1
 
-//static bool config_dirty = false;
+// Incrementar al cambiar MachineConfig: las copias guardadas con otra
+// versión se descartan y se cargan los valores por defecto.
+#define CONFIG_VERSION 2
 
-typedef char custom_type[17];
+#define CONFIG_CUSTOM_SLOTS 10
+#define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
+#define CONFIG_LED_COUNT 2
+
+typedef char custom_type[CONFIG_CUSTOM_LEN];
 
 typedef struct
 {
-    custom_type customer[10];
-    uint8_t motor_max_speed;
-    uint16_t motor_acceleration;
-    uint8_t sensor_enabled;
-    uint16_t Led1_time;
+    uint16_t time_ms; // periodo de parpadeo (0..60000)
+    uint8_t duty;     // porcentaje encendido (0..100)
+} LedConfig;
 
+typedef struct
+{
+    custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
+    LedConfig led[CONFIG_LED_COUNT];           // valores con los que arranca cada LED
 } MachineConfig;
-
-
 
 void machine_config_set_defaults(MachineConfig *cfg);

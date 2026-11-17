@@ -18,12 +18,13 @@ bool persistence_load(MachineConfig *out);
 
 //------------------------------------------
 
-void persistence_init(void)
+bool persistence_init(void)
 {
     Console_Print(MSG_DBG, "Storage init:");
-    if (!storage_init())
+    const bool storage_ok = storage_init();
+    if (!storage_ok)
         Console_Print(MSG_ERR, "NVS init failed");
-    MachineConfig *cfg = machine_config_mutable();
+    MachineConfig *cfg = machine_config_edit();
 
     if (persistence_load(cfg))
     {
@@ -38,6 +39,7 @@ void persistence_init(void)
         persistence_save(cfg);
     }
     Persistence_PrintLayout(sizeof(ConfigSlot));
+    return storage_ok;
 }
 
 bool persistence_load(MachineConfig *out)
@@ -178,11 +180,6 @@ MachineConfig *machine_config_edit(void)
 void machine_config_mark_dirty(void)
 {
     config_dirty = true;
-}
-
-MachineConfig* machine_config_mutable(void)
-{
-    return &current_config;
 }
 
 const MachineConfig* machine_config_get(void)

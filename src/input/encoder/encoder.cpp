@@ -22,6 +22,7 @@ void encoder_update(void)
 {
     Event ev = {};
     ev.type = EVT_KEY_PRESS;
+    ev.domain = DOMAIN_MENU;
 
     bool send = false;
 

@@ -7,6 +7,7 @@ void eventQueue_init(void)
     g_queue.head = 0;
     g_queue.tail = 0;
     g_queue.count = 0;
+    g_queue.dropped = 0;
 }
 
 bool eventQueue_isEmpty(void)
@@ -18,6 +19,8 @@ bool eventQueue_push(Event evt)
 {
     if (g_queue.count >= EVENT_QUEUE_SIZE)
     {
+        if (g_queue.dropped < UINT16_MAX)
+            g_queue.dropped++;
         return false; // Cola llena
     }
 
@@ -40,4 +43,9 @@ bool eventQueue_pop(Event *evt)
     g_queue.count--;
 
     return true;
+}
+
+uint16_t eventQueue_dropped(void)
+{
+    return g_queue.dropped;
 }

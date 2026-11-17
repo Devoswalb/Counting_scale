@@ -1,18 +1,22 @@
 #include <stddef.h>
-#include <stdint.h>  //indispensable para manejar tipos
+#include <stdint.h>
 
 #include "lib/utils/utils.h"
 #include "domain_custom.h"
+#include "config/machine_config.h"
 #include "modules/console/console.h"
 #include "modules/persistence/persistence.h"
 
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 
 static void custom_save(const Event &evt);
+static void custom_get(const Event &evt);
 
 static const CustomCommandEntry customCmdTable[] =
     {
-        {EVT_SAVE, PARAM_UNKNOW, custom_save}};
+        {EVT_SAVE, PARAM_UNKNOW, custom_save},
+        {EVT_GET, PARAM_UNKNOW, custom_get},
+};
 
 void machine_custom_handle(const Event &evt)
 {
@@ -32,17 +36,37 @@ void machine_custom_handle(const Event &evt)
                   evt.param);
 }
 
+static const DomainOps CUSTOM_OPS = {machine_custom_handle, NULL, NULL};
+
+const DomainOps *domain_custom_ops(void)
+{
+    return &CUSTOM_OPS;
+}
+
 //----------------------------------
 //--------COMMAND FUNCTIONS---------
 //----------------------------------
 
-void custom_save(const Event &evt)
+static void custom_save(const Event &evt)
 {
-    Console_Print(MSG_DBG, "aqui va la grabadora eeprom");
-    MachineConfig *cfg = machine_config_edit();
+    if (evt.id >= CONFIG_CUSTOM_SLOTS || evt.val_string[0] == '\0')
+    {
+        Console_Print(MSG_ERR, "Usage: SAVE CUSTOM <id> \"text\"");
+        return;
+    }
 
-    cfg->Led1_time = 54200;
-    utils_strcopy_safe(cfg->customer[0], "Owen", sizeof(cfg->customer[0]));
+    MachineConfig *cfg = machine_config_edit();
+    utils_strcopy_safe(cfg->customer[evt.id], evt.val_string, sizeof(cfg->customer[evt.id]));
     machine_config_mark_dirty();
     machine_config_save();
+}
+
+static void custom_get(const Event &evt)
+{
+    if (evt.id >= CONFIG_CUSTOM_SLOTS)
+        return;
+
+    Console_Print(MSG_NONE, "CUSTOM %u=\"%s\"",
+                  static_cast<unsigned>(evt.id),
+                  machine_config_get()->customer[evt.id]);
 }

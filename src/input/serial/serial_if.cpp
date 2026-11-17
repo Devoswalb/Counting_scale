@@ -2,7 +2,6 @@
 #include "input/serial/serial_if.h"
 #include "input/command/parser.h"
 #include "input/command/command_limits.h"
-#include "core/fsm/machine.h"
 #include "modules/console/console.h"
 #include "core/model/key_types.h"
 
@@ -14,7 +13,6 @@
 static char rxBuffer[COMMAND_MAX_LINE_LENGTH + 1];
 static uint8_t rxIndex = 0;
 static bool rxDiscarding = false;
-Console_status g_consoleStatus = CONS_BUSY;
 
 /* ===== Prototipos privados ===== */
 
@@ -28,7 +26,6 @@ void serial_init(void)
   // Con buffer de TX, Serial.write() solo bloquea si se llena el buffer.
   Serial.setTxBufferSize(SERIAL_TX_BUFFER);
   Serial.begin(SERIAL_BAUDRATE);
-  g_consoleStatus = CONS_BUSY;
   rxIndex = 0;
   rxDiscarding = false;
   ansiState = ANSI_IDLE;
@@ -56,6 +53,9 @@ void serial_update(void)
           serial_writeln("");
           parser_parse_line(rxBuffer);
         }
+        else
+          serial_writeln("");
+        Console_RequestPrompt();
       }
       rxIndex = 0;
       rxDiscarding = false;
@@ -85,6 +85,7 @@ void serial_update(void)
       {
         Event ev = {};
         ev.type = EVT_KEY_PRESS;
+        ev.domain = DOMAIN_MENU;
         ev.value = key;
         eventQueue_push(ev);
       }
@@ -123,46 +124,6 @@ void serial_writeln(const char *msg)
   Serial.println(msg);
 }
 
-void serial_drain_fsm(void)
-{
-  while (fsm_hasOutput())
-  {
-    Response r = fsm_getOutput();
-
-    switch (r.type)
-    {
-    case RESP_OK:
-      serial_writeln("ok");
-      break;
-
-    case RESP_ERROR:
-      Console_Print(MSG_ERR, "%s", r.text);
-      break;
-
-    case RESP_FAULT:
-      serial_write("SYSTEM FAULT - ");
-      serial_writeln(r.text);
-      break;
-
-    case RESP_INFO:
-      serial_writeln(r.text);
-      break;
-    default:
-      break;
-    }
-  }
-
-  if (g_consoleStatus == CONS_BUSY)
-  {
-    serial_write(">> ");
-    g_consoleStatus = CONS_READY;
-  }
-}
-
-void set_stateConsole(Console_status st)
-{
-  g_consoleStatus = st;
-}
 
 KeyCode ansi_decode(char c)
 {

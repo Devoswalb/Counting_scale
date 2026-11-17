@@ -1,6 +1,5 @@
 #include <Arduino.h>
 #include <stdarg.h>
-#include "input/serial/serial_if.h"
 
 void Transport_Send(const char *format, ...)
 {
@@ -27,5 +26,5 @@ void Transport_Writeln(const char* msg)
 
 void Transport_Write(const char* msg)
 {
-    //Serial.print(msg);
+    Serial.print(msg);
 }

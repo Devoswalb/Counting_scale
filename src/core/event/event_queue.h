@@ -12,9 +12,11 @@ typedef struct
     uint8_t head;
     uint8_t tail;
     uint8_t count;
+    uint16_t dropped; // eventos descartados por cola llena
 } EventQueue;
 
 void eventQueue_init(void);
 bool eventQueue_push(Event evt);
 bool eventQueue_pop(Event *evt);
 bool eventQueue_isEmpty(void);
+uint16_t eventQueue_dropped(void);

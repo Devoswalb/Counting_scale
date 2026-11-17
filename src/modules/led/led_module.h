@@ -40,8 +40,10 @@ namespace led
     // Las lecturas devuelven -1 cuando el ID no existe.
     int32_t getTime(uint8_t id);
     int32_t getDuty(uint8_t id);
+    // Valores configurados (los que usará START), aunque el LED esté apagado.
+    int32_t getConfigTime(uint8_t id);
+    int32_t getConfigDuty(uint8_t id);
 
-    bool saveTime(uint8_t id, int32_t timeMs);
     bool setDuty(uint8_t id, int32_t persent);
     bool setTime(uint8_t id, int32_t timeMs);
     bool setState(uint8_t id, int32_t state);

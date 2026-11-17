@@ -32,7 +32,8 @@ bool evaluate_command(Token *tokens, int token_count, Event *out)
 
     switch (token_count)
     {
-    case 1:
+    case 1: // START | STOP | RESET | GET  -> comandos globales
+        out->domain = DOMAIN_SYSTEM;
         return true;
 
     case 3: // START LED 0

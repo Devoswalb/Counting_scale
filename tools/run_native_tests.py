@@ -19,8 +19,10 @@ SOURCES = [
     ROOT / "src/input/command/parser.cpp",
     ROOT / "src/input/serial/serial_if.cpp",
     ROOT / "src/core/event/event_queue.cpp",
+    ROOT / "src/core/fsm/machine.cpp",
+    ROOT / "src/core/model/names.cpp",
     ROOT / "src/core/model/event_types.cpp",
-    ROOT / "src/core/domains/domain_led.cpp",
+    ROOT / "src/domains/domain_led.cpp",
     ROOT / "src/modules/led/led_module.cpp",
     ROOT / "src/drivers/led_pwm/led_pwm.cpp",
 ]
@@ -58,7 +60,7 @@ def find_msvc():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input"], default="all")
+    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input", "fsm"], default="all")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
     executable = BUILD / ("test_base.exe" if os.name == "nt" else "test_base")

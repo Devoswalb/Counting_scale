@@ -9,5 +9,6 @@ typedef enum
     DOMAIN_SENSOR,
     DOMAIN_CUSTOM,
     DOMAIN_MENU,
+    DOMAIN_SYSTEM,   // comandos globales (START, STOP, RESET, estado)
     DOMAIN_COUNT
 } DomainType;

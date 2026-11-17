@@ -1,11 +1,17 @@
 #include "machine_config.h"
+#include <string.h>
 #include "lib/utils/utils.h"
 
 void machine_config_set_defaults(MachineConfig *cfg)
-{   
-    utils_strcopy_safe(cfg->customer[0], "--", sizeof(cfg->customer[0]));
-    cfg->motor_max_speed = 120;
-    cfg->motor_acceleration = 500;
-    cfg->sensor_enabled = 1;
-    cfg->Led1_time=10500;
+{
+    memset(cfg, 0, sizeof(*cfg));
+
+    for (uint8_t i = 0; i < CONFIG_CUSTOM_SLOTS; i++)
+        utils_strcopy_safe(cfg->customer[i], "--", sizeof(cfg->customer[i]));
+
+    for (uint8_t i = 0; i < CONFIG_LED_COUNT; i++)
+    {
+        cfg->led[i].time_ms = 1000;
+        cfg->led[i].duty = 50;
+    }
 }

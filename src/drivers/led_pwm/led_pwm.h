@@ -12,8 +12,10 @@ public:
   void set_duty(uint8_t value);
   void run_led(uint32_t periodMs, uint8_t dutyPercent);
   void start_led();
-  int32_t get_time();
-  int32_t get_duty();
+  int32_t get_time();          // periodo activo (0 si está apagado o fijo)
+  int32_t get_duty();          // duty activo
+  int32_t get_config_time();   // periodo configurado, aunque esté apagado
+  int32_t get_config_duty();   // duty configurado, aunque esté apagado
 
   void update();
 

@@ -3,10 +3,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "modules/console/console.h"
-#include "modules/led/led_module.h"
-#include "modules/display/display.h"
-#include "modules/system/system.h"
-#include "core/event/event_queue.h"
+#include "core/fsm/machine.h"
 #include "core/model/key_types.h"
 #include "core/model/domain_capabilities.h"
 #include "input/command/parser.h"
@@ -18,20 +15,12 @@ static ParamType menu_item_get_param(const MenuItem *item);
 static uint8_t menu_item_get_instance(const MenuItem *item);
 //****
 
-#define LABEL_WIDTH 10
-#define VALUE_WIDTH 6
+static AccelTracker acc = {0, 0, 0, 500};
 
-#define UI_TIMEOUT_MS 5000
-
-AccelTracker acc = {0, 0, 0, 500};
-uint32_t last_render = 0;
-
-bool menu_dirty = true;
 static MenuState state;
 
 static int32_t edit_value;
 static uint8_t edit_item_id;
-int32_t led_time = 500;
 
 static uint8_t cursor;
 static uint8_t scroll;
@@ -41,6 +30,7 @@ static uint8_t parent_stack[MENU_MAX_DEPTH];
 static uint8_t level;
 
 static int32_t menu_get_current_value(const MenuItem *item);
+static void menu_run_item_command(const MenuItem *item, Token *tokens);
 static void menu_commit_edit();
 int32_t menu_get_display_value(uint8_t item_id, const MenuItem *item);
 
@@ -91,57 +81,11 @@ void menu_init(void)
     parent = 255;
 
     level = 0;
-
-    ui_notify_activity();
 }
 
-void menu_update(void)
-{
-    if (ui_mode == UI_MENU)
-    {
-        uint32_t last_activity = getLast_activity();
-        uint32_t current = millis();
-        if (current - last_activity > UI_TIMEOUT_MS)
-        {
-            ui_mode = UI_DASHBOARD;
-            menu_dirty = true;
-        }
-    }
-
-    if (menu_dirty && (millis() - last_render > 200))
-    {
-        MenuView view;
-
-        if (ui_mode == UI_DASHBOARD)
-        {
-            dashboard_render(&view);
-        }
-        else
-        {
-
-            menu_render(&view);
-        }
-        display_render(&view);
-        menu_dirty = false;
-        last_render = millis();
-    }
-}
-
-void dashboard_render(MenuView *view)
-{
-
-    view->count = 4;
-    view->cursor = 1;
-    view->show_cursor = 0;
-    snprintf(view->lines[0], MENU_LINE_LEN, "== DASHBOARD V3 ==");
-    snprintf(view->lines[1], MENU_LINE_LEN, "Sistema OK");
-    snprintf(view->lines[2], MENU_LINE_LEN, "Temp: --");
-    snprintf(view->lines[3], MENU_LINE_LEN, "RPM:  --");
-}
 
 void menu_input(MenuInputEvent ev)
 {
-    // menu_dirty = true;
     uint8_t count = child_count(parent);
 
     uint8_t index = child_at(parent, cursor);
@@ -260,7 +204,7 @@ void menu_input(MenuInputEvent ev)
 
         else if (item.type == MENU_ITEM_COMMAND)
         {
-            parser_process_tokens(item.tokens, 5);
+            menu_run_item_command(&item, item.tokens);
         }
     }
     break;
@@ -340,14 +284,13 @@ static void menu_commit_edit()
 
     memcpy_P(&item, &menu_table[edit_item_id], sizeof(MenuItem));
 
-    Token tokens[5];
+    Token tokens[MENU_ITEM_MAX_TOKENS];
 
     memcpy(tokens, item.tokens, sizeof(tokens));
 
     tokens[4].number = edit_value;
 
-    parser_process_tokens(tokens, 5);
-    // menu_dirty = true;
+    menu_run_item_command(&item, tokens);
 }
 
 MenuState menu_get_state()
@@ -382,59 +325,34 @@ static uint8_t menu_item_get_instance(const MenuItem *item)
     return item->tokens[2].number;
 }
 
-// * * * * *  TABLA FUNCIONES GET DATA PARAM * * * * * *
-static int32_t led_get_time(uint8_t id)
+// Número de tokens válidos del comando del ítem (los sobrantes son TOKEN_UNKNOWN).
+static int menu_item_token_count(const MenuItem *item)
 {
-
-    return led::getTime(id);
+    int count = 0;
+    while (count < MENU_ITEM_MAX_TOKENS && item->tokens[count].type != TOKEN_UNKNOWN)
+        count++;
+    return count;
 }
 
-static int32_t led_get_duty(uint8_t id)
+static void menu_run_item_command(const MenuItem *item, Token *tokens)
 {
-    return led::getDuty(id);
-}
-
-static int32_t led_get_time(uint8_t id);
-static int32_t led_get_duty(uint8_t id);
-
-// Indexada por DomainType; los dominios no listados quedan sin getters.
-static const DomainAccess domain_access[DOMAIN_COUNT] =
+    const int count = menu_item_token_count(item);
+    if (count == 0)
     {
-        // DOMAIN_UNKNOW = 0
-        {
-            {NULL, NULL, NULL, NULL, NULL}},
-        // DOMAIN_MOTOR = 1
-        {
-            {NULL, NULL, NULL, NULL, NULL}},
-        // DOMAIN_LED = 2S
-        {
-            {
-                NULL,         // PARAM_UNKNOW    Orden es indispensable
-                NULL,         // PARAM_STATE
-                NULL,         // PARAM_SPEED
-                led_get_duty, // PARAM_DUTY
-                led_get_time  // PARAM_TIME
-            }},
+        Console_Print(MSG_ERR, "Menu item without command");
+        return;
+    }
+    parser_process_tokens(tokens, count);
+}
 
-};
-
+// Lee el valor a través del núcleo: el menú no conoce los módulos.
 static int32_t menu_get_current_value(const MenuItem *item)
 {
-    DomainType domain = menu_item_get_domain(item);
-    uint8_t id = menu_item_get_instance(item);
-    ParamType param = menu_item_get_param(item); // item->tokens[3].param;
-
-    // Console_Print(MSG_DBG, "id test %d %d %d", domain, id, param);
-    if (domain >= DOMAIN_COUNT || param >= PARAM_COUNT)
-        return 0;
-
-    const DomainAccess *acc = &domain_access[domain];
-
-    if (acc->getters[param])
-    {
-        return acc->getters[param](id);
-    }
-
-    return 0;
+    int32_t value = 0;
+    machine_get_param(menu_item_get_domain(item),
+                      menu_item_get_instance(item),
+                      menu_item_get_param(item),
+                      &value);
+    return value;
 }
 

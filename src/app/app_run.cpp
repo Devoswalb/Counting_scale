@@ -8,6 +8,7 @@
 #include "modules/clock/clock.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
+#include "modules/output/output.h"
 #include "modules/safety/estop.h"
 #include "modules/ui/ui.h"
 
@@ -33,5 +34,6 @@ void app_run()
     ui_update();
     buzzer_tick();
     led::led_update();
+    output_update();
     Console_Update();
 }

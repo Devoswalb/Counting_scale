@@ -14,4 +14,10 @@ void machine_config_set_defaults(MachineConfig *cfg)
         cfg->led[i].time_ms = 1000;
         cfg->led[i].duty = 50;
     }
+
+    for (uint8_t i = 0; i < CONFIG_OUTPUT_COUNT; i++)
+    {
+        cfg->out[i].time_ms = 1000;
+        cfg->out[i].duty = 50;
+    }
 }

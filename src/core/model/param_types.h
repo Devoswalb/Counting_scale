@@ -15,5 +15,6 @@ typedef enum
     PARAM_HOUR,
     PARAM_MINUTE,
     PARAM_SECOND,
+    PARAM_PULSE,     // duración de un pulso en ms (actuadores)
     PARAM_COUNT
 } ParamType;

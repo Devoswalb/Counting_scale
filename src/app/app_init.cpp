@@ -6,6 +6,7 @@
 #include "domains/domain_clock.h"
 #include "domains/domain_custom.h"
 #include "domains/domain_led.h"
+#include "domains/domain_output.h"
 #include "drivers/buzzer/buzzer.h"
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
@@ -13,44 +14,17 @@
 #include "modules/clock/clock.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
+#include "modules/output/output.h"
 #include "modules/persistence/persistence.h"
 #include "modules/safety/estop.h"
 #include "modules/system/system.h"
 #include "modules/ui/ui.h"
 #include "platform/i2c/i2c_bus.h"
 
-// LEDs de estado: reflejan el estado global de la máquina.
-// Al cambiar de estado sustituyen lo que se haya configurado por comando.
-static void status_leds(MachineState previous, MachineState current)
-{
-    (void)previous;
-    const uint8_t err = static_cast<uint8_t>(led::LedId::ERROR);
-    const uint8_t run = static_cast<uint8_t>(led::LedId::RUN);
-
-    switch (current)
-    {
-    case MS_IDLE:
-        led::stop(err);
-        led::stop(run);
-        break;
-    case MS_RUNNING:
-        led::stop(err);
-        led::setDuty(run, 100);
-        led::start(run);
-        break;
-    case MS_FAULT:
-        led::setState(err, static_cast<int32_t>(led::StatusLedState::LED_ERROR));
-        led::stop(run);
-        break;
-    case MS_ESTOP:
-        led::setDuty(err, 100);
-        led::start(err);
-        led::stop(run);
-        break;
-    default:
-        break;
-    }
-}
+// LEDs ERROR y RUN: su función final es indicar el estado de la máquina.
+// Por ahora se controlan solo por comandos y menú (pruebas de menú y encoder),
+// sin ningún cambio automático por estado. Para enlazarlos al estado:
+// machine_add_state_listener() con una función que llame a led::start/stop.
 
 void app_init()
 {
@@ -65,8 +39,10 @@ void app_init()
     // 3. Hardware básico y configuración persistente.
     buzzer_init(PIN_BUZZER);
     led::led_init();
+    output_init(); // actuadores apagados lo antes posible
     const bool storage_ok = persistence_init();
     domain_led_init();
+    domain_output_init();
     i2c_bus_init();
     clock_init();
 
@@ -74,8 +50,8 @@ void app_init()
     machine_register_domain(DOMAIN_LED, domain_led_ops());
     machine_register_domain(DOMAIN_CUSTOM, domain_custom_ops());
     machine_register_domain(DOMAIN_CLOCK, domain_clock_ops());
+    machine_register_domain(DOMAIN_OUTPUT, domain_output_ops());
     machine_register_domain(DOMAIN_MENU, ui_ops());
-    machine_add_state_listener(status_leds);
 
     // 5. Interfaz y entradas.
     ui_init();

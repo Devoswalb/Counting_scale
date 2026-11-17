@@ -10,6 +10,8 @@ constexpr uint8_t HIGH = 1;
 
 void pinMode(uint8_t pin, uint8_t mode);
 void digitalWrite(uint8_t pin, uint8_t value);
+bool ledcAttach(uint8_t pin, uint32_t freq, uint8_t resolution);
+bool ledcWrite(uint8_t pin, uint32_t duty);
 unsigned long millis();
 
 class FakeSerial

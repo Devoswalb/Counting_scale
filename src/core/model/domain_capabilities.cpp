@@ -4,6 +4,8 @@
 #include "core/model/bitmask.h"
 #include "config/machine_config.h"
 #include "lib/datetime/datetime.h"
+#include "config/actuators.h"
+#include "modules/output/output.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
@@ -123,6 +125,35 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_MINUTE] = {.min = 0, .max = 59, .max_step = 5, .has_range = true},
                 [PARAM_SECOND] = {.min = 0, .max = 59, .max_step = 5, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}
+         },
+         {
+            .domain = DOMAIN_OUTPUT,
+            .supported_params_mask =
+            BIT32(PARAM_STATE) |
+            BIT32(PARAM_DUTY) |
+            BIT32(PARAM_TIME) |
+            BIT32(PARAM_PULSE),
+            .supported_cmds_mask =
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET) |
+            BIT32(EVT_START) |
+            BIT32(EVT_STOP) |
+            BIT32(EVT_SAVE),
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = {.min = 0, .max = 1, .max_step = 1, .has_range = true},
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = {.min = 0, .max = OUTPUT_MAX_DUTY, .max_step = 5, .has_range = true},
+                [PARAM_TIME] = {.min = 0, .max = OUTPUT_MAX_TIME_MS, .max_step = 400, .has_range = true},
+                [PARAM_YEAR] = PARAM_UNUSED,
+                [PARAM_MONTH] = PARAM_UNUSED,
+                [PARAM_DAY] = PARAM_UNUSED,
+                [PARAM_HOUR] = PARAM_UNUSED,
+                [PARAM_MINUTE] = PARAM_UNUSED,
+                [PARAM_SECOND] = PARAM_UNUSED,
+                [PARAM_PULSE] = {.min = 1, .max = OUTPUT_MAX_TIME_MS, .max_step = 100, .has_range = true}},
+            .id_range = {.min = 0, .max = ACTUATOR_COUNT - 1, .has_range = true}
          },
 };
 

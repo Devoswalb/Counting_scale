@@ -28,6 +28,10 @@ constexpr uint8_t ESTOP_ACTIVE_LEVEL = 1;
 constexpr uint8_t PIN_LED_ERROR = 27;
 constexpr uint8_t PIN_LED_RUN = 2;  // LED integrado en la mayoría de DevKits
 
+// --- Actuadores (ver config/actuators.h) ---
+constexpr uint8_t PIN_OUT_RELAY1 = 5;  // strapping: pull-up en arranque (relé activo en bajo = apagado)
+constexpr uint8_t PIN_OUT_PWM1 = 15;   // strapping: alto durante el arranque
+
 // --- Motores paso a paso (A4988), reservados para el módulo de motores ---
 constexpr uint8_t PIN_MOTOR_ENABLE = 23; // compartido, activo en bajo
 constexpr uint8_t PIN_MOTOR1_STEP = 18;
@@ -37,5 +41,5 @@ constexpr uint8_t PIN_MOTOR2_DIR = 17;
 constexpr uint8_t PIN_MOTOR3_STEP = 13;
 constexpr uint8_t PIN_MOTOR3_DIR = 14;
 
-// Libres: GPIO 5, 15;
-// entradas 34, 35, 36, 39 para sensores (admiten ADC).
+// Libres: entradas 34, 35, 36, 39 para sensores (admiten ADC, sin pull-up).
+// Para más E/S: expansor MCP23017 en el bus I2C.

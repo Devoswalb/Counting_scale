@@ -16,6 +16,9 @@
 #include "core/event/event_queue.h"
 #include "core/fsm/machine.h"
 #include "lib/datetime/datetime.h"
+#include "config/actuators.h"
+#include "domains/domain_output.h"
+#include "modules/output/output.h"
 
 static unsigned checks = 0;
 static unsigned failures = 0;
@@ -23,9 +26,23 @@ static unsigned gpio_writes = 0;
 static char last_message[160];
 static unsigned console_errors = 0;
 
+// Dobles de hardware: nivel de cada pin, duty PWM por pin y reloj manual.
+static uint8_t pin_level[64];
+static uint32_t pwm_duty[64];
+static unsigned long fake_now = 0;
 void pinMode(uint8_t, uint8_t) {}
-void digitalWrite(uint8_t, uint8_t) { ++gpio_writes; }
-unsigned long millis() { return 0; }
+void digitalWrite(uint8_t pin, uint8_t value)
+{
+    ++gpio_writes;
+    pin_level[pin & 63] = value;
+}
+bool ledcAttach(uint8_t, uint32_t, uint8_t) { return true; }
+bool ledcWrite(uint8_t pin, uint32_t duty)
+{
+    pwm_duty[pin & 63] = duty;
+    return true;
+}
+unsigned long millis() { return fake_now; }
 void Console_Print(MessageType type, const char *format, ...)
 {
     if (type == MSG_ERR)
@@ -238,6 +255,26 @@ static void test_single_word_commands()
     check(classify_tokens(raw, 1, &token) == 0 && token.type == TOKEN_CMD &&
               token.cmd == EVT_RESET,
           "RESET reconocido sin distinguir mayúsculas");
+}
+
+// Un LED en marcha aplica al momento los cambios de TIME y DUTY, también
+// desde encendido fijo (duty 100) y hacia apagado (duty 0).
+static void test_led_running_reapply()
+{
+    led::led_init();
+    led::stop(0);
+    check(led::setTime(0, 1000) && led::setDuty(0, 100), "LED configurado 1000 ms / 100 %");
+    check(led::getDuty(0) == 0, "configurar con el LED parado no lo enciende");
+    check(led::start(0) && led::getDuty(0) == 100 && led::getTime(0) == 0, "START con duty 100 = fijo");
+    check(led::setDuty(0, 50) && led::getDuty(0) == 50 && led::getTime(0) == 1000,
+          "en marcha, DUTY 50 pasa de fijo a parpadeo");
+    check(led::setTime(0, 400) && led::getTime(0) == 400 && led::getDuty(0) == 50,
+          "en marcha, TIME se aplica al momento");
+    check(led::setDuty(0, 0) && led::getDuty(0) == 0, "en marcha, DUTY 0 apaga");
+    check(led::setDuty(0, 30) && led::getDuty(0) == 0,
+          "tras apagarse por DUTY 0, un DUTY nuevo no lo enciende sin START");
+    check(led::start(0) && led::getDuty(0) == 30 && led::getTime(0) == 400, "START reanuda con lo configurado");
+    led::stop(0);
 }
 
 static void test_led_domain_config()
@@ -583,6 +620,138 @@ static void test_datetime()
     }
 }
 
+static void advance(unsigned long ms)
+{
+    fake_now += ms;
+    output_update();
+}
+
+static void test_outputs()
+{
+    const uint8_t RELAY = 0, PWM = 1;
+    const uint8_t relay_pin = ACTUATOR_TABLE[RELAY].pin;
+    const uint8_t pwm_pin = ACTUATOR_TABLE[PWM].pin;
+    check(ACTUATOR_COUNT == 2 && !output_is_pwm(RELAY) && output_is_pwm(PWM),
+          "tabla: RELAY1 digital y PWM1 PWM");
+
+    fake_now = 1000;
+    pin_level[relay_pin] = LOW;
+    pwm_duty[pwm_pin] = 999;
+    output_init();
+    check(pin_level[relay_pin] == HIGH, "relé activo en bajo arranca inactivo (pin HIGH)");
+    check(pwm_duty[pwm_pin] == 0, "PWM arranca a 0");
+    check(output_get_state(RELAY) == 0 && output_get_state(PWM) == 0, "todo apagado al iniciar");
+
+    // Encendido / apagado con polaridad invertida
+    check(output_set_state(RELAY, 1) && pin_level[relay_pin] == LOW && output_get_state(RELAY) == 1,
+          "ON activo en bajo pone el pin a LOW");
+    check(output_set_state(RELAY, 0) && pin_level[relay_pin] == HIGH, "OFF vuelve a HIGH");
+
+    // Pulso
+    check(output_pulse(RELAY, 500) && output_get_state(RELAY) == 1, "pulso activa la salida");
+    advance(499);
+    check(output_get_state(RELAY) == 1, "pulso sigue activo a 499 ms");
+    advance(1);
+    check(output_get_state(RELAY) == 0 && pin_level[relay_pin] == HIGH, "pulso termina a 500 ms");
+
+    // Parpadeo: 1000 ms, 25 %
+    check(output_set_time(RELAY, 1000) && output_set_duty(RELAY, 25), "parámetros de parpadeo");
+    check(output_get_state(RELAY) == 0, "configurar no enciende");
+    check(output_start(RELAY) && output_get_state(RELAY) == 1, "START empieza en fase encendida");
+    advance(249);
+    check(output_get_state(RELAY) == 1, "encendido durante 250 ms");
+    advance(1);
+    check(output_get_state(RELAY) == 0, "apagado tras 250 ms");
+    advance(749);
+    check(output_get_state(RELAY) == 0, "apagado durante 750 ms");
+    advance(1);
+    check(output_get_state(RELAY) == 1, "nuevo ciclo a 1000 ms");
+    check(output_stop(RELAY) && output_get_state(RELAY) == 0, "STOP apaga el parpadeo");
+    advance(2000);
+    check(output_get_state(RELAY) == 0, "tras STOP no vuelve a encenderse");
+
+    // PWM
+    check(!output_pulse(PWM, 100), "PWM no admite pulso");
+    check(!output_set_time(PWM, 100), "PWM no admite TIME");
+    check(output_set_duty(PWM, 40) && pwm_duty[pwm_pin] == 0, "nivel configurado sin encender");
+    check(output_set_state(PWM, 1) && pwm_duty[pwm_pin] == (1023UL * 40) / 100, "STATE 1 aplica el nivel");
+    check(output_set_duty(PWM, 80) && pwm_duty[pwm_pin] == (1023UL * 80) / 100, "nivel aplicado en marcha");
+    check(output_get_duty(PWM) == 80 && output_get_state(PWM) == 1, "lecturas PWM");
+    check(output_stop(PWM) && pwm_duty[pwm_pin] == 0 && output_get_duty(PWM) == 80,
+          "STOP pone 0 y conserva el nivel configurado");
+    check(output_start(PWM) && pwm_duty[pwm_pin] == (1023UL * 80) / 100, "START reaplica el nivel");
+
+    // Valores e ids inválidos: sin efecto
+    const unsigned writes = gpio_writes;
+    const uint32_t duty_before = pwm_duty[pwm_pin];
+    check(!output_set_state(RELAY, 2) && !output_set_state(RELAY, -1), "STATE fuera de 0..1");
+    check(!output_pulse(RELAY, 0) && !output_pulse(RELAY, 60001), "PULSE fuera de 1..60000");
+    check(!output_set_time(RELAY, -1) && !output_set_time(RELAY, 60001), "TIME fuera de rango");
+    check(!output_set_duty(PWM, 101) && !output_set_duty(PWM, -1), "DUTY fuera de rango");
+    check(!output_set_state(2, 1) && !output_start(2) && !output_stop(2) && output_get_state(2) == -1,
+          "id inexistente");
+    check(gpio_writes == writes && pwm_duty[pwm_pin] == duty_before, "inválidos no tocan el hardware");
+
+    // Estado seguro
+    output_set_state(RELAY, 1);
+    output_all_off();
+    check(output_get_state(RELAY) == 0 && output_get_state(PWM) == 0 && pwm_duty[pwm_pin] == 0 &&
+              pin_level[relay_pin] == HIGH,
+          "all_off apaga todos los actuadores");
+}
+
+static void test_output_domain()
+{
+    fake_now = 5000;
+    output_init();
+    const DomainOps *ops = domain_output_ops();
+    check(ops && ops->handle && ops->get && ops->safe_stop, "OUT registra handle, get y safe_stop");
+
+    fake_config.out[0].time_ms = 600;
+    fake_config.out[0].duty = 10;
+    fake_config.out[1].time_ms = 0;
+    fake_config.out[1].duty = 65;
+    domain_output_init();
+    int32_t value = 0;
+    check(ops->get(0, PARAM_TIME, &value) && value == 600, "TIME de arranque desde la configuración");
+    check(ops->get(1, PARAM_DUTY, &value) && value == 65, "nivel PWM de arranque desde la configuración");
+    check(ops->get(0, PARAM_STATE, &value) && value == 0, "arranque apagado");
+    check(!ops->get(0, PARAM_SPEED, &value) && !ops->get(5, PARAM_STATE, &value), "get no aplicable");
+
+    Event evt = {};
+    evt.domain = DOMAIN_OUTPUT;
+    evt.type = EVT_SET;
+    evt.id = 0;
+    evt.param = PARAM_STATE;
+    evt.value = 1;
+    machine_output_handle(evt);
+    check(output_get_state(0) == 1, "SET OUT 0 STATE 1");
+
+    reset_console_capture();
+    evt.id = 1;
+    evt.param = PARAM_PULSE;
+    evt.value = 100;
+    machine_output_handle(evt);
+    check(console_error_count() == 1 && strstr(last_message, "PWM") != nullptr,
+          "PULSE en salida PWM informa del error");
+
+    evt.id = 0;
+    evt.param = PARAM_TIME;
+    evt.value = 2000;
+    machine_output_handle(evt);
+    config_saves = 0;
+    evt.type = EVT_SAVE;
+    evt.param = PARAM_UNKNOW;
+    evt.value = 0;
+    machine_output_handle(evt);
+    check(fake_config.out[0].time_ms == 2000 && fake_config.out[0].duty == 10 && config_saves == 1,
+          "SAVE OUT guarda TIME y DUTY");
+
+    output_set_state(1, 1);
+    ops->safe_stop();
+    check(output_get_state(0) == 0 && output_get_state(1) == 0, "safe_stop apaga todos los actuadores");
+}
+
 int main(int argc, char **argv)
 {
     const char *group = argc > 1 ? argv[1] : "all";
@@ -593,6 +762,7 @@ int main(int argc, char **argv)
     if (strcmp(group, "all") == 0 || strcmp(group, "led") == 0)
     {
         test_led_limits();
+        test_led_running_reapply();
         test_led_domain_config();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "ids") == 0)
@@ -601,6 +771,11 @@ int main(int argc, char **argv)
         test_fsm();
     if (strcmp(group, "all") == 0 || strcmp(group, "clock") == 0)
         test_datetime();
+    if (strcmp(group, "all") == 0 || strcmp(group, "output") == 0)
+    {
+        test_outputs();
+        test_output_domain();
+    }
     if (strcmp(group, "all") == 0 || strcmp(group, "input") == 0)
     {
         test_parser_input();

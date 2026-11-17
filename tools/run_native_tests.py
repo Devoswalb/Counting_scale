@@ -26,6 +26,10 @@ SOURCES = [
     ROOT / "src/domains/domain_led.cpp",
     ROOT / "src/modules/led/led_module.cpp",
     ROOT / "src/drivers/led_pwm/led_pwm.cpp",
+    ROOT / "src/drivers/output/timed_output.cpp",
+    ROOT / "src/drivers/output/pwm_output.cpp",
+    ROOT / "src/modules/output/output.cpp",
+    ROOT / "src/domains/domain_output.cpp",
 ]
 
 
@@ -61,7 +65,7 @@ def find_msvc():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input", "fsm", "clock"], default="all")
+    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input", "fsm", "clock", "output"], default="all")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
     executable = BUILD / ("test_base.exe" if os.name == "nt" else "test_base")

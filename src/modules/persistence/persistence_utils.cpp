@@ -1,38 +1,22 @@
-#include <avr/eeprom.h>
 #include "persistence_utils.h"
+#include "drivers/storage/storage_driver.h"
 #include "modules/console/console.h"
-
-#define EEPROM_TOTAL_SIZE 4096
 
 void Persistence_PrintLayout(uint16_t slot_size)
 {
-    uint16_t total = EEPROM_TOTAL_SIZE;
+    Console_Print(MSG_LOG, "Storage layout (NVS)");
+    Console_Print(MSG_LOG, "--------------------");
+    Console_Print(MSG_LOG, "Slot size=%u bytes x2", slot_size);
 
-    uint16_t slots = total / slot_size;
+    StorageStats stats;
+    if (!storage_get_stats(&stats))
+    {
+        Console_Print(MSG_ERR, "NVS stats unavailable");
+        return;
+    }
 
-    uint16_t used_bytes = slots * slot_size;
-
-    uint16_t remaining = total - used_bytes;
-
-    Console_Print(MSG_LOG, "EEPROM Layout");
-    Console_Print(MSG_LOG, "-------------");
-    Console_Print(MSG_LOG, "EEPROM total=%u", total);
-    Console_Print(MSG_LOG, "Slot size=%u", slot_size);
-    Console_Print(MSG_LOG, "Slots available=%u", slots);
-    Console_Print(MSG_LOG, "Bytes used by slots=%u", used_bytes);
-    Console_Print(MSG_LOG, "Remaining bytes=%u", remaining);
-}
-
-void Persistence_PrintUsage(uint16_t slot_size)
-{
-    uint16_t total = EEPROM_TOTAL_SIZE;
-    uint16_t slots = total / slot_size;
-    uint16_t used  = slots * slot_size;
-    uint16_t free  = total - used;
-
-    Console_Print(MSG_LOG, "EEPROM total=%u", total);
-    Console_Print(MSG_LOG, "Slot size=%u", slot_size);
-    Console_Print(MSG_LOG, "Slots available=%u", slots);
-    Console_Print(MSG_LOG, "Bytes used=%u", used);
-    Console_Print(MSG_LOG, "Bytes free=%u", free);
+    Console_Print(MSG_LOG, "NVS entries used=%u free=%u total=%u",
+                  static_cast<unsigned>(stats.used_entries),
+                  static_cast<unsigned>(stats.free_entries),
+                  static_cast<unsigned>(stats.total_entries));
 }

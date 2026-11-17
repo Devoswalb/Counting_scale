@@ -3,26 +3,15 @@
 #include "encoder.h"
 #include "core/event/event_queue.h"
 #include "core/model/key_types.h"
-#include <avr/io.h>
 #include "modules/console/console.h"
-
-// Pines Arduino Mega
-#define ENC_A_PIN 2 // CLK
-#define ENC_B_PIN 3 // DT
+#include "config/pins.h"
 
 static long lastPos = 0;
 
 static RotaryEncoder encoder(
-    ENC_A_PIN,
-    ENC_B_PIN,
+    PIN_ENC_A,
+    PIN_ENC_B,
     RotaryEncoder::LatchMode::TWO03);
-
-static uint8_t read_encoder(void)
-{
-    uint8_t a = digitalRead(ENC_A_PIN);
-    uint8_t b = digitalRead(ENC_B_PIN);
-    return (a << 1) | b;
-}
 
 void encoder_init(void)
 {

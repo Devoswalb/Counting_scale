@@ -4,8 +4,6 @@
 #include <string>
 
 // Superficie mínima de GPIO, reloj y serial utilizada en las pruebas de PC.
-constexpr uint8_t A0 = 54;
-constexpr uint8_t A1 = 55;
 constexpr uint8_t OUTPUT = 1;
 constexpr uint8_t LOW = 0;
 constexpr uint8_t HIGH = 1;

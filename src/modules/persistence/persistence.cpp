@@ -1,4 +1,4 @@
-#include "drivers/eeprom/eeprom_driver.h"
+#include "drivers/storage/storage_driver.h"
 #include "modules/console/console.h"
 #include "config/machine_config.h"
 #include "persistence.h"
@@ -20,7 +20,9 @@ bool persistence_load(MachineConfig *out);
 
 void persistence_init(void)
 {
-    Console_Print(MSG_DBG, "EEPROM init:");
+    Console_Print(MSG_DBG, "Storage init:");
+    if (!storage_init())
+        Console_Print(MSG_ERR, "NVS init failed");
     MachineConfig *cfg = machine_config_mutable();
 
     if (persistence_load(cfg))
@@ -42,8 +44,8 @@ bool persistence_load(MachineConfig *out)
 {
     ConfigSlot a;
     ConfigSlot b;
-    eeprom_read_bytes(SLOT_A_ADDR, (uint8_t *)&a, sizeof(ConfigSlot));
-    eeprom_read_bytes(SLOT_B_ADDR, (uint8_t *)&b, sizeof(ConfigSlot));
+    storage_read(SLOT_A_KEY, &a, sizeof(ConfigSlot));
+    storage_read(SLOT_B_KEY, &b, sizeof(ConfigSlot));
 
     bool validA = persistence_validate(&a);
     bool validB = persistence_validate(&b);
@@ -79,42 +81,42 @@ void persistence_save(const MachineConfig *config)
     ConfigSlot b;
     ConfigSlot slot;
 
-    eeprom_read_bytes(SLOT_A_ADDR, (uint8_t *)&a, sizeof(ConfigSlot));
-    eeprom_read_bytes(SLOT_B_ADDR, (uint8_t *)&b, sizeof(ConfigSlot));
+    storage_read(SLOT_A_KEY, &a, sizeof(ConfigSlot));
+    storage_read(SLOT_B_KEY, &b, sizeof(ConfigSlot));
 
     bool validA = persistence_validate(&a);
     bool validB = persistence_validate(&b);
 
     uint32_t next_counter = 1;
-    uint16_t write_addr;
+    const char *write_key;
 
     if (validA && validB)
     {
         if (a.header.counter >= b.header.counter)
         {
             next_counter = a.header.counter + 1;
-            write_addr = SLOT_B_ADDR;
+            write_key = SLOT_B_KEY;
         }
         else
         {
             next_counter = b.header.counter + 1;
-            write_addr = SLOT_A_ADDR;
+            write_key = SLOT_A_KEY;
         }
     }
     else if (validA)
     {
         next_counter = a.header.counter + 1;
-        write_addr = SLOT_B_ADDR;
+        write_key = SLOT_B_KEY;
     }
     else if (validB)
     {
         next_counter = b.header.counter + 1;
-        write_addr = SLOT_A_ADDR;
+        write_key = SLOT_A_KEY;
     }
     else
     {
         next_counter = 1;
-        write_addr = SLOT_A_ADDR;
+        write_key = SLOT_A_KEY;
     }
 
     slot.header.magic = CONFIG_MAGIC;
@@ -126,9 +128,13 @@ void persistence_save(const MachineConfig *config)
 
     slot.crc = crc32_compute((uint8_t *)&slot.config, sizeof(MachineConfig));
 
-    eeprom_write_bytes(write_addr, (uint8_t *)&slot, sizeof(ConfigSlot));
+    if (!storage_write(write_key, &slot, sizeof(ConfigSlot)))
+    {
+        Console_Print(MSG_ERR, "Config save failed (%s)", write_key);
+        return;
+    }
 
-    Console_Print(MSG_LOG, "Config saved (counter=%lu)", next_counter);
+    Console_Print(MSG_LOG, "Config saved (%s counter=%lu)", write_key, static_cast<unsigned long>(next_counter));
 }
 
 static bool persistence_validate(const ConfigSlot *slot)

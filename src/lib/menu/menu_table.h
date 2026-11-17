@@ -1,6 +1,6 @@
 #pragma once
 
-#include <avr/pgmspace.h>
+#include <pgmspace.h>
 #include "menu_types.h"
 #include "core/model/token_types.h"
 #include "core/model/domain_types.h"

@@ -1,13 +1,14 @@
 #include "led_module.h"
 #include "modules/console/console.h"
 #include "drivers/led_pwm/led_pwm.h"
+#include "config/pins.h"
 
 namespace led
 {
     static LedPWM leds[(uint8_t)LedId::COUNT] =
         {
-            LedPWM(A0), // ERROR
-            LedPWM(A1)  // RUN
+            LedPWM(PIN_LED_ERROR), // ERROR
+            LedPWM(PIN_LED_RUN)    // RUN
     };
 
     bool setDuty(uint8_t id, int32_t percent)

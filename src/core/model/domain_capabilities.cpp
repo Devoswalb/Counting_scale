@@ -61,7 +61,7 @@ static const DomainCapabilities domain_table[] =
              [PARAM_SPEED] = PARAM_UNUSED,
              [PARAM_DUTY] = PARAM_UNUSED,
              [PARAM_TIME] = PARAM_UNUSED},
-         {0, 10, true}},
+         .id_range = {.min = 0, .max = 10, .has_range = true}},
          {
             .domain = DOMAIN_CUSTOM,
             .supported_params_mask =0,

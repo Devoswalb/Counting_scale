@@ -2,8 +2,8 @@
 
 #include "config_slot.h"
 
-#define SLOT_A_ADDR 0
-#define SLOT_B_ADDR sizeof(ConfigSlot)
+#define SLOT_A_KEY "cfgA"
+#define SLOT_B_KEY "cfgB"
 
 void persistence_init(void);
 bool persistence_load(MachineConfig *out);

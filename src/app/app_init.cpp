@@ -12,11 +12,12 @@
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
 #include "drivers/buzzer/buzzer.h"
+#include "config/pins.h"
 
 void app_init()
 {
 
-    buzzer_init(23);
+    buzzer_init(PIN_BUZZER);
     // eventQueue_init();
     led::led_init();
 

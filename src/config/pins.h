@@ -1,0 +1,35 @@
+#pragma once
+
+#include <stdint.h>
+
+// Mapa único de pines para ESP32 DevKit (WROOM).
+//
+// Evitar: GPIO 6-11 (flash SPI interna).
+// Precaución (strapping, condicionan el arranque): GPIO 0, 2, 5, 12, 15.
+// Solo entrada, sin pull-up interno: GPIO 34, 35, 36, 39.
+
+// --- Bus I2C (LCD 20x4, RTC y expansor de E/S futuros) ---
+constexpr uint8_t PIN_I2C_SDA = 21;
+constexpr uint8_t PIN_I2C_SCL = 22;
+
+// --- HMI ---
+constexpr uint8_t PIN_ENC_A = 32;   // CLK
+constexpr uint8_t PIN_ENC_B = 33;   // DT
+constexpr uint8_t PIN_ENC_SW = 25;  // pulsador del encoder (INPUT_PULLUP)
+constexpr uint8_t PIN_BUZZER = 26;
+
+// --- LEDs de estado ---
+constexpr uint8_t PIN_LED_ERROR = 27;
+constexpr uint8_t PIN_LED_RUN = 2;  // LED integrado en la mayoría de DevKits
+
+// --- Motores paso a paso (A4988), reservados para el módulo de motores ---
+constexpr uint8_t PIN_MOTOR_ENABLE = 23; // compartido, activo en bajo
+constexpr uint8_t PIN_MOTOR1_STEP = 18;
+constexpr uint8_t PIN_MOTOR1_DIR = 19;
+constexpr uint8_t PIN_MOTOR2_STEP = 16;
+constexpr uint8_t PIN_MOTOR2_DIR = 17;
+constexpr uint8_t PIN_MOTOR3_STEP = 13;
+constexpr uint8_t PIN_MOTOR3_DIR = 14;
+
+// Libres: GPIO 4 (reservado para parada de emergencia), 5, 15;
+// entradas 34, 35, 36, 39 para sensores (admiten ADC).

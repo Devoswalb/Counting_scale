@@ -1,0 +1,92 @@
+"""Compila y ejecuta las regresiones sin placa; artefactos en .pio/tests/native."""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+
+ROOT = Path(__file__).resolve().parent.parent
+BUILD = ROOT / ".pio" / "tests" / "native"
+SOURCES = [
+    ROOT / "test/native/test_base.cpp",
+    ROOT / "test/native/test_input.cpp",
+    ROOT / "src/lib/utils/utils.cpp",
+    ROOT / "src/input/command/clasifer.cpp",
+    ROOT / "src/input/command/evaluator.cpp",
+    ROOT / "src/input/command/parser.cpp",
+    ROOT / "src/input/serial/serial_if.cpp",
+    ROOT / "src/core/event/event_queue.cpp",
+    ROOT / "src/core/model/event_types.cpp",
+    ROOT / "src/core/domains/domain_led.cpp",
+    ROOT / "src/modules/led/led_module.cpp",
+    ROOT / "src/drivers/led_pwm/led_pwm.cpp",
+]
+
+
+def find_msvc():
+    installer = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)"))
+    vswhere = installer / "Microsoft Visual Studio/Installer/vswhere.exe"
+    if not vswhere.is_file():
+        return None
+    result = subprocess.run(
+        [str(vswhere), "-all", "-products", "*", "-requires",
+         "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
+        check=True, capture_output=True, text=True, cwd=ROOT,
+    )
+    for installation in result.stdout.splitlines():
+        vc = Path(installation) / "VC"
+        setup = vc / "Auxiliary/Build/vcvars64.bat"
+        compilers = sorted((vc / "Tools/MSVC").glob("*/bin/Hostx64/x64/cl.exe"), reverse=True)
+        if setup.is_file() and compilers:
+            # Cargar solo el entorno del compilador instalado, sin modificar el sistema.
+            comspec = os.environ.get("COMSPEC", "cmd.exe")
+            command = f'"{comspec}" /d /s /c ""{setup}" >nul && set"'
+            environment = subprocess.run(
+                command, check=True, capture_output=True, text=True, cwd=ROOT,
+            )
+            env = os.environ.copy()
+            for line in environment.stdout.splitlines():
+                key, separator, value = line.partition("=")
+                if separator and key:
+                    env[key.upper()] = value
+            return str(compilers[0]), env
+    return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input"], default="all")
+    args = parser.parse_args()
+    BUILD.mkdir(parents=True, exist_ok=True)
+    executable = BUILD / ("test_base.exe" if os.name == "nt" else "test_base")
+    include_dirs = [ROOT / "test/native/support", ROOT / "src"]
+    compiler = shutil.which("g++") or shutil.which("clang++")
+    environment = os.environ.copy()
+    if compiler:
+        command = [compiler, "-std=c++11", "-Wall", "-Wextra", "-pedantic",
+                   "-Wno-unused-parameter"]
+        command += [f"-I{path}" for path in include_dirs]
+        command += [str(path) for path in SOURCES] + ["-o", str(executable)]
+    else:
+        msvc = find_msvc() if os.name == "nt" else None
+        if not msvc:
+            raise RuntimeError("Se necesita g++, clang++ o Visual C++ Build Tools para las pruebas.")
+        compiler, environment = msvc
+        command = [compiler, "/nologo", "/std:c++14", "/EHsc", "/W4",
+                   "/D_CRT_SECURE_NO_WARNINGS"]
+        command += [f"/I{path}" for path in include_dirs]
+        command += [str(path) for path in SOURCES] + [f"/Fe:{executable}"]
+    print(f"Compilador: {compiler}", flush=True)
+    subprocess.run(command, check=True, cwd=BUILD, env=environment)
+    return subprocess.run([str(executable), args.group], cwd=ROOT, env=environment).returncode
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        sys.exit(1)

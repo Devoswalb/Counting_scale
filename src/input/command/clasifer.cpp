@@ -1,0 +1,153 @@
+#include <string.h>
+
+#include "lib/utils/utils.h"
+#include "clasifer.h"
+#include "core/model/token_types.h"
+#include "core/model/domain_types.h"
+#include "core/model/param_types.h"
+
+
+
+static bool classify_text(const char *text, size_t length, Token *out)
+{
+    if (length >= sizeof(out->val_string))
+        return false;
+
+    out->type = TOKEN_STRING;
+    memcpy(out->val_string, text, length + 1);
+    return true;
+}
+
+uint8_t classify_tokens(
+    char raw_tokens[][COMMAND_TOKEN_BUFFER_SIZE],
+    int token_count,
+    Token *out_tokens,
+    const bool *quoted)
+{
+    if (token_count < 0 || token_count > COMMAND_MAX_TOKENS)
+        return 1;
+    if (token_count == 0)
+        return 0;
+    if (!raw_tokens || !out_tokens)
+        return 1;
+
+    uint8_t errCount = 0;
+    for (int i = 0; i < token_count; i++)
+    {
+        out_tokens[i] = {};
+        const char *text = raw_tokens[i];
+        const char *end = static_cast<const char *>(memchr(text, '\0', COMMAND_TOKEN_BUFFER_SIZE));
+        if (!end)
+        {
+            errCount++;
+            continue;
+        }
+        const size_t length = end - text;
+        if (quoted && quoted[i])
+        {
+            if (!classify_text(text, length, &out_tokens[i]))
+                errCount++;
+            continue;
+        }
+
+        // Normalizar solo para reconocer palabras reservadas, sin alterar el texto.
+        char word[COMMAND_TOKEN_BUFFER_SIZE];
+        memcpy(word, text, length + 1);
+        utils_to_uppercase(word);
+
+        // COMMAND
+        if (strcmp(word, "SET") == 0)
+        {
+            out_tokens[i].type = TOKEN_CMD;
+            out_tokens[i].cmd = EVT_SET;
+        }
+        else if (strcmp(word, "GET") == 0)
+        {
+            out_tokens[i].type = TOKEN_CMD;
+            out_tokens[i].cmd = EVT_GET;
+        }
+        else if (strcmp(word, "START") == 0)
+        {
+            out_tokens[i].type = TOKEN_CMD;
+            out_tokens[i].cmd = EVT_START;
+        }
+        else if (strcmp(word, "STOP") == 0)
+        {
+            out_tokens[i].type = TOKEN_CMD;
+            out_tokens[i].cmd = EVT_STOP;
+        }
+        else if (strcmp(word, "SAVE") == 0)
+        {
+            out_tokens[i].type = TOKEN_CMD;
+            out_tokens[i].cmd = EVT_SAVE;
+        }
+
+        // DOMAIN
+        else if (strcmp(word, "LED") == 0)
+        {
+            out_tokens[i].type = TOKEN_DOMAIN;
+            out_tokens[i].domain = DOMAIN_LED;
+        }
+        else if (strcmp(word, "MOTOR") == 0)
+        {
+            out_tokens[i].type = TOKEN_DOMAIN;
+            out_tokens[i].domain = DOMAIN_MOTOR;
+        }
+        else if (strcmp(word, "SENSOR") == 0)
+        {
+            out_tokens[i].type = TOKEN_DOMAIN;
+            out_tokens[i].domain = DOMAIN_SENSOR;
+        }
+        else if (strcmp(word, "CUSTOM") == 0)
+        {
+            out_tokens[i].type = TOKEN_DOMAIN;
+            out_tokens[i].domain = DOMAIN_CUSTOM;
+        }
+
+        // PARAM
+        else if (strcmp(word, "STATE") == 0)
+        {
+            out_tokens[i].type = TOKEN_PARAM;
+            out_tokens[i].param = PARAM_STATE;
+        }
+        else if (strcmp(word, "SPEED") == 0)
+        {
+            out_tokens[i].type = TOKEN_PARAM;
+            out_tokens[i].param = PARAM_SPEED;
+        }
+        else if (strcmp(word, "DUTY") == 0)
+        {
+            out_tokens[i].type = TOKEN_PARAM;
+            out_tokens[i].param = PARAM_DUTY;
+        }
+        else if (strcmp(word, "TIME") == 0)
+        {
+            out_tokens[i].type = TOKEN_PARAM;
+            out_tokens[i].param = PARAM_TIME;
+        }
+
+        // NUMBER
+        else if (utils_is_numeric(word))
+        {
+            int32_t number;
+            if (utils_parse_int32(word, &number))
+            {
+                out_tokens[i].type = TOKEN_NUMBER;
+                out_tokens[i].number = number;
+            }
+            else
+            {
+                out_tokens[i].type = TOKEN_UNKNOWN;
+                errCount++;
+            }
+        }
+        else
+        {
+            if (!classify_text(text, length, &out_tokens[i]))
+                errCount++;
+        }
+
+    }
+
+    return errCount;
+}

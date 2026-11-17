@@ -1,0 +1,93 @@
+
+***** ESTRUCTURA *****
+
+app        → orquesta
+core       → reglas del sistema (puro)
+input      → genera eventos
+modules    → funcionalidades del sistema
+drivers    → hardware
+platform   → wrappers base
+
+
+
+Lexer
+Grammar parser
+Semantic layer
+Execution
+
+INPUT STRING
+   ↓
+split_raw_tokens()
+   ↓
+classify_tokens()      ← LEXER
+   ↓
+match_grammar()        ← PARSER (estructura)
+   ↓
+build_event()          ← AST builder
+   ↓
+semantic_validate()    ← lógica de dominio (domain_table)
+   ↓
+execute_event()
+
+NUEVO COMANDO, DOMINIO, PARAMETRO:
+
+* Registrar en classify_tokens()
+* Registrar types: Command , Domain o Param respectivo
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+*-*-*-*-*-*-*-*-*-*-*- reciclar codigo  -*-*-*-*-*-*-*-*-*-
+
+#include <stddef.h>
+#include "resp_types.h"
+
+typedef struct
+{
+    ErrorType type;
+    const char* text;
+} ErrorMap;
+
+static const ErrorMap error_map[] =
+{
+    { ERR_UNKNOW,        "Unknown error" },
+    { ERR_NONE,          "CMD OK" },
+    { ERR_COMMAND,       "Command error" },
+
+};
+
+const char* ErrorType_toString(ErrorType err)
+{
+    for (size_t i = 0; i < sizeof(error_map)/sizeof(error_map[0]); ++i)
+    {
+        if (error_map[i].type == err)
+            return error_map[i].text;
+    }
+
+    return "Invalid response code";
+}

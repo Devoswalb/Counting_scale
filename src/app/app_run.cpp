@@ -5,6 +5,7 @@
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
 #include "input/serial/serial_if.h"
+#include "modules/clock/clock.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
 #include "modules/safety/estop.h"
@@ -24,6 +25,9 @@ void app_run()
 
     // Núcleo: procesa eventos y los reparte a los dominios.
     machine_update();
+
+    // Servicios.
+    clock_update();
 
     // Salidas.
     ui_update();

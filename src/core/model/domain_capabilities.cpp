@@ -95,6 +95,15 @@ static const DomainCapabilities domain_table[] =
             .param_ranges = {0, 0, false},
             .id_range = {.min = 0, .max = 0, .has_range = true}
          },
+         {
+            .domain = DOMAIN_CLOCK,
+            .supported_params_mask = 0,
+            .supported_cmds_mask =
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET),
+            .param_ranges = {0, 0, false},
+            .id_range = {.min = 0, .max = 0, .has_range = true}
+         },
 };
 
 const DomainCapabilities *

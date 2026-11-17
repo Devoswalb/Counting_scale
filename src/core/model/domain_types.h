@@ -10,5 +10,6 @@ typedef enum
     DOMAIN_CUSTOM,
     DOMAIN_MENU,
     DOMAIN_SYSTEM,   // comandos globales (START, STOP, RESET, estado)
+    DOMAIN_CLOCK,    // reloj de tiempo real
     DOMAIN_COUNT
 } DomainType;

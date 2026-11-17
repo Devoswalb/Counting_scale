@@ -15,6 +15,7 @@
 #include "modules/persistence/persistence.h"
 #include "core/event/event_queue.h"
 #include "core/fsm/machine.h"
+#include "lib/datetime/datetime.h"
 
 static unsigned checks = 0;
 static unsigned failures = 0;
@@ -397,6 +398,129 @@ static void test_fsm()
     eventQueue_init();
 }
 
+static bool same_datetime(const DateTime &a, const DateTime &b)
+{
+    return a.year == b.year && a.month == b.month && a.day == b.day &&
+           a.hour == b.hour && a.minute == b.minute && a.second == b.second;
+}
+
+static void test_datetime()
+{
+    struct EpochCase
+    {
+        DateTime dt;
+        uint32_t epoch;
+        uint8_t weekday;
+    };
+    // Valores de referencia calculados con Python (calendar.timegm, isoweekday).
+    const EpochCase cases[] = {
+        {{2000, 1, 1, 0, 0, 0}, 946684800UL, 6},
+        {{2026, 11, 16, 22, 45, 10}, 1794869110UL, 1},
+        {{2099, 12, 31, 23, 59, 59}, 4102444799UL, 4},
+        {{2024, 2, 29, 12, 0, 0}, 1709208000UL, 4},
+    };
+    for (const EpochCase &c : cases)
+    {
+        check(datetime_to_epoch(&c.dt) == c.epoch, "fecha a epoch");
+        DateTime back = {};
+        datetime_from_epoch(c.epoch, &back);
+        check(same_datetime(back, c.dt), "epoch a fecha");
+        check(datetime_weekday(&c.dt) == c.weekday, "día de la semana ISO");
+    }
+
+    // Recorrido completo 2000..2099: días consecutivos y conversión reversible.
+    DateTime day = {2000, 1, 1, 0, 0, 0};
+    uint32_t expected_epoch = 946684800UL;
+    bool all_ok = true;
+    while (day.year <= DATETIME_MAX_YEAR)
+    {
+        DateTime back = {};
+        datetime_from_epoch(datetime_to_epoch(&day), &back);
+        if (datetime_to_epoch(&day) != expected_epoch || !same_datetime(back, day))
+            all_ok = false;
+        expected_epoch += 86400UL;
+        if (++day.day > datetime_days_in_month(day.year, day.month))
+        {
+            day.day = 1;
+            if (++day.month > 12)
+            {
+                day.month = 1;
+                ++day.year;
+            }
+        }
+    }
+    check(all_ok, "36525 días consecutivos 2000..2099");
+
+    check(datetime_is_leap_year(2000) && datetime_is_leap_year(2024), "años bisiestos");
+    check(!datetime_is_leap_year(2023) && !datetime_is_leap_year(2100), "años no bisiestos");
+
+    // Validación
+    DateTime bad = {2023, 2, 29, 0, 0, 0};
+    check(!datetime_is_valid(&bad), "29 de febrero en año no bisiesto");
+    bad = {1999, 12, 31, 0, 0, 0};
+    check(!datetime_is_valid(&bad), "año anterior a 2000");
+    bad = {2026, 4, 31, 0, 0, 0};
+    check(!datetime_is_valid(&bad), "31 de abril");
+    bad = {2026, 1, 1, 24, 0, 0};
+    check(!datetime_is_valid(&bad), "hora 24");
+
+    // Texto
+    DateTime dt = {2026, 1, 1, 8, 30, 15};
+    check(datetime_parse_date("2024-02-29", &dt) && dt.year == 2024 && dt.month == 2 &&
+              dt.day == 29 && dt.hour == 8 && dt.minute == 30,
+          "fecha válida conserva la hora");
+    check(datetime_parse_time("22:45:10", &dt) && dt.hour == 22 && dt.minute == 45 &&
+              dt.second == 10 && dt.day == 29,
+          "hora válida conserva la fecha");
+    check(datetime_parse_time("07:05", &dt) && dt.hour == 7 && dt.minute == 5 && dt.second == 0,
+          "HH:MM pone segundos a 0");
+    const DateTime before = dt;
+    const char *bad_dates[] = {"2023-02-29", "2026-13-01", "2026-1-01", "2026-11-16x",
+                               "1999-12-31", "2026/11/16", ""};
+    for (const char *text : bad_dates)
+        check(!datetime_parse_date(text, &dt) && same_datetime(dt, before), text);
+    const char *bad_times[] = {"24:00", "23:60", "23:59:60", "12:5", "12:30:", "7:30", "12:30:00x"};
+    for (const char *text : bad_times)
+        check(!datetime_parse_time(text, &dt) && same_datetime(dt, before), text);
+
+    char text[DATETIME_TEXT_LEN];
+    const DateTime fmt = {2026, 3, 7, 9, 5, 2};
+    datetime_format(&fmt, text, sizeof(text));
+    check(strcmp(text, "2026-03-07 09:05:02") == 0, "formato YYYY-MM-DD HH:MM:SS");
+
+    // Registros RTC
+    const DateTime ref = {2026, 11, 16, 22, 45, 10};
+    uint8_t regs[DATETIME_RTC_REG_COUNT];
+    datetime_to_rtc_regs(&ref, regs);
+    const uint8_t expected_regs[DATETIME_RTC_REG_COUNT] = {0x10, 0x45, 0x22, 1, 0x16, 0x11, 0x26};
+    check(memcmp(regs, expected_regs, sizeof(regs)) == 0, "codificación BCD de registros");
+    DateTime decoded = {};
+    bool halted = true;
+    check(datetime_from_rtc_regs(regs, &decoded, &halted) && same_datetime(decoded, ref) && !halted,
+          "decodificación de registros");
+
+    uint8_t pm[DATETIME_RTC_REG_COUNT] = {0x00, 0x00, 0x40 | 0x20 | 0x10, 1, 0x01, 0x01, 0x26};
+    check(datetime_from_rtc_regs(pm, &decoded, nullptr) && decoded.hour == 22, "modo 12 h: 10 PM");
+    pm[2] = 0x40 | 0x12;
+    check(datetime_from_rtc_regs(pm, &decoded, nullptr) && decoded.hour == 0, "modo 12 h: 12 AM");
+    pm[2] = 0x40 | 0x20 | 0x12;
+    check(datetime_from_rtc_regs(pm, &decoded, nullptr) && decoded.hour == 12, "modo 12 h: 12 PM");
+
+    uint8_t century[DATETIME_RTC_REG_COUNT] = {0x00, 0x00, 0x00, 1, 0x16, 0x80 | 0x11, 0x26};
+    check(datetime_from_rtc_regs(century, &decoded, nullptr) && decoded.month == 11,
+          "bit de siglo del DS3231 ignorado");
+
+    uint8_t stopped[DATETIME_RTC_REG_COUNT] = {0x80, 0x00, 0x00, 1, 0x01, 0x01, 0x26};
+    check(datetime_from_rtc_regs(stopped, &decoded, &halted) && halted, "bit CH detectado");
+
+    uint8_t garbage[DATETIME_RTC_REG_COUNT] = {0x1A, 0x00, 0x00, 1, 0x01, 0x01, 0x26};
+    check(!datetime_from_rtc_regs(garbage, &decoded, nullptr), "BCD inválido rechazado");
+    uint8_t feb30[DATETIME_RTC_REG_COUNT] = {0x00, 0x00, 0x00, 1, 0x30, 0x02, 0x26};
+    check(!datetime_from_rtc_regs(feb30, &decoded, nullptr), "30 de febrero rechazado");
+    uint8_t blank[DATETIME_RTC_REG_COUNT] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    check(!datetime_from_rtc_regs(blank, &decoded, nullptr), "registros sin inicializar rechazados");
+}
+
 int main(int argc, char **argv)
 {
     const char *group = argc > 1 ? argv[1] : "all";
@@ -413,6 +537,8 @@ int main(int argc, char **argv)
         test_single_word_commands();
     if (strcmp(group, "all") == 0 || strcmp(group, "fsm") == 0)
         test_fsm();
+    if (strcmp(group, "all") == 0 || strcmp(group, "clock") == 0)
+        test_datetime();
     if (strcmp(group, "all") == 0 || strcmp(group, "input") == 0)
     {
         test_parser_input();

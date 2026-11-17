@@ -14,6 +14,7 @@ SOURCES = [
     ROOT / "test/native/test_base.cpp",
     ROOT / "test/native/test_input.cpp",
     ROOT / "src/lib/utils/utils.cpp",
+    ROOT / "src/lib/datetime/datetime.cpp",
     ROOT / "src/input/command/clasifer.cpp",
     ROOT / "src/input/command/evaluator.cpp",
     ROOT / "src/input/command/parser.cpp",
@@ -60,7 +61,7 @@ def find_msvc():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input", "fsm"], default="all")
+    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input", "fsm", "clock"], default="all")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
     executable = BUILD / ("test_base.exe" if os.name == "nt" else "test_base")

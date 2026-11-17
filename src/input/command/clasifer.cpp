@@ -113,6 +113,11 @@ uint8_t classify_tokens(
             out_tokens[i].type = TOKEN_DOMAIN;
             out_tokens[i].domain = DOMAIN_SYSTEM;
         }
+        else if (strcmp(word, "CLOCK") == 0)
+        {
+            out_tokens[i].type = TOKEN_DOMAIN;
+            out_tokens[i].domain = DOMAIN_CLOCK;
+        }
 
         // PARAM
         else if (strcmp(word, "STATE") == 0)

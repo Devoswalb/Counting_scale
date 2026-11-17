@@ -1,7 +1,7 @@
 #include "names.h"
 
 static const char *const DOMAIN_NAMES[] = {
-    "UNKNOWN", "MOTOR", "LED", "SENSOR", "CUSTOM", "MENU", "SYSTEM"};
+    "UNKNOWN", "MOTOR", "LED", "SENSOR", "CUSTOM", "MENU", "SYSTEM", "CLOCK"};
 
 static const char *const PARAM_NAMES[] = {
     "UNKNOWN", "STATE", "SPEED", "DUTY", "TIME"};

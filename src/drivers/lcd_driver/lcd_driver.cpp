@@ -3,7 +3,6 @@
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <string.h>
-#include "config/pins.h"
 
 static LiquidCrystal_I2C lcd(0x27, 20, 4);
 
@@ -15,7 +14,6 @@ static char render_line[LCD_COLS + 1];
 
 void lcd_init(void)
 {
-    Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
     lcd.init();
     lcd.backlight();
     lcd.clear();

@@ -95,6 +95,13 @@
       "top": 250,
       "left": 40,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-ds1307",
+      "id": "rtc1",
+      "top": -60,
+      "left": 300,
+      "attrs": {}
     }
   ],
   "connections": [
@@ -270,6 +277,30 @@
       "estop:1",
       "esp:4",
       "red",
+      []
+    ],
+    [
+      "rtc1:SDA",
+      "esp:21",
+      "purple",
+      []
+    ],
+    [
+      "rtc1:SCL",
+      "esp:22",
+      "magenta",
+      []
+    ],
+    [
+      "rtc1:5V",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "rtc1:GND",
+      "esp:GND.2",
+      "black",
       []
     ]
   ],

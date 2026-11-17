@@ -5,6 +5,7 @@
 #include "menu.h"
 #include "core/model/key_types.h"
 #include "drivers/buzzer/buzzer.h"
+#include "modules/clock/clock.h"
 #include "modules/display/display.h"
 
 #define UI_TIMEOUT_MS 5000     // vuelta al dashboard sin actividad
@@ -29,7 +30,11 @@ static void dashboard_render(MenuView *view)
     view->count = 4;
     view->cursor = 0;
     view->show_cursor = 0;
-    snprintf(view->lines[0], MENU_LINE_LEN, "== FIRMWARE V100 ==");
+    DateTime now;
+    if (clock_now(&now))
+        datetime_format(&now, view->lines[0], MENU_LINE_LEN); // 19 caracteres
+    else
+        snprintf(view->lines[0], MENU_LINE_LEN, "Reloj sin ajustar");
     snprintf(view->lines[1], MENU_LINE_LEN, "Estado: %s", machine_state_name(st));
     if (st == MS_FAULT)
         snprintf(view->lines[2], MENU_LINE_LEN, "Fallo: %s", machine_fault_name(machine_get_fault()));

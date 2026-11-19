@@ -42,6 +42,29 @@ static bool classify_clock_param(const char *word, Token *out)
     return false;
 }
 
+// Parámetros de sensores: VALUE, COUNT, LOW, HIGH.
+static bool classify_sensor_param(const char *word, Token *out)
+{
+    static const struct
+    {
+        const char *name;
+        ParamType param;
+    } SENSOR_PARAMS[] = {
+        {"VALUE", PARAM_VALUE}, {"COUNT", PARAM_COUNTER}, {"LOW", PARAM_LOW}, {"HIGH", PARAM_HIGH},
+    };
+
+    for (const auto &entry : SENSOR_PARAMS)
+    {
+        if (strcmp(word, entry.name) == 0)
+        {
+            out->type = TOKEN_PARAM;
+            out->param = entry.param;
+            return true;
+        }
+    }
+    return false;
+}
+
 uint8_t classify_tokens(
     char raw_tokens[][COMMAND_TOKEN_BUFFER_SIZE],
     int token_count,
@@ -151,6 +174,9 @@ uint8_t classify_tokens(
         {
             out_tokens[i].type = TOKEN_PARAM;
             out_tokens[i].param = PARAM_PULSE;
+        }
+        else if (classify_sensor_param(word, &out_tokens[i]))
+        {
         }
 
         // PARAM

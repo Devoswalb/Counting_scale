@@ -20,4 +20,10 @@ void machine_config_set_defaults(MachineConfig *cfg)
         cfg->out[i].time_ms = 1000;
         cfg->out[i].duty = 50;
     }
+
+    for (uint8_t i = 0; i < CONFIG_SENSOR_COUNT; i++)
+    {
+        cfg->sensor[i].low = SENSOR_TABLE[i].default_low;
+        cfg->sensor[i].high = SENSOR_TABLE[i].default_high;
+    }
 }

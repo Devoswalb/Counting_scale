@@ -42,6 +42,14 @@ const char label_relay_pulse[] PROGMEM = "Relay1 pulse";
 const char label_relay_pulse_ms[] PROGMEM = "Pulse";
 const char label_pwm_level[] PROGMEM = "PWM1";
 const char label_pwm_off[] PROGMEM = "PWM1 OFF";
+const char label_sensors[] PROGMEM = "Sensors";
+const char label_limit1[] PROGMEM = "LIMIT1";
+const char label_count1[] PROGMEM = "Count1";
+const char label_sens2[] PROGMEM = "SENS2";
+const char label_pot1[] PROGMEM = "POT1";
+const char label_an2[] PROGMEM = "AN2";
+const char label_reset_count1[] PROGMEM = "Reset count1";
+const char unit_mv[] PROGMEM = "mV";
 const char label_year[] PROGMEM = "Year";
 const char label_month[] PROGMEM = "Month";
 const char label_day[] PROGMEM = "Day";
@@ -87,6 +95,16 @@ const MenuItem menu_table[] PROGMEM =
         {26, 22, MENU_ITEM_PARAM, label_pwm_level, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(1), TOK_PARAM(PARAM_DUTY), TOK_NUM(0)}},
         {27, 22, MENU_ITEM_COMMAND, label_pwm_off, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(1)}},
         {28, 22, MENU_ITEM_BACK, label_back},
+
+        // Sensores (config/sensors.h): valores en vivo, solo lectura
+        {29, 255, MENU_ITEM_SUBMENU, label_sensors},
+        {30, 29, MENU_ITEM_VALUE, label_limit1, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
+        {31, 29, MENU_ITEM_VALUE, label_count1, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
+        {32, 29, MENU_ITEM_VALUE, label_sens2, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(1), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
+        {33, 29, MENU_ITEM_VALUE, label_pot1, unit_percent, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(2), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
+        {34, 29, MENU_ITEM_VALUE, label_an2, unit_mv, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(3), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
+        {35, 29, MENU_ITEM_COMMAND, label_reset_count1, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
+        {36, 29, MENU_ITEM_BACK, label_back},
 };
 
 const uint8_t menu_table_size = sizeof(menu_table) / sizeof(MenuItem);

@@ -19,6 +19,9 @@
 #include "config/actuators.h"
 #include "domains/domain_output.h"
 #include "modules/output/output.h"
+#include "config/sensors.h"
+#include "domains/domain_sensor.h"
+#include "modules/sensor/sensor.h"
 
 static unsigned checks = 0;
 static unsigned failures = 0;
@@ -43,6 +46,10 @@ bool ledcWrite(uint8_t pin, uint32_t duty)
     return true;
 }
 unsigned long millis() { return fake_now; }
+static uint8_t input_level[64];
+static uint32_t input_mv[64];
+int digitalRead(uint8_t pin) { return input_level[pin & 63]; }
+uint32_t analogReadMilliVolts(uint8_t pin) { return input_mv[pin & 63]; }
 void Console_Print(MessageType type, const char *format, ...)
 {
     if (type == MSG_ERR)
@@ -752,6 +759,165 @@ static void test_output_domain()
     check(output_get_state(0) == 0 && output_get_state(1) == 0, "safe_stop apaga todos los actuadores");
 }
 
+// Avanza el reloj de 1 en 1 ms ejecutando el ciclo de sensores.
+static void run_sensors(unsigned long ms)
+{
+    for (unsigned long i = 0; i < ms; i++)
+    {
+        fake_now++;
+        sensor_update();
+    }
+}
+
+static void test_sensors()
+{
+    const uint8_t LIMIT = 0, SENS2 = 1, POT = 2, AN2 = 3;
+    const uint8_t limit_pin = SENSOR_TABLE[LIMIT].pin;
+    const uint8_t pot_pin = SENSOR_TABLE[POT].pin;
+    const uint8_t an2_pin = SENSOR_TABLE[AN2].pin;
+    check(SENSOR_COUNT == 4 && !sensor_is_analog(LIMIT) && sensor_is_analog(POT), "tabla de sensores");
+
+    fake_now = 10000;
+    input_level[limit_pin] = HIGH; // activo en bajo: reposo
+    input_level[SENSOR_TABLE[SENS2].pin] = HIGH;
+    input_mv[pot_pin] = 1650;      // 50 %
+    input_mv[an2_pin] = 2500;      // por encima de HIGH = 2000
+    sensor_init();
+    check(sensor_get_state(LIMIT) == 0 && sensor_get_count(LIMIT) == 0, "digital en reposo al iniciar");
+    check(sensor_get_value(POT) == 50 && sensor_get_state(POT) == 0, "POT1 escala 1650 mV a 50 %");
+    check(sensor_get_state(AN2) == 1 && sensor_get_count(AN2) == 0,
+          "estado inicial por encima del umbral no cuenta como activación");
+
+    // Antirrebote de 10 ms: el cambio se detecta en la primera lectura y debe
+    // mantenerse 10 ms desde ahí (el estado cambia en la lectura 11).
+    input_level[limit_pin] = LOW;
+    run_sensors(10);
+    check(sensor_get_state(LIMIT) == 0, "estable 9 ms desde la detección: todavía 0");
+    run_sensors(1);
+    check(sensor_get_state(LIMIT) == 1 && sensor_get_count(LIMIT) == 1, "estable 10 ms: STATE 1 y COUNT 1");
+
+    // Rebotes al soltar: cada cambio reinicia la espera
+    input_level[limit_pin] = HIGH;
+    run_sensors(5);
+    input_level[limit_pin] = LOW;
+    run_sensors(3);
+    input_level[limit_pin] = HIGH;
+    run_sensors(10);
+    check(sensor_get_state(LIMIT) == 1, "rebotes no cambian el estado");
+    run_sensors(1);
+    check(sensor_get_state(LIMIT) == 0 && sensor_get_count(LIMIT) == 1, "liberado estable: 0, el contador no baja");
+    input_level[limit_pin] = LOW;
+    run_sensors(11);
+    check(sensor_get_count(LIMIT) == 2, "segunda activación cuenta 2");
+    check(sensor_get_value(LIMIT) == 1, "VALUE de un digital es su estado");
+
+    check(sensor_set_count(LIMIT, 0) && sensor_get_count(LIMIT) == 0, "reinicio del contador");
+    check(!sensor_set_count(LIMIT, -1) && !sensor_set_count(LIMIT, SENSOR_LIMIT + 1), "contador fuera de rango");
+    check(!sensor_set_low(LIMIT, 1) && !sensor_set_high(LIMIT, 1), "un digital no tiene umbrales");
+
+    // Analógico: filtro, histéresis y contador
+    input_mv[pot_pin] = 3300;
+    run_sensors(20);
+    const int32_t after_one = sensor_get_value(POT);
+    check(after_one > 50 && after_one < 100, "una muestra mueve el valor filtrado solo en parte");
+    run_sensors(1000);
+    check(sensor_get_value(POT) >= 99 && sensor_get_state(POT) == 1 && sensor_get_count(POT) == 1,
+          "converge a 100 % y supera HIGH = 60");
+    input_mv[pot_pin] = 1650; // 50 %: entre LOW y HIGH
+    run_sensors(1000);
+    check(sensor_get_state(POT) == 1, "histéresis: a 50 % sigue activo");
+    input_mv[pot_pin] = 1155; // 35 %: por debajo de LOW = 40
+    run_sensors(1000);
+    check(sensor_get_state(POT) == 0 && sensor_get_count(POT) == 1, "por debajo de LOW vuelve a 0");
+    input_mv[pot_pin] = 4000;
+    run_sensors(1000);
+    check(sensor_get_value(POT) == 100, "valor recortado al máximo de la escala");
+    check(sensor_get_mv(POT) > 3900, "mV filtrados sin recortar");
+
+    // Umbrales
+    check(!sensor_set_high(POT, 30), "HIGH por debajo de LOW rechazado");
+    check(sensor_set_low(POT, 20) && sensor_set_high(POT, 30), "LOW y luego HIGH");
+    check(!sensor_set_low(POT, 31), "LOW por encima de HIGH rechazado");
+    check(sensor_get_low(POT) == 20 && sensor_get_high(POT) == 30, "umbrales conservados");
+
+    // Monitor
+    check(sensor_set_monitor(LIMIT, true) && sensor_get_monitor(LIMIT), "monitor activado");
+    reset_console_capture();
+    input_level[limit_pin] = HIGH;
+    run_sensors(11);
+    check(strstr(last_message, "LIMIT1 -> 0") != nullptr && console_error_count() == 0,
+          "monitor imprime el cambio");
+    sensor_set_monitor(LIMIT, false);
+    last_message[0] = '\0';
+    input_level[limit_pin] = LOW;
+    run_sensors(11);
+    check(sensor_get_state(LIMIT) == 1 && last_message[0] == '\0', "sin monitor no imprime");
+
+    check(!sensor_valid(SENSOR_COUNT) && sensor_get_state(SENSOR_COUNT) == -1 &&
+              !sensor_set_monitor(SENSOR_COUNT, true),
+          "id inexistente");
+}
+
+static void test_sensor_domain()
+{
+    fake_now = 50000;
+    input_mv[SENSOR_TABLE[2].pin] = 1650;
+    input_mv[SENSOR_TABLE[3].pin] = 1000;
+    sensor_init();
+    const DomainOps *ops = domain_sensor_ops();
+    check(ops && ops->handle && ops->get && !ops->safe_stop, "SENSOR registra handle y get, sin safe_stop");
+
+    // Umbrales guardados; el de AN2 queda por debajo del LOW por defecto (1300).
+    fake_config.sensor[2].low = 10;
+    fake_config.sensor[2].high = 90;
+    fake_config.sensor[3].low = 100;
+    fake_config.sensor[3].high = 200;
+    domain_sensor_init();
+    int32_t value = 0;
+    check(ops->get(2, PARAM_LOW, &value) && value == 10 && ops->get(2, PARAM_HIGH, &value) && value == 90,
+          "umbrales de POT1 desde la configuración");
+    check(ops->get(3, PARAM_LOW, &value) && value == 100 && ops->get(3, PARAM_HIGH, &value) && value == 200,
+          "umbrales por debajo de los de fábrica aplicados en orden");
+    check(!ops->get(0, PARAM_LOW, &value), "un digital no expone umbrales");
+    check(ops->get(2, PARAM_VALUE, &value) && value == 50, "VALUE por get");
+
+    Event evt = {};
+    evt.domain = DOMAIN_SENSOR;
+    evt.type = EVT_SET;
+    evt.id = 0;
+    evt.param = PARAM_LOW;
+    evt.value = 5;
+    reset_console_capture();
+    machine_sensor_handle(evt);
+    check(console_error_count() == 1 && strstr(last_message, "digital") != nullptr,
+          "LOW en un digital informa del error");
+
+    evt.id = 2;
+    evt.param = PARAM_HIGH;
+    evt.value = 5;
+    reset_console_capture();
+    machine_sensor_handle(evt);
+    check(console_error_count() == 1 && strstr(last_message, "LOW must be <= HIGH") != nullptr,
+          "HIGH por debajo de LOW informa del error");
+
+    evt.value = 70;
+    machine_sensor_handle(evt);
+    config_saves = 0;
+    evt.type = EVT_SAVE;
+    evt.param = PARAM_UNKNOW;
+    evt.value = 0;
+    machine_sensor_handle(evt);
+    check(fake_config.sensor[2].low == 10 && fake_config.sensor[2].high == 70 && config_saves == 1,
+          "SAVE SENSOR guarda los umbrales");
+
+    evt.type = EVT_START;
+    machine_sensor_handle(evt);
+    check(sensor_get_monitor(2), "START SENSOR activa el monitor");
+    evt.type = EVT_STOP;
+    machine_sensor_handle(evt);
+    check(!sensor_get_monitor(2), "STOP SENSOR lo detiene");
+}
+
 int main(int argc, char **argv)
 {
     const char *group = argc > 1 ? argv[1] : "all";
@@ -775,6 +941,11 @@ int main(int argc, char **argv)
     {
         test_outputs();
         test_output_domain();
+    }
+    if (strcmp(group, "all") == 0 || strcmp(group, "sensor") == 0)
+    {
+        test_sensors();
+        test_sensor_domain();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "input") == 0)
     {

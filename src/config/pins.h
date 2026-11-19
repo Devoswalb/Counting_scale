@@ -32,6 +32,14 @@ constexpr uint8_t PIN_LED_RUN = 2;  // LED integrado en la mayoría de DevKits
 constexpr uint8_t PIN_OUT_RELAY1 = 5;  // strapping: pull-up en arranque (relé activo en bajo = apagado)
 constexpr uint8_t PIN_OUT_PWM1 = 15;   // strapping: alto durante el arranque
 
+// --- Sensores (ver config/sensors.h) ---
+// Solo entrada, sin pull-up interno. 36 y 39 se usan como analógicas: como
+// entradas digitales pueden ver pulsos espurios (errata ESP32 3.11).
+constexpr uint8_t PIN_SENSOR1 = 34; // digital (pull-up externa)
+constexpr uint8_t PIN_SENSOR2 = 35; // digital (pull-up externa)
+constexpr uint8_t PIN_SENSOR3 = 36; // analógica (ADC1_CH0, "VP")
+constexpr uint8_t PIN_SENSOR4 = 39; // analógica (ADC1_CH3, "VN")
+
 // --- Motores paso a paso (A4988), reservados para el módulo de motores ---
 constexpr uint8_t PIN_MOTOR_ENABLE = 23; // compartido, activo en bajo
 constexpr uint8_t PIN_MOTOR1_STEP = 18;
@@ -41,5 +49,4 @@ constexpr uint8_t PIN_MOTOR2_DIR = 17;
 constexpr uint8_t PIN_MOTOR3_STEP = 13;
 constexpr uint8_t PIN_MOTOR3_DIR = 14;
 
-// Libres: entradas 34, 35, 36, 39 para sensores (admiten ADC, sin pull-up).
-// Para más E/S: expansor MCP23017 en el bus I2C.
+// Sin GPIO libres. Para más E/S: expansor MCP23017 en el bus I2C.

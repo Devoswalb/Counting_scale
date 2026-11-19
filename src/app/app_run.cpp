@@ -10,6 +10,7 @@
 #include "modules/led/led_module.h"
 #include "modules/output/output.h"
 #include "modules/safety/estop.h"
+#include "modules/sensor/sensor.h"
 #include "modules/ui/ui.h"
 
 // Ninguna de estas funciones debe bloquear: el watchdog reinicia la placa
@@ -19,7 +20,8 @@ void app_run()
     // Seguridad primero.
     estop_update();
 
-    // Entradas -> eventos.
+    // Entradas.
+    sensor_update();
     serial_update();
     encoder_update();
     keypad_tick();

@@ -31,6 +31,7 @@ static uint8_t level;
 
 static int32_t menu_get_current_value(const MenuItem *item);
 static void menu_run_item_command(const MenuItem *item, Token *tokens);
+static int menu_item_token_count(const MenuItem *item);
 static void menu_commit_edit();
 int32_t menu_get_display_value(uint8_t item_id, const MenuItem *item);
 
@@ -262,7 +263,13 @@ void menu_render(MenuView *view)
 
         strcpy_P(label, (PGM_P)item.label);
 
-        if (item.type == MENU_ITEM_PARAM)
+        // PARAM: editable. VALUE con comando asociado: solo lectura.
+        // (Un VALUE sin comando, como "Speed" del menú Motor, muestra solo el texto.)
+        const bool shows_value =
+            item.type == MENU_ITEM_PARAM ||
+            (item.type == MENU_ITEM_VALUE && menu_item_token_count(&item) > 0);
+
+        if (shows_value)
         {
             int32_t val = menu_get_display_value(table_index, &item);
 

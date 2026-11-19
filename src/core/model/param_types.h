@@ -16,5 +16,10 @@ typedef enum
     PARAM_MINUTE,
     PARAM_SECOND,
     PARAM_PULSE,     // duración de un pulso en ms (actuadores)
+    // Sensores
+    PARAM_VALUE,     // valor medido (analógico escalado o estado digital)
+    PARAM_COUNTER,   // contador de activaciones (palabra COUNT)
+    PARAM_LOW,       // umbral inferior (histéresis)
+    PARAM_HIGH,      // umbral superior
     PARAM_COUNT
 } ParamType;

@@ -37,6 +37,20 @@ SOURCES = [
     ROOT / "src/domains/domain_motor.cpp",
 ]
 
+# La persistencia real va en un ejecutable aparte: test_base simula
+# machine_config_* y aquí se prueba la implementación con una NVS en memoria.
+PERSISTENCE_SOURCES = [
+    ROOT / "test/native/test_persistence.cpp",
+    ROOT / "test/native/support/fake_storage.cpp",
+    ROOT / "src/modules/persistence/persistence.cpp",
+    ROOT / "src/modules/persistence/persistence_utils.cpp",
+    ROOT / "src/config/machine_config.cpp",
+    ROOT / "src/lib/crc32/crc32.cpp",
+    ROOT / "src/lib/utils/utils.cpp",
+]
+
+BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor"]
+
 
 def find_msvc():
     installer = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)"))
@@ -68,32 +82,56 @@ def find_msvc():
     return None
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor"], default="all")
-    args = parser.parse_args()
-    BUILD.mkdir(parents=True, exist_ok=True)
-    executable = BUILD / ("test_base.exe" if os.name == "nt" else "test_base")
+def build(name, sources, toolchain):
+    """Compila un ejecutable de pruebas y devuelve su ruta."""
+    compiler, environment = toolchain
+    suite_dir = BUILD / name
+    suite_dir.mkdir(parents=True, exist_ok=True)
+    executable = suite_dir / (f"{name}.exe" if os.name == "nt" else name)
     include_dirs = [ROOT / "test/native/support", ROOT / "src"]
-    compiler = shutil.which("g++") or shutil.which("clang++")
-    environment = os.environ.copy()
-    if compiler:
+    if Path(compiler).name.lower() == "cl.exe":
+        command = [compiler, "/nologo", "/std:c++14", "/EHsc", "/W4",
+                   "/D_CRT_SECURE_NO_WARNINGS"]
+        command += [f"/I{path}" for path in include_dirs]
+        command += [str(path) for path in sources] + [f"/Fe:{executable}"]
+    else:
         command = [compiler, "-std=c++11", "-Wall", "-Wextra", "-pedantic",
                    "-Wno-unused-parameter"]
         command += [f"-I{path}" for path in include_dirs]
-        command += [str(path) for path in SOURCES] + ["-o", str(executable)]
+        command += [str(path) for path in sources] + ["-o", str(executable)]
+    subprocess.run(command, check=True, cwd=suite_dir, env=environment)
+    return executable
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--group", choices=["all"] + BASE_GROUPS + ["persistence"], default="all")
+    args = parser.parse_args()
+    BUILD.mkdir(parents=True, exist_ok=True)
+
+    compiler = shutil.which("g++") or shutil.which("clang++")
+    if compiler:
+        toolchain = (compiler, os.environ.copy())
     else:
         msvc = find_msvc() if os.name == "nt" else None
         if not msvc:
             raise RuntimeError("Se necesita g++, clang++ o Visual C++ Build Tools para las pruebas.")
-        compiler, environment = msvc
-        command = [compiler, "/nologo", "/std:c++14", "/EHsc", "/W4",
-                   "/D_CRT_SECURE_NO_WARNINGS"]
-        command += [f"/I{path}" for path in include_dirs]
-        command += [str(path) for path in SOURCES] + [f"/Fe:{executable}"]
-    print(f"Compilador: {compiler}", flush=True)
-    subprocess.run(command, check=True, cwd=BUILD, env=environment)
-    return subprocess.run([str(executable), args.group], cwd=ROOT, env=environment).returncode
+        toolchain = msvc
+    print(f"Compilador: {toolchain[0]}", flush=True)
+
+    suites = []
+    if args.group != "persistence":
+        suites.append(("test_base", SOURCES, args.group))
+    if args.group in ("all", "persistence"):
+        suites.append(("test_persistence", PERSISTENCE_SOURCES, "all"))
+
+    result = 0
+    for name, sources, group in suites:
+        executable = build(name, sources, toolchain)
+        print(f"[{name}]", flush=True)
+        code = subprocess.run([str(executable), group], cwd=ROOT, env=toolchain[1]).returncode
+        result = result or code
+    return result
 
 
 if __name__ == "__main__":

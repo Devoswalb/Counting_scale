@@ -1,175 +1,249 @@
-#include "drivers/storage/storage_driver.h"
-#include "modules/console/console.h"
-#include "config/machine_config.h"
 #include "persistence.h"
-#include "config_slot.h"
+
+#include <string.h>
+#include "drivers/storage/storage_driver.h"
 #include "lib/crc32/crc32.h"
+#include "legacy_config.h"
+#include "modules/console/console.h"
 #include "persistence_utils.h"
+
+#define SECTION_MAGIC 0x43465331 // "CFS1"
+#define MEMBER_SIZE(type, member) sizeof(((type *)0)->member)
+
+typedef struct
+{
+    uint32_t magic;
+    uint16_t version;
+    uint16_t size; // bytes de datos que siguen a la cabecera
+    uint32_t crc;  // CRC32 de los datos
+} SectionHeader;
+
+typedef struct
+{
+    const char *key; // clave NVS (máx. 15 caracteres)
+    uint16_t version;
+    size_t offset;   // posición dentro de MachineConfig
+    size_t size;
+    void (*defaults)(MachineConfig *cfg);
+} Section;
+
+static const Section SECTIONS[] = {
+    {"cust", CONFIG_VER_CUSTOM, offsetof(MachineConfig, customer), MEMBER_SIZE(MachineConfig, customer), config_defaults_custom},
+    {"led", CONFIG_VER_LED, offsetof(MachineConfig, led), MEMBER_SIZE(MachineConfig, led), config_defaults_led},
+    {"out", CONFIG_VER_OUTPUT, offsetof(MachineConfig, out), MEMBER_SIZE(MachineConfig, out), config_defaults_output},
+    {"sens", CONFIG_VER_SENSOR, offsetof(MachineConfig, sensor), MEMBER_SIZE(MachineConfig, sensor), config_defaults_sensor},
+    {"motor", CONFIG_VER_MOTOR, offsetof(MachineConfig, motor), MEMBER_SIZE(MachineConfig, motor), config_defaults_motor},
+};
+
+constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
+constexpr size_t SECTION_MAX_DATA = 512;
+
+static_assert(MEMBER_SIZE(MachineConfig, customer) <= SECTION_MAX_DATA &&
+                  MEMBER_SIZE(MachineConfig, led) <= SECTION_MAX_DATA &&
+                  MEMBER_SIZE(MachineConfig, out) <= SECTION_MAX_DATA &&
+                  MEMBER_SIZE(MachineConfig, sensor) <= SECTION_MAX_DATA &&
+                  MEMBER_SIZE(MachineConfig, motor) <= SECTION_MAX_DATA,
+              "Una sección supera SECTION_MAX_DATA: ampliar el buffer");
 
 static MachineConfig current_config;
 static bool config_dirty = false;
+static uint32_t saved_crc[SECTION_COUNT]; // CRC de lo último escrito/leído
+static bool saved_valid[SECTION_COUNT];   // hay una copia válida igual a saved_crc
+static SectionStatus status[SECTION_COUNT];
 
-//-----------------------------------------
-//---- FORWARDS
-//-----------------------------------------
+// Buffer de trabajo: cabecera + datos de una sección.
+static uint8_t blob[sizeof(SectionHeader) + SECTION_MAX_DATA];
 
-static bool persistence_validate(const ConfigSlot *slot);
-bool persistence_load(MachineConfig *out);
+static uint8_t *section_data(const Section &s)
+{
+    return reinterpret_cast<uint8_t *>(&current_config) + s.offset;
+}
 
-//------------------------------------------
+//------------------------------------------------------------
+// Lectura y escritura de una sección
+//------------------------------------------------------------
+
+static bool write_section(size_t i)
+{
+    const Section &s = SECTIONS[i];
+    SectionHeader h;
+    h.magic = SECTION_MAGIC;
+    h.version = s.version;
+    h.size = static_cast<uint16_t>(s.size);
+    h.crc = crc32_compute(section_data(s), s.size);
+
+    memcpy(blob, &h, sizeof(h));
+    memcpy(blob + sizeof(h), section_data(s), s.size);
+
+    if (!storage_write(s.key, blob, sizeof(h) + s.size))
+    {
+        Console_Print(MSG_ERR, "Config: write failed (%s)", s.key);
+        return false;
+    }
+    saved_crc[i] = h.crc;
+    saved_valid[i] = true;
+    return true;
+}
+
+static void load_section(size_t i)
+{
+    const Section &s = SECTIONS[i];
+    s.defaults(&current_config);
+    saved_valid[i] = false;
+    status[i] = SECTION_DEFAULTS;
+
+    const size_t stored = storage_size(s.key);
+    if (stored == 0)
+    {
+        Console_Print(MSG_LOG, "Config %s: not found, defaults", s.key);
+        return;
+    }
+
+    SectionHeader h;
+    if (stored < sizeof(h) || stored > sizeof(blob) || !storage_read(s.key, blob, stored))
+    {
+        Console_Print(MSG_ERR, "Config %s: unreadable, defaults", s.key);
+        return;
+    }
+    memcpy(&h, blob, sizeof(h));
+    const uint8_t *data = blob + sizeof(h);
+
+    if (h.magic != SECTION_MAGIC || stored != sizeof(h) + h.size ||
+        crc32_compute(data, h.size) != h.crc)
+    {
+        Console_Print(MSG_ERR, "Config %s: corrupted, defaults", s.key);
+        return;
+    }
+    if (h.version != s.version)
+    {
+        Console_Print(MSG_LOG, "Config %s: version %u -> %u, defaults",
+                      s.key, static_cast<unsigned>(h.version), static_cast<unsigned>(s.version));
+        return;
+    }
+
+    if (h.size == s.size)
+    {
+        memcpy(section_data(s), data, s.size);
+        saved_crc[i] = h.crc;
+        saved_valid[i] = true;
+        status[i] = SECTION_LOADED;
+        return;
+    }
+
+    // Misma versión, otro tamaño: conservar los datos comunes (filas existentes).
+    const size_t common = h.size < s.size ? h.size : s.size;
+    memcpy(section_data(s), data, common);
+    status[i] = SECTION_RESIZED;
+    Console_Print(MSG_LOG, "Config %s: size %u -> %u, kept %u bytes",
+                  s.key, static_cast<unsigned>(h.size), static_cast<unsigned>(s.size),
+                  static_cast<unsigned>(common));
+}
+
+// Escribe las secciones cuyo contenido difiere de lo guardado.
+static bool save_changed(void)
+{
+    bool ok = true;
+    for (size_t i = 0; i < SECTION_COUNT; i++)
+    {
+        const Section &s = SECTIONS[i];
+        const uint32_t crc = crc32_compute(section_data(s), s.size);
+        if (saved_valid[i] && crc == saved_crc[i])
+            continue;
+        if (write_section(i))
+            Console_Print(MSG_LOG, "Config %s saved", s.key);
+        else
+            ok = false;
+    }
+    return ok;
+}
+
+//------------------------------------------------------------
+// Importación del formato anterior (v5)
+//------------------------------------------------------------
+
+static bool legacy_valid(const LegacyConfigSlot *slot)
+{
+    return slot->header.magic == LEGACY_CONFIG_MAGIC &&
+           slot->header.version == LEGACY_CONFIG_VERSION &&
+           slot->header.size == sizeof(MachineConfig) &&
+           crc32_compute(reinterpret_cast<const uint8_t *>(&slot->config), sizeof(MachineConfig)) == slot->crc;
+}
+
+static bool legacy_import(void)
+{
+    const bool has_a = storage_size(LEGACY_SLOT_A_KEY) > 0;
+    const bool has_b = storage_size(LEGACY_SLOT_B_KEY) > 0;
+    if (!has_a && !has_b)
+        return false;
+
+    static LegacyConfigSlot a, b; // estáticos: no ocupar la pila
+    const bool valid_a = storage_read(LEGACY_SLOT_A_KEY, &a, sizeof(a)) && legacy_valid(&a);
+    const bool valid_b = storage_read(LEGACY_SLOT_B_KEY, &b, sizeof(b)) && legacy_valid(&b);
+
+    bool imported = false;
+    if (valid_a || valid_b)
+    {
+        const LegacyConfigSlot *src = (valid_a && (!valid_b || a.header.counter >= b.header.counter)) ? &a : &b;
+        current_config = src->config;
+        for (size_t i = 0; i < SECTION_COUNT; i++)
+        {
+            saved_valid[i] = false; // forzar la escritura de todas las secciones
+            status[i] = SECTION_MIGRATED;
+        }
+        imported = save_changed();
+        Console_Print(imported ? MSG_LOG : MSG_ERR, "Config: legacy v%u %s",
+                      static_cast<unsigned>(LEGACY_CONFIG_VERSION), imported ? "imported" : "import failed");
+    }
+    else
+    {
+        Console_Print(MSG_LOG, "Config: legacy slots not importable, discarded");
+    }
+
+    // Borrar las claves antiguas solo si ya no hacen falta.
+    if (imported || !(valid_a || valid_b))
+    {
+        storage_remove(LEGACY_SLOT_A_KEY);
+        storage_remove(LEGACY_SLOT_B_KEY);
+    }
+    return imported;
+}
+
+//------------------------------------------------------------
+// API
+//------------------------------------------------------------
 
 bool persistence_init(void)
 {
     Console_Print(MSG_DBG, "Storage init:");
     const bool storage_ok = storage_init();
+    config_dirty = false;
+    machine_config_set_defaults(&current_config);
+
     if (!storage_ok)
-        Console_Print(MSG_ERR, "NVS init failed");
-    MachineConfig *cfg = machine_config_edit();
-
-    if (persistence_load(cfg))
     {
-        Console_Print(MSG_LOG, "Using stored configuration");
-    }
-    else
-    {
-        Console_Print(MSG_LOG, "Loading defaults");
-
-        machine_config_set_defaults(cfg);
-
-        persistence_save(cfg);
-    }
-    Persistence_PrintLayout(sizeof(ConfigSlot));
-    return storage_ok;
-}
-
-bool persistence_load(MachineConfig *out)
-{
-    ConfigSlot a;
-    ConfigSlot b;
-    storage_read(SLOT_A_KEY, &a, sizeof(ConfigSlot));
-    storage_read(SLOT_B_KEY, &b, sizeof(ConfigSlot));
-
-    bool validA = persistence_validate(&a);
-    bool validB = persistence_validate(&b);
-
-    if (validA && validB)
-    {
-        if (a.header.counter >= b.header.counter)
-            *out = a.config;
-        else
-            *out = b.config;
-
-        return true;
-    }
-
-    if (validA)
-    {
-        *out = a.config;
-        return true;
-    }
-
-    if (validB)
-    {
-        *out = b.config;
-        return true;
-    }
-
-    return false;
-}
-
-void persistence_save(const MachineConfig *config)
-{
-    ConfigSlot a;
-    ConfigSlot b;
-    ConfigSlot slot;
-
-    storage_read(SLOT_A_KEY, &a, sizeof(ConfigSlot));
-    storage_read(SLOT_B_KEY, &b, sizeof(ConfigSlot));
-
-    bool validA = persistence_validate(&a);
-    bool validB = persistence_validate(&b);
-
-    uint32_t next_counter = 1;
-    const char *write_key;
-
-    if (validA && validB)
-    {
-        if (a.header.counter >= b.header.counter)
+        Console_Print(MSG_ERR, "NVS init failed: using defaults (RAM only)");
+        for (size_t i = 0; i < SECTION_COUNT; i++)
         {
-            next_counter = a.header.counter + 1;
-            write_key = SLOT_B_KEY;
+            saved_valid[i] = false;
+            status[i] = SECTION_DEFAULTS;
         }
-        else
-        {
-            next_counter = b.header.counter + 1;
-            write_key = SLOT_A_KEY;
-        }
-    }
-    else if (validA)
-    {
-        next_counter = a.header.counter + 1;
-        write_key = SLOT_B_KEY;
-    }
-    else if (validB)
-    {
-        next_counter = b.header.counter + 1;
-        write_key = SLOT_A_KEY;
-    }
-    else
-    {
-        next_counter = 1;
-        write_key = SLOT_A_KEY;
-    }
-
-    slot.header.magic = CONFIG_MAGIC;
-    slot.header.version = CONFIG_VERSION;
-    slot.header.size = sizeof(MachineConfig);
-    slot.header.counter = next_counter;
-
-    slot.config = *config;
-
-    slot.crc = crc32_compute((uint8_t *)&slot.config, sizeof(MachineConfig));
-
-    if (!storage_write(write_key, &slot, sizeof(ConfigSlot)))
-    {
-        Console_Print(MSG_ERR, "Config save failed (%s)", write_key);
-        return;
-    }
-
-    Console_Print(MSG_LOG, "Config saved (%s counter=%lu)", write_key, static_cast<unsigned long>(next_counter));
-}
-
-static bool persistence_validate(const ConfigSlot *slot)
-{
-    if (slot->header.magic != CONFIG_MAGIC)
-    {
-        Console_Print(MSG_DBG, "Invalid magic");
         return false;
     }
 
-    if (slot->header.version != CONFIG_VERSION)
+    if (!legacy_import())
     {
-        Console_Print(MSG_DBG, "Invalid version");
-        return false;
+        for (size_t i = 0; i < SECTION_COUNT; i++)
+            load_section(i);
+        save_changed(); // secciones nuevas, dañadas o redimensionadas
     }
 
-    if (slot->header.size != sizeof(MachineConfig))
-    {
-        Console_Print(MSG_DBG, "Invalid config size");
-        return false;
-    }
-
-    uint32_t crc_calc = crc32_compute(
-        (const uint8_t *)&slot->config,
-        sizeof(MachineConfig));
-
-    if (crc_calc != slot->crc)
-    {
-        Console_Print(MSG_DBG, "CRC mismatch");
-        return false;
-    }
-
+    Persistence_PrintLayout();
     return true;
+}
+
+const MachineConfig *machine_config_get(void)
+{
+    return &current_config;
 }
 
 MachineConfig *machine_config_edit(void)
@@ -182,19 +256,28 @@ void machine_config_mark_dirty(void)
     config_dirty = true;
 }
 
-const MachineConfig* machine_config_get(void)
-{
-    return &current_config;
-}
-
 bool machine_config_save(void)
 {
     if (!config_dirty)
         return true;
 
-    persistence_save(&current_config);
+    const bool ok = save_changed();
+    if (ok)
+        config_dirty = false;
+    return ok;
+}
 
-    config_dirty = false;
+size_t persistence_section_count(void)
+{
+    return SECTION_COUNT;
+}
 
-    return true;
+const char *persistence_section_key(size_t index)
+{
+    return index < SECTION_COUNT ? SECTIONS[index].key : "?";
+}
+
+SectionStatus persistence_section_status(size_t index)
+{
+    return index < SECTION_COUNT ? status[index] : SECTION_DEFAULTS;
 }

@@ -1,5 +1,4 @@
 #pragma once
 
-#include <stdint.h>
-
-void Persistence_PrintLayout(uint16_t slot_size);
+// Imprime el estado de cada sección y el uso de la NVS.
+void Persistence_PrintLayout(void);

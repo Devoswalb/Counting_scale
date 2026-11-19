@@ -5,11 +5,16 @@
 #include "config/sensors.h"
 #include "config/motors.h"
 
-#define CONFIG_MAGIC 0x43464731 // "CFG1"
-
-// Incrementar al cambiar MachineConfig: las copias guardadas con otra
-// versión se descartan y se cargan los valores por defecto.
-#define CONFIG_VERSION 5
+// La configuración se guarda por secciones, una clave de NVS cada una
+// (ver modules/persistence). Cada sección tiene su propia versión:
+// incrementar SOLO la de la sección cuyo formato cambie (tipo o significado
+// de un campo). Añadir o quitar filas al final de una tabla no requiere
+// cambiar la versión: se conservan las filas existentes.
+#define CONFIG_VER_CUSTOM 1
+#define CONFIG_VER_LED 1
+#define CONFIG_VER_OUTPUT 1
+#define CONFIG_VER_SENSOR 1
+#define CONFIG_VER_MOTOR 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -51,4 +56,10 @@ typedef struct
     MotorConfig motor[CONFIG_MOTOR_COUNT];     // velocidad, aceleración y homing de cada motor
 } MachineConfig;
 
+// Valores por defecto de toda la configuración o de una sección.
 void machine_config_set_defaults(MachineConfig *cfg);
+void config_defaults_custom(MachineConfig *cfg);
+void config_defaults_led(MachineConfig *cfg);
+void config_defaults_output(MachineConfig *cfg);
+void config_defaults_sensor(MachineConfig *cfg);
+void config_defaults_motor(MachineConfig *cfg);

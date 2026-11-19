@@ -2,35 +2,60 @@
 #include <string.h>
 #include "lib/utils/utils.h"
 
-void machine_config_set_defaults(MachineConfig *cfg)
+void config_defaults_custom(MachineConfig *cfg)
 {
-    memset(cfg, 0, sizeof(*cfg));
-
+    memset(cfg->customer, 0, sizeof(cfg->customer));
     for (uint8_t i = 0; i < CONFIG_CUSTOM_SLOTS; i++)
         utils_strcopy_safe(cfg->customer[i], "--", sizeof(cfg->customer[i]));
+}
 
+void config_defaults_led(MachineConfig *cfg)
+{
+    memset(cfg->led, 0, sizeof(cfg->led));
     for (uint8_t i = 0; i < CONFIG_LED_COUNT; i++)
     {
         cfg->led[i].time_ms = 1000;
         cfg->led[i].duty = 50;
     }
+}
 
+void config_defaults_output(MachineConfig *cfg)
+{
+    memset(cfg->out, 0, sizeof(cfg->out));
     for (uint8_t i = 0; i < CONFIG_OUTPUT_COUNT; i++)
     {
         cfg->out[i].time_ms = 1000;
         cfg->out[i].duty = 50;
     }
+}
 
+void config_defaults_sensor(MachineConfig *cfg)
+{
+    memset(cfg->sensor, 0, sizeof(cfg->sensor));
     for (uint8_t i = 0; i < CONFIG_SENSOR_COUNT; i++)
     {
         cfg->sensor[i].low = SENSOR_TABLE[i].default_low;
         cfg->sensor[i].high = SENSOR_TABLE[i].default_high;
     }
+}
 
+void config_defaults_motor(MachineConfig *cfg)
+{
+    memset(cfg->motor, 0, sizeof(cfg->motor));
     for (uint8_t i = 0; i < CONFIG_MOTOR_COUNT; i++)
     {
         cfg->motor[i].speed = 800;
         cfg->motor[i].accel = 2000;
         cfg->motor[i].home_dir = -1;
     }
+}
+
+void machine_config_set_defaults(MachineConfig *cfg)
+{
+    memset(cfg, 0, sizeof(*cfg));
+    config_defaults_custom(cfg);
+    config_defaults_led(cfg);
+    config_defaults_output(cfg);
+    config_defaults_sensor(cfg);
+    config_defaults_motor(cfg);
 }

@@ -14,6 +14,11 @@ bool storage_read(const char *key, void *data, size_t len);
 
 bool storage_write(const char *key, const void *data, size_t len);
 
+// Tamaño del bloque guardado en `key`; 0 si no existe.
+size_t storage_size(const char *key);
+
+bool storage_remove(const char *key);
+
 typedef struct
 {
     size_t used_entries;

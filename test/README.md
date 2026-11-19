@@ -10,8 +10,11 @@ El ejecutor utiliza un compilador instalado: g++, clang++ o Visual C++ Build Too
 (detectado mediante vswhere en Windows). No descarga dependencias ni necesita una
 placa. Los ejecutables y objetos quedan en `.pio/tests/native/`.
 
-Pueden ejecutarse grupos concretos con `--group numbers`, `--group ids`,
-`--group led` o `--group input`. Siempre se compilan los archivos de producción utilizados en las
+Se compilan dos ejecutables: `test_base` (lenguaje de comandos, FSM, LEDs,
+reloj, actuadores, sensores y motores) y `test_persistence` (configuración por
+secciones sobre una NVS simulada en memoria). Pueden ejecutarse grupos
+concretos con `--group numbers`, `ids`, `led`, `input`, `fsm`, `clock`,
+`output`, `sensor`, `motor` o `persistence`. Siempre se compilan los archivos de producción utilizados en las
 pruebas, sin mantener copias de su implementación.
 
 Cobertura actual:

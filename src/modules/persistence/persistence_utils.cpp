@@ -1,12 +1,29 @@
 #include "persistence_utils.h"
 #include "drivers/storage/storage_driver.h"
 #include "modules/console/console.h"
+#include "persistence.h"
 
-void Persistence_PrintLayout(uint16_t slot_size)
+static const char *status_name(SectionStatus s)
 {
-    Console_Print(MSG_LOG, "Storage layout (NVS)");
-    Console_Print(MSG_LOG, "--------------------");
-    Console_Print(MSG_LOG, "Slot size=%u bytes x2", slot_size);
+    switch (s)
+    {
+    case SECTION_LOADED:
+        return "loaded";
+    case SECTION_RESIZED:
+        return "resized";
+    case SECTION_MIGRATED:
+        return "migrated";
+    default:
+        return "defaults";
+    }
+}
+
+void Persistence_PrintLayout(void)
+{
+    Console_Print(MSG_LOG, "Storage layout (NVS, one key per section)");
+    for (size_t i = 0; i < persistence_section_count(); i++)
+        Console_Print(MSG_LOG, "  %-6s %s", persistence_section_key(i),
+                      status_name(persistence_section_status(i)));
 
     StorageStats stats;
     if (!storage_get_stats(&stats))

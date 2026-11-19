@@ -34,6 +34,20 @@ bool storage_write(const char *key, const void *data, size_t len)
     return prefs.putBytes(key, data, len) == len;
 }
 
+size_t storage_size(const char *key)
+{
+    if (!ready || !prefs.isKey(key))
+        return 0;
+    return prefs.getBytesLength(key);
+}
+
+bool storage_remove(const char *key)
+{
+    if (!ready || !prefs.isKey(key))
+        return false;
+    return prefs.remove(key);
+}
+
 bool storage_get_stats(StorageStats *out)
 {
     nvs_stats_t stats;

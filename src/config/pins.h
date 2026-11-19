@@ -47,6 +47,9 @@ constexpr uint8_t PIN_MOTOR1_DIR = 19;
 constexpr uint8_t PIN_MOTOR2_STEP = 16;
 constexpr uint8_t PIN_MOTOR2_DIR = 17;
 
-// Libres: GPIO 13 y 14 (con pull-up interno; el 14 emite una señal durante
-// el arranque, mejor como entrada). Candidatos: finales de carrera de los motores.
-// Para más E/S: expansor MCP23017 en el bus I2C.
+// Finales de carrera de los motores (contacto a GND, pull-up interno).
+// El GPIO 14 emite una señal durante el arranque: por eso se usa como entrada.
+constexpr uint8_t PIN_HOME1 = 13;
+constexpr uint8_t PIN_HOME2 = 14;
+
+// Sin GPIO libres. Para más E/S: expansor MCP23017 en el bus I2C.

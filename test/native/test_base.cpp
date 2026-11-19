@@ -22,6 +22,10 @@
 #include "config/sensors.h"
 #include "domains/domain_sensor.h"
 #include "modules/sensor/sensor.h"
+#include "config/motors.h"
+#include "domains/domain_motor.h"
+#include "modules/motor/motor.h"
+#include "support/fake_stepper.h"
 
 static unsigned checks = 0;
 static unsigned failures = 0;
@@ -775,7 +779,7 @@ static void test_sensors()
     const uint8_t limit_pin = SENSOR_TABLE[LIMIT].pin;
     const uint8_t pot_pin = SENSOR_TABLE[POT].pin;
     const uint8_t an2_pin = SENSOR_TABLE[AN2].pin;
-    check(SENSOR_COUNT == 4 && !sensor_is_analog(LIMIT) && sensor_is_analog(POT), "tabla de sensores");
+    check(SENSOR_COUNT == 6 && !sensor_is_analog(LIMIT) && sensor_is_analog(POT), "tabla de sensores");
 
     fake_now = 10000;
     input_level[limit_pin] = HIGH; // activo en bajo: reposo
@@ -918,6 +922,197 @@ static void test_sensor_domain()
     check(!sensor_get_monitor(2), "STOP SENSOR lo detiene");
 }
 
+// Ciclo completo de 1 ms: sensores (finales de carrera) y luego motores.
+static void tick(unsigned long ms)
+{
+    for (unsigned long i = 0; i < ms; i++)
+    {
+        fake_now++;
+        sensor_update();
+        motor_update();
+    }
+}
+
+static void setup_motors()
+{
+    fake_now = 100000;
+    fake_stepper_reset();
+    input_level[PIN_HOME1] = HIGH; // finales de carrera en reposo (activos en bajo)
+    input_level[PIN_HOME2] = HIGH;
+    sensor_init();
+    motor_init();
+}
+
+static void test_motors()
+{
+    setup_motors();
+    const uint8_t M = 0;
+    check(MOTOR_COUNT == 2 && motor_valid(0) && motor_valid(1) && !motor_valid(2), "dos motores");
+    check(fake_steppers[0].attached && fake_steppers[1].attached, "drivers conectados");
+    check(motor_get_speed(M) == 800 && motor_get_accel(M) == 2000 && motor_get_home_dir(M) == -1,
+          "valores por defecto");
+    check(motor_get_state(M) == MotorState::IDLE && !motor_is_homed(M), "arranca en reposo y sin referencia");
+
+    // Velocidad y aceleración
+    check(!motor_set_speed(M, 0) && !motor_set_speed(M, MOTOR_MAX_SPEED + 1), "SPEED fuera de rango");
+    check(!motor_set_accel(M, 0) && !motor_set_accel(M, MOTOR_MAX_ACCEL + 1), "ACCEL fuera de rango");
+    check(motor_set_speed(M, 1200) && motor_set_accel(M, 3000), "SPEED y ACCEL válidos");
+
+    // Movimiento absoluto
+    check(motor_move_to(M, 500) && motor_get_state(M) == MotorState::MOVING, "POS 500 en marcha");
+    check(fake_steppers[M].target == 500 && fake_steppers[M].speed == 1200 && fake_steppers[M].accel == 3000,
+          "destino, velocidad y aceleración aplicados");
+    fake_stepper_finish(M);
+    tick(1);
+    check(motor_get_state(M) == MotorState::IDLE && motor_get_position(M) == 500, "llega a 500 y queda en reposo");
+    check(!motor_move_to(M, MOTOR_POS_LIMIT + 1) && !motor_move_to(M, -MOTOR_POS_LIMIT - 1), "POS fuera de rango");
+
+    // Movimiento relativo encadenado: se suma al destino en curso
+    check(motor_move(M, -200) && fake_steppers[M].target == 300, "MOVE -200 desde 500");
+    check(motor_move(M, 100) && fake_steppers[M].target == 400, "MOVE +100 encadenado al destino 300");
+    fake_stepper_finish(M);
+    tick(1);
+    check(motor_get_position(M) == 400, "posición final 400");
+
+    // Giro continuo y parada con rampa
+    check(motor_run(M, 1) && motor_get_state(M) == MotorState::RUNNING && fake_steppers[M].run_dir == 1,
+          "RUN 1 gira hacia +");
+    check(!motor_run(M, 2), "RUN fuera de -1..1");
+    check(motor_run(M, 0) && fake_steppers[M].decel_stops == 1, "RUN 0 para con rampa");
+    tick(1);
+    check(motor_get_state(M) == MotorState::IDLE, "tras la rampa, reposo");
+
+    // Protección de fin de recorrido (final de carrera en dirección -1)
+    check(motor_run(M, -1), "RUN -1 hacia el final de carrera");
+    input_level[PIN_HOME1] = LOW;
+    tick(5); // antirrebote de 3 ms
+    check(motor_limit_active(M), "final de carrera activo");
+    check(motor_get_state(M) == MotorState::IDLE && fake_steppers[M].force_stops == 1,
+          "parada en seco al llegar al final de carrera");
+    check(!motor_run(M, -1) && !motor_move(M, -10), "no se puede seguir hacia el final de carrera");
+    check(motor_move(M, 50) && motor_get_state(M) == MotorState::MOVING, "alejarse está permitido");
+    fake_stepper_finish(M);
+    tick(1);
+
+    // Homing con el final de carrera ya activo: origen inmediato
+    check(motor_home(M, -1) && motor_is_homed(M) && motor_get_position(M) == 0, "ya sobre el final: POS 0");
+
+    // Homing completo: velocidad limitada y origen al encontrar el final
+    input_level[PIN_HOME1] = HIGH;
+    tick(5);
+    check(motor_move_to(M, 3000), "alejarse antes del homing");
+    fake_stepper_finish(M);
+    tick(1);
+    check(motor_set_speed(M, 5000), "SPEED 5000");
+    check(motor_home(M, -1) && motor_get_state(M) == MotorState::HOMING && !motor_is_homed(M),
+          "HOME -1 en marcha, sin referencia");
+    check(fake_steppers[M].speed == MOTOR_HOME_MAX_SPEED, "homing limitado a MOTOR_HOME_MAX_SPEED");
+    check(fake_steppers[M].target == 3000 - MOTOR_HOME_MAX_STEPS, "homing con recorrido máximo");
+    check(!motor_move(M, 10) && !motor_run(M, 1) && !motor_home(M, -1), "durante el homing no se aceptan movimientos");
+    fake_stepper_advance(M, 1000);
+    input_level[PIN_HOME1] = LOW;
+    tick(5);
+    check(motor_get_state(M) == MotorState::IDLE && motor_is_homed(M) && motor_get_position(M) == 0,
+          "final encontrado: POS 0 y con referencia");
+    check(fake_steppers[M].speed == 5000, "tras el homing se restaura la velocidad");
+
+    // Homing fallido: recorre el máximo sin encontrar el final
+    input_level[PIN_HOME1] = HIGH;
+    tick(5);
+    check(motor_move_to(M, 100), "alejarse");
+    fake_stepper_finish(M);
+    tick(1);
+    reset_console_capture();
+    check(motor_home(M, -1), "HOME -1");
+    fake_stepper_finish(M);
+    tick(1);
+    check(motor_get_state(M) == MotorState::IDLE && !motor_is_homed(M) && console_error_count() == 1,
+          "homing sin final de carrera: error y sin referencia");
+    check(!motor_home(M, 0) && !motor_home(M, 2), "HOME solo admite +1 / -1");
+
+    // Homing hacia +1 cambia la dirección protegida
+    check(motor_home(M, 1) && motor_get_home_dir(M) == 1, "HOME 1 guarda la dirección");
+    check(motor_stop(M) && motor_get_state(M) == MotorState::IDLE && !motor_is_homed(M),
+          "STOP aborta el homing y deja el motor sin referencia");
+
+    // Origen manual
+    check(motor_set_origin(M, 1234) && motor_get_position(M) == 1234 && motor_is_homed(M), "ORIGIN 1234");
+    check(motor_move_to(M, 2000) && !motor_set_origin(M, 0), "ORIGIN rechazado en marcha");
+
+    // Estado seguro: los dos motores en seco
+    check(motor_run(1, 1), "MOTOR 1 en marcha");
+    const unsigned stops0 = fake_steppers[0].force_stops, stops1 = fake_steppers[1].force_stops;
+    motor_stop_all();
+    check(fake_steppers[0].force_stops == stops0 + 1 && fake_steppers[1].force_stops == stops1 + 1 &&
+              motor_get_state(0) == MotorState::IDLE && motor_get_state(1) == MotorState::IDLE,
+          "stop_all detiene en seco los dos motores");
+
+    check(!motor_move(2, 10) && !motor_home(2, 1) && motor_get_position(2) == 0, "id inexistente");
+}
+
+static void test_motor_domain()
+{
+    setup_motors();
+    const DomainOps *ops = domain_motor_ops();
+    check(ops && ops->handle && ops->get && ops->safe_stop, "MOTOR registra handle, get y safe_stop");
+
+    fake_config.motor[1].speed = 1500;
+    fake_config.motor[1].accel = 4000;
+    fake_config.motor[1].home_dir = 1;
+    fake_config.motor[0].speed = 800;
+    fake_config.motor[0].accel = 2000;
+    fake_config.motor[0].home_dir = -1;
+    domain_motor_init();
+    int32_t value = 0;
+    check(ops->get(1, PARAM_SPEED, &value) && value == 1500, "SPEED de arranque desde la configuración");
+    check(ops->get(1, PARAM_ACCEL, &value) && value == 4000, "ACCEL de arranque");
+    check(ops->get(1, PARAM_HOME, &value) && value == 1, "dirección de homing de arranque");
+
+    Event evt = {};
+    evt.domain = DOMAIN_MOTOR;
+    evt.type = EVT_SET;
+    evt.id = 1;
+    evt.param = PARAM_POS;
+    evt.value = -700;
+    machine_motor_handle(evt);
+    check(fake_steppers[1].target == -700 && ops->get(1, PARAM_STATE, &value) &&
+              value == static_cast<int32_t>(MotorState::MOVING),
+          "SET MOTOR 1 POS -700");
+
+    evt.type = EVT_STOP;
+    evt.param = PARAM_UNKNOW;
+    evt.value = 0;
+    machine_motor_handle(evt);
+    tick(1);
+    check(motor_get_state(1) == MotorState::IDLE, "STOP MOTOR 1");
+
+    evt.type = EVT_START;
+    machine_motor_handle(evt);
+    check(motor_get_state(1) == MotorState::RUNNING && fake_steppers[1].run_dir == 1, "START MOTOR gira hacia +");
+    ops->safe_stop();
+    check(motor_get_state(1) == MotorState::IDLE, "safe_stop detiene los motores");
+
+    evt.type = EVT_SET;
+    evt.param = PARAM_SPEED;
+    evt.value = 2500;
+    machine_motor_handle(evt);
+    config_saves = 0;
+    evt.type = EVT_SAVE;
+    evt.param = PARAM_UNKNOW;
+    evt.value = 0;
+    machine_motor_handle(evt);
+    check(fake_config.motor[1].speed == 2500 && fake_config.motor[1].accel == 4000 &&
+              fake_config.motor[1].home_dir == 1 && config_saves == 1,
+          "SAVE MOTOR guarda SPEED, ACCEL y dirección de homing");
+
+    reset_console_capture();
+    evt.type = EVT_SET;
+    evt.param = PARAM_STATE;
+    evt.value = 1;
+    machine_motor_handle(evt);
+    check(console_error_count() == 1, "STATE es de solo lectura");
+}
+
 int main(int argc, char **argv)
 {
     const char *group = argc > 1 ? argv[1] : "all";
@@ -946,6 +1141,11 @@ int main(int argc, char **argv)
     {
         test_sensors();
         test_sensor_domain();
+    }
+    if (strcmp(group, "all") == 0 || strcmp(group, "motor") == 0)
+    {
+        test_motors();
+        test_motor_domain();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "input") == 0)
     {

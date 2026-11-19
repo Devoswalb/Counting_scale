@@ -21,5 +21,12 @@ typedef enum
     PARAM_COUNTER,   // contador de activaciones (palabra COUNT)
     PARAM_LOW,       // umbral inferior (histéresis)
     PARAM_HIGH,      // umbral superior
+    // Motores
+    PARAM_ACCEL,     // aceleración en pasos/s²
+    PARAM_POS,       // posición absoluta (destino al escribir)
+    PARAM_MOVE,      // movimiento relativo en pasos
+    PARAM_RUN,       // giro continuo: +1 / -1, 0 para parar
+    PARAM_HOME,      // homing: dirección del final de carrera (+1 / -1)
+    PARAM_ORIGIN,    // fija la posición actual sin moverse
     PARAM_COUNT
 } ParamType;

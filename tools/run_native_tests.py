@@ -32,6 +32,9 @@ SOURCES = [
     ROOT / "src/domains/domain_output.cpp",
     ROOT / "src/modules/sensor/sensor.cpp",
     ROOT / "src/domains/domain_sensor.cpp",
+    ROOT / "test/native/support/fake_stepper.cpp",
+    ROOT / "src/modules/motor/motor.cpp",
+    ROOT / "src/domains/domain_motor.cpp",
 ]
 
 
@@ -67,7 +70,7 @@ def find_msvc():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor"], default="all")
+    parser.add_argument("--group", choices=["all", "numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor"], default="all")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
     executable = BUILD / ("test_base.exe" if os.name == "nt" else "test_base")

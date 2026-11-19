@@ -65,6 +65,30 @@ static bool classify_sensor_param(const char *word, Token *out)
     return false;
 }
 
+// Parámetros de motores: ACCEL, POS, MOVE, RUN, HOME, ORIGIN (SPEED ya existía).
+static bool classify_motor_param(const char *word, Token *out)
+{
+    static const struct
+    {
+        const char *name;
+        ParamType param;
+    } MOTOR_PARAMS[] = {
+        {"ACCEL", PARAM_ACCEL}, {"POS", PARAM_POS}, {"MOVE", PARAM_MOVE},
+        {"RUN", PARAM_RUN}, {"HOME", PARAM_HOME}, {"ORIGIN", PARAM_ORIGIN},
+    };
+
+    for (const auto &entry : MOTOR_PARAMS)
+    {
+        if (strcmp(word, entry.name) == 0)
+        {
+            out->type = TOKEN_PARAM;
+            out->param = entry.param;
+            return true;
+        }
+    }
+    return false;
+}
+
 uint8_t classify_tokens(
     char raw_tokens[][COMMAND_TOKEN_BUFFER_SIZE],
     int token_count,
@@ -176,6 +200,9 @@ uint8_t classify_tokens(
             out_tokens[i].param = PARAM_PULSE;
         }
         else if (classify_sensor_param(word, &out_tokens[i]))
+        {
+        }
+        else if (classify_motor_param(word, &out_tokens[i]))
         {
         }
 

@@ -6,6 +6,7 @@
 #include "domains/domain_clock.h"
 #include "domains/domain_custom.h"
 #include "domains/domain_led.h"
+#include "domains/domain_motor.h"
 #include "domains/domain_output.h"
 #include "domains/domain_sensor.h"
 #include "drivers/buzzer/buzzer.h"
@@ -15,6 +16,7 @@
 #include "modules/clock/clock.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
+#include "modules/motor/motor.h"
 #include "modules/output/output.h"
 #include "modules/sensor/sensor.h"
 #include "modules/persistence/persistence.h"
@@ -47,6 +49,8 @@ void app_init()
     domain_output_init();
     sensor_init();
     domain_sensor_init();
+    motor_init(); // después de los sensores: usa los finales de carrera
+    domain_motor_init();
     i2c_bus_init();
     clock_init();
 
@@ -56,6 +60,7 @@ void app_init()
     machine_register_domain(DOMAIN_CLOCK, domain_clock_ops());
     machine_register_domain(DOMAIN_OUTPUT, domain_output_ops());
     machine_register_domain(DOMAIN_SENSOR, domain_sensor_ops());
+    machine_register_domain(DOMAIN_MOTOR, domain_motor_ops());
     machine_register_domain(DOMAIN_MENU, ui_ops());
 
     // 5. Interfaz y entradas.

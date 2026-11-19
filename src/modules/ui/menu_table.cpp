@@ -27,6 +27,11 @@ const char label_led[] PROGMEM = "Led State";
 const char label_system[] PROGMEM = "System";
 const char label_speed[] PROGMEM = "Speed";
 const char label_stop[] PROGMEM = "Stop";
+const char label_motor_pos[] PROGMEM = "Pos";
+const char label_move_fwd[] PROGMEM = "Move +200";
+const char label_move_back[] PROGMEM = "Move -200";
+const char label_home[] PROGMEM = "Home";
+const char unit_hz[] PROGMEM = "Hz";
 const char label_back[] PROGMEM = "< Back";
 const char label_reset[] PROGMEM = "Reset";
 const char label_led_state1[] PROGMEM = "Estado 1";
@@ -63,7 +68,12 @@ const MenuItem menu_table[] PROGMEM =
         {1, 255, MENU_ITEM_SUBMENU, label_led},
         {2, 255, MENU_ITEM_SUBMENU, label_system},
 
-        {3, 0, MENU_ITEM_VALUE, label_speed},
+        // Motor: MOTOR 0 (config/motors.h)
+        {3, 0, MENU_ITEM_PARAM, label_speed, unit_hz, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_SPEED), TOK_NUM(0)}},
+        {37, 0, MENU_ITEM_VALUE, label_motor_pos, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_POS), TOK_NUM(0)}},
+        {38, 0, MENU_ITEM_COMMAND, label_move_fwd, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_MOVE), TOK_NUM(200)}},
+        {39, 0, MENU_ITEM_COMMAND, label_move_back, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_MOVE), TOK_NUM(-200)}},
+        {40, 0, MENU_ITEM_COMMAND, label_home, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_HOME), TOK_NUM(-1)}},
         {4, 0, MENU_ITEM_COMMAND, label_stop, NO_UNIT, {TOK_CMD(EVT_STOP)}},
         {5, 0, MENU_ITEM_BACK, label_back},
 

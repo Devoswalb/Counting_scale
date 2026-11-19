@@ -37,12 +37,16 @@ Response validate_semantics(Event *ev)
         if (!(caps->supported_params_mask & BIT32(ev->param)))
             return {RESP_ERR_COMMAND, "Value out of range"};
 
-        int32_t value = ev->value;
+        // Un GET no lleva valor (siempre 0): solo se comprueba el rango al escribir.
+        if (ev->type != EVT_GET)
+        {
+            int32_t value = ev->value;
 
-        ParamRange range = caps->param_ranges[ev->param];
+            ParamRange range = caps->param_ranges[ev->param];
 
-        if (value < range.min || value > range.max)
-            return {RESP_ERR_COMMAND, "Param value error"};
+            if (value < range.min || value > range.max)
+                return {RESP_ERR_COMMAND, "Param value error"};
+        }
     }
 
     // validar rangos de dominio

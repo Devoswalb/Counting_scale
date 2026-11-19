@@ -26,4 +26,11 @@ void machine_config_set_defaults(MachineConfig *cfg)
         cfg->sensor[i].low = SENSOR_TABLE[i].default_low;
         cfg->sensor[i].high = SENSOR_TABLE[i].default_high;
     }
+
+    for (uint8_t i = 0; i < CONFIG_MOTOR_COUNT; i++)
+    {
+        cfg->motor[i].speed = 800;
+        cfg->motor[i].accel = 2000;
+        cfg->motor[i].home_dir = -1;
+    }
 }

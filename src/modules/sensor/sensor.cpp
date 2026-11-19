@@ -105,7 +105,7 @@ void sensor_init(void)
         s.low = def.default_low;
         s.high = def.default_high;
 
-        pinMode(def.pin, INPUT);
+        pinMode(def.pin, def.pull_up ? INPUT_PULLUP : INPUT);
 
         if (def.kind == SensorKind::DIGITAL_IN)
         {

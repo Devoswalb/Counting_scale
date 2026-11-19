@@ -5,6 +5,7 @@
 
 // Superficie mínima de GPIO, reloj y serial utilizada en las pruebas de PC.
 constexpr uint8_t INPUT = 0;
+constexpr uint8_t INPUT_PULLUP = 5;
 constexpr uint8_t OUTPUT = 1;
 constexpr uint8_t LOW = 0;
 constexpr uint8_t HIGH = 1;

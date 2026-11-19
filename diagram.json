@@ -158,6 +158,42 @@
       "top": 400,
       "left": 180,
       "attrs": {}
+    },
+    {
+      "type": "wokwi-a4988",
+      "id": "drv2",
+      "top": -120,
+      "left": -380,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-stepper-motor",
+      "id": "stepper2",
+      "top": -330,
+      "left": -370,
+      "attrs": {
+        "size": "17"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_home1",
+      "top": 520,
+      "left": -150,
+      "attrs": {
+        "color": "green",
+        "label": "HOME1"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_home2",
+      "top": 520,
+      "left": -40,
+      "attrs": {
+        "color": "green",
+        "label": "HOME2"
+      }
     }
   ],
   "connections": [
@@ -489,6 +525,78 @@
     [
       "pot2:GND",
       "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "drv2:2A",
+      "stepper2:A-",
+      "green",
+      []
+    ],
+    [
+      "drv2:2B",
+      "stepper2:A+",
+      "green",
+      []
+    ],
+    [
+      "drv2:1A",
+      "stepper2:B+",
+      "yellow",
+      []
+    ],
+    [
+      "drv2:1B",
+      "stepper2:B-",
+      "yellow",
+      []
+    ],
+    [
+      "drv2:SLEEP",
+      "drv2:RESET",
+      "blue",
+      []
+    ],
+    [
+      "drv2:STEP",
+      "esp:16",
+      "orange",
+      []
+    ],
+    [
+      "drv2:DIR",
+      "esp:17",
+      "brown",
+      []
+    ],
+    [
+      "drv2:ENABLE",
+      "esp:23",
+      "gray",
+      []
+    ],
+    [
+      "esp:13",
+      "btn_home1:1.l",
+      "green",
+      []
+    ],
+    [
+      "btn_home1:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:14",
+      "btn_home2:1.l",
+      "green",
+      []
+    ],
+    [
+      "btn_home2:2.l",
+      "esp:GND.1",
       "black",
       []
     ]

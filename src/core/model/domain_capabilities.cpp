@@ -44,19 +44,44 @@ static const DomainCapabilities domain_table[] =
         // DOMMAIN MOTOR ***
         {.domain = DOMAIN_MOTOR,
          .supported_params_mask =
-             BIT32(PARAM_SPEED),
+             BIT32(PARAM_STATE) |
+             BIT32(PARAM_SPEED) |
+             BIT32(PARAM_ACCEL) |
+             BIT32(PARAM_POS) |
+             BIT32(PARAM_MOVE) |
+             BIT32(PARAM_RUN) |
+             BIT32(PARAM_HOME) |
+             BIT32(PARAM_ORIGIN),
          .supported_cmds_mask =
              BIT32(EVT_START) |
              BIT32(EVT_STOP) |
              BIT32(EVT_SET) |
-             BIT32(EVT_GET),
+             BIT32(EVT_GET) |
+             BIT32(EVT_SAVE),
          .param_ranges =
              {
                  [PARAM_UNKNOW] = PARAM_UNUSED,
-                 [PARAM_STATE] = PARAM_UNUSED,
-                 [PARAM_SPEED] = {.min = 0, .max = 100,.max_step = 0, .has_range = true},
+                 [PARAM_STATE] = {.min = 0, .max = 3, .max_step = 0, .has_range = true},
+                 [PARAM_SPEED] = {.min = 1, .max = MOTOR_MAX_SPEED, .max_step = 100, .has_range = true},
                  [PARAM_DUTY] = PARAM_UNUSED,
-                 [PARAM_TIME] = PARAM_UNUSED},
+                 [PARAM_TIME] = PARAM_UNUSED,
+                 [PARAM_YEAR] = PARAM_UNUSED,
+                 [PARAM_MONTH] = PARAM_UNUSED,
+                 [PARAM_DAY] = PARAM_UNUSED,
+                 [PARAM_HOUR] = PARAM_UNUSED,
+                 [PARAM_MINUTE] = PARAM_UNUSED,
+                 [PARAM_SECOND] = PARAM_UNUSED,
+                 [PARAM_PULSE] = PARAM_UNUSED,
+                 [PARAM_VALUE] = PARAM_UNUSED,
+                 [PARAM_COUNTER] = PARAM_UNUSED,
+                 [PARAM_LOW] = PARAM_UNUSED,
+                 [PARAM_HIGH] = PARAM_UNUSED,
+                 [PARAM_ACCEL] = {.min = 1, .max = MOTOR_MAX_ACCEL, .max_step = 500, .has_range = true},
+                 [PARAM_POS] = {.min = -MOTOR_POS_LIMIT, .max = MOTOR_POS_LIMIT, .max_step = 100, .has_range = true},
+                 [PARAM_MOVE] = {.min = -MOTOR_POS_LIMIT, .max = MOTOR_POS_LIMIT, .max_step = 100, .has_range = true},
+                 [PARAM_RUN] = {.min = -1, .max = 1, .max_step = 1, .has_range = true},
+                 [PARAM_HOME] = {.min = -1, .max = 1, .max_step = 1, .has_range = true},
+                 [PARAM_ORIGIN] = {.min = -MOTOR_POS_LIMIT, .max = MOTOR_POS_LIMIT, .max_step = 100, .has_range = true}},
          .id_range = {.min = 0, .max = MOTOR_COUNT - 1, .has_range = true}},
         // DOMMAIN SENSOR ***
         {.domain = DOMAIN_SENSOR,

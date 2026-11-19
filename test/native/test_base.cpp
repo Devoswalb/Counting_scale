@@ -344,7 +344,7 @@ static void fake_handle(const Event &) { ++fsm_handled; }
 static void fake_safe_stop() { ++fsm_safe_stops; }
 static bool fake_get(uint8_t id, ParamType param, int32_t *out)
 {
-    if (id != 3 || param != PARAM_SPEED)
+    if (id != 1 || param != PARAM_SPEED)
         return false;
     *out = 42;
     return true;
@@ -374,7 +374,7 @@ static void test_fsm()
     check(machine_get_state() == MS_IDLE, "arranca en IDLE");
 
     int32_t value = 0;
-    check(machine_get_param(DOMAIN_MOTOR, 3, PARAM_SPEED, &value) && value == 42,
+    check(machine_get_param(DOMAIN_MOTOR, 1, PARAM_SPEED, &value) && value == 42,
           "machine_get_param delega en el dominio");
     check(!machine_get_param(DOMAIN_SENSOR, 0, PARAM_STATE, &value), "dominio sin registrar en get");
 

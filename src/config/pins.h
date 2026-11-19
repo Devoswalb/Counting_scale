@@ -40,13 +40,13 @@ constexpr uint8_t PIN_SENSOR2 = 35; // digital (pull-up externa)
 constexpr uint8_t PIN_SENSOR3 = 36; // analógica (ADC1_CH0, "VP")
 constexpr uint8_t PIN_SENSOR4 = 39; // analógica (ADC1_CH3, "VN")
 
-// --- Motores paso a paso (A4988), reservados para el módulo de motores ---
+// --- Motores paso a paso (A4988), máximo 2 (ver config/motors.h) ---
 constexpr uint8_t PIN_MOTOR_ENABLE = 23; // compartido, activo en bajo
 constexpr uint8_t PIN_MOTOR1_STEP = 18;
 constexpr uint8_t PIN_MOTOR1_DIR = 19;
 constexpr uint8_t PIN_MOTOR2_STEP = 16;
 constexpr uint8_t PIN_MOTOR2_DIR = 17;
-constexpr uint8_t PIN_MOTOR3_STEP = 13;
-constexpr uint8_t PIN_MOTOR3_DIR = 14;
 
-// Sin GPIO libres. Para más E/S: expansor MCP23017 en el bus I2C.
+// Libres: GPIO 13 y 14 (con pull-up interno; el 14 emite una señal durante
+// el arranque, mejor como entrada). Candidatos: finales de carrera de los motores.
+// Para más E/S: expansor MCP23017 en el bus I2C.

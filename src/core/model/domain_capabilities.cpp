@@ -8,6 +8,7 @@
 #include "modules/output/output.h"
 #include "config/sensors.h"
 #include "modules/sensor/sensor.h"
+#include "config/motors.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
@@ -56,7 +57,7 @@ static const DomainCapabilities domain_table[] =
                  [PARAM_SPEED] = {.min = 0, .max = 100,.max_step = 0, .has_range = true},
                  [PARAM_DUTY] = PARAM_UNUSED,
                  [PARAM_TIME] = PARAM_UNUSED},
-         .id_range = {.min = 0, .max = 3, .has_range = true}},
+         .id_range = {.min = 0, .max = MOTOR_COUNT - 1, .has_range = true}},
         // DOMMAIN SENSOR ***
         {.domain = DOMAIN_SENSOR,
          .supported_params_mask =

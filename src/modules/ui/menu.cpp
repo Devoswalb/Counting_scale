@@ -1,5 +1,6 @@
 #include "menu.h"
 #include "menu_table.h"
+#include "menu_format.h"
 #include <string.h>
 #include <stdio.h>
 #include "modules/console/console.h"
@@ -274,20 +275,10 @@ void menu_render(MenuView *view)
             int32_t val = menu_get_display_value(table_index, &item);
 
             char unit[8] = "";
-
             if (item.unit != NULL)
-            {
                 strcpy_P(unit, (PGM_P)item.unit);
 
-                // snprintf(view->lines[i], MENU_LINE_LEN, "%s = %ld %s", label, val, unit);
-
-                snprintf(view->lines[i], MENU_LINE_LEN, "%-8.8s=%6ld %s", label, (long)val, unit);
-            }
-            else
-            {
-                // snprintf(view->lines[i], MENU_LINE_LEN, "%s = %ld", label, val);
-                snprintf(view->lines[i], MENU_LINE_LEN, "%-8.8s=%6ld", label, (long)val);
-            }
+            menu_format_value_line(view->lines[i], MENU_LINE_LEN, label, static_cast<long>(val), unit);
         }
         else
         {

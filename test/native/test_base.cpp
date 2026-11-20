@@ -32,6 +32,7 @@
 #include "domains/domain_factory.h"
 #include "domains/domain_splash.h"
 #include "modules/ui/splash.h"
+#include "modules/ui/menu_format.h"
 #include "core/model/bitmask.h"
 #include "core/model/domain_capabilities.h"
 #include "core/model/names.h"
@@ -1288,6 +1289,28 @@ static void test_help()
     machine_init();
 }
 
+static void test_menu_format()
+{
+    char line[21];
+    menu_format_value_line(line, sizeof(line), "Time", 500, "ms");
+    check(strcmp(line, "Time    =   500 ms") == 0, "valor con unidad: etiqueta a 8 y valor a 6");
+    menu_format_value_line(line, sizeof(line), "Speed", 800, nullptr);
+    check(strcmp(line, "Speed   =   800") == 0, "valor sin unidad");
+    menu_format_value_line(line, sizeof(line), "Relay1 pulse", 200, "ms");
+    check(strcmp(line, "Relay1 p=   200 ms") == 0, "etiqueta larga recortada a 8");
+
+    menu_format_value_line(line, sizeof(line), "Pos", -10000000L, "");
+    check(strcmp(line, "Pos     =-10000000") == 0 && strlen(line) <= MENU_TEXT_WIDTH,
+          "número largo completo");
+    menu_format_value_line(line, sizeof(line), "Position", -10000000L, "mm");
+    check(strcmp(line, "Positi=-10000000 mm") == 0 && strlen(line) == MENU_TEXT_WIDTH,
+          "si no cabe se acorta la etiqueta, nunca el valor");
+
+    char small[8];
+    menu_format_value_line(small, sizeof(small), "Time", 500, "ms");
+    check(strcmp(small, "Time   ") == 0, "destino pequeño: recorte sin desbordar");
+}
+
 static void test_splash_module()
 {
     splash_configure("Linea A", "123456789012345678901234", 1500);
@@ -1639,6 +1662,7 @@ int main(int argc, char **argv)
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "ui") == 0)
     {
+        test_menu_format();
         test_splash_module();
         test_splash_language();
         test_splash_domain();

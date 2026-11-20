@@ -12,7 +12,7 @@
 #include "config/machine_config.h"
 #include "modules/net/net.h"
 
-#define UI_TIMEOUT_MS 5000     // vuelta al dashboard sin actividad
+#define UI_TIMEOUT_MS 30000    // vuelta al dashboard tras 30 s sin tocar el menú
 #define UI_MIN_RENDER_MS 100   // intervalo mínimo entre redibujados
 #define UI_REFRESH_MS 500      // refresco periódico (valores que cambian solos)
 #define UI_NOTICE_MS 2000      // aviso de comando bloqueado o rechazado

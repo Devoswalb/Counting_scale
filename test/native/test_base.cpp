@@ -1238,6 +1238,7 @@ static void test_help()
     // Resumen general: comandos e ids desde la tabla de capacidades
     reset_console_capture();
     command_help_print(DOMAIN_SYSTEM);
+    check(logged("SET applies now; SAVE <DOMAIN> <id> keeps it after reboot"), "HELP: explica SAVE");
     check(logged("Syntax: CMD DOMAIN id [PARAM] [value]") && logged("RESET") && logged("HELP [DOMAIN]"),
           "HELP: sintaxis y comandos globales");
     check(logged("  MOTOR   0..1   START STOP SET GET SAVE  stepper motors"),
@@ -1254,6 +1255,8 @@ static void test_help()
           "HELP MOTOR: rangos y parámetros de solo lectura");
     check(!logged("    ACCEL   "), "HELP MOTOR: solo los parámetros de la tabla");
     check(logged("  examples:") && logged("SET MOTOR 0 MOVE 200"), "HELP MOTOR: ejemplos");
+    check(logged("  keep after reboot:\n    SAVE MOTOR <id>    stores SPEED, ACCEL and HOME dir"),
+          "HELP MOTOR: cómo guardar");
 
     reset_console_capture();
     command_help_print(DOMAIN_MENU);

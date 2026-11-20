@@ -29,7 +29,6 @@ static const char *const MOTOR_EXAMPLES[] = {
     "SET MOTOR 0 HOME -1    seek limit switch, POS=0",
     "SET MOTOR 0 ORIGIN 0   set position, no motion",
     "GET MOTOR 0            summary",
-    "SAVE MOTOR 0           store SPEED, ACCEL, HOME dir",
     nullptr,
 };
 
@@ -39,7 +38,6 @@ static const char *const SENSOR_EXAMPLES[] = {
     "START SENSOR 2         report changes (STOP ends)",
     "SET SENSOR 0 COUNT 0   reset counter",
     "SET SENSOR 2 LOW 40    analog thresholds (LOW/HIGH)",
-    "SAVE SENSOR 2          store thresholds",
     nullptr,
 };
 
@@ -50,7 +48,6 @@ static const char *const OUTPUT_EXAMPLES[] = {
     "SET OUT 0 DUTY 50      blink % / PWM level",
     "START OUT 0 / STOP OUT 0",
     "GET OUT 0              summary",
-    "SAVE OUT 0             store TIME and DUTY",
     nullptr,
 };
 
@@ -71,7 +68,6 @@ static const char *const CUSTOM_EXAMPLES[] = {
 static const char *const CONSOLE_EXAMPLES[] = {
     "SET CONSOLE 0 LEVEL 3  0=silent 1=errors 2=log 3=debug",
     "GET CONSOLE 0",
-    "SAVE CONSOLE 0         keep level after reboot",
     nullptr,
 };
 
@@ -80,7 +76,6 @@ static const char *const SPLASH_EXAMPLES[] = {
     "SET SPLASH 0 LINE2 \"\"       empty line",
     "SET SPLASH 0 TIME 3000   ms, 0 = no splash",
     "GET SPLASH 0",
-    "Saved at once, shown at next boot",
     nullptr,
 };
 
@@ -94,7 +89,7 @@ static const char *const RECIPE_EXAMPLES[] = {
     "SET RECIPE 0 INSERT 1 \"...\"     insert",
     "SET RECIPE 0 DELETE 3     (0 = all)",
     "SET RECIPE 0 CYCLES 10    (0 = endless)",
-    "GET RECIPE 0 / SAVE RECIPE 0",
+    "GET RECIPE 0             list the steps",
     "START RECIPE 0 / STOP RECIPE 0",
     nullptr,
 };
@@ -103,7 +98,6 @@ static const char *const WIFI_EXAMPLES[] = {
     "SET WIFI 0 SSID \"Planta\"",
     "SET WIFI 0 PASS \"clave\"   \"\" = open",
     "START WIFI 0             connect",
-    "SAVE WIFI 0              keep after reboot",
     "GET WIFI 0               IP, signal, dashboard",
     "STOP WIFI 0              disconnect",
     nullptr,
@@ -115,19 +109,29 @@ typedef struct
     const char *summary;
     uint64_t read_only_params; // parámetros que solo admiten GET (BIT64)
     const char *const *examples;
+    const char *save;          // cómo se conserva tras reiniciar
 } DomainHelp;
 
 // Orden en que aparecen en HELP. MENU (teclas del encoder) y SYSTEM no se listan.
 static const DomainHelp DOMAIN_HELP[] = {
-    {DOMAIN_MOTOR, "stepper motors (A4988)", BIT64(PARAM_STATE), MOTOR_EXAMPLES},
-    {DOMAIN_SENSOR, "inputs", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE), SENSOR_EXAMPLES},
-    {DOMAIN_OUTPUT, "actuators", 0, OUTPUT_EXAMPLES},
-    {DOMAIN_CLOCK, "real-time clock", 0, CLOCK_EXAMPLES},
-    {DOMAIN_CUSTOM, "text slots", 0, CUSTOM_EXAMPLES},
-    {DOMAIN_CONSOLE, "console messages", 0, CONSOLE_EXAMPLES},
-    {DOMAIN_SPLASH, "boot screen (LCD)", 0, SPLASH_EXAMPLES},
-    {DOMAIN_RECIPE, "step sequences", BIT64(PARAM_STATE), RECIPE_EXAMPLES},
-    {DOMAIN_WIFI, "network + web dashboard", BIT64(PARAM_STATE), WIFI_EXAMPLES},
+    {DOMAIN_MOTOR, "stepper motors (A4988)", BIT64(PARAM_STATE), MOTOR_EXAMPLES,
+     "SAVE MOTOR <id>    stores SPEED, ACCEL and HOME dir"},
+    {DOMAIN_SENSOR, "inputs", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE), SENSOR_EXAMPLES,
+     "SAVE SENSOR <id>   stores LOW / HIGH (analog)"},
+    {DOMAIN_OUTPUT, "actuators", 0, OUTPUT_EXAMPLES,
+     "SAVE OUT <id>      stores TIME and DUTY"},
+    {DOMAIN_CLOCK, "real-time clock", 0, CLOCK_EXAMPLES,
+     "no SAVE: the RTC keeps the time"},
+    {DOMAIN_CUSTOM, "text slots", 0, CUSTOM_EXAMPLES,
+     "SAVE CUSTOM <id> \"text\" writes it directly"},
+    {DOMAIN_CONSOLE, "console messages", 0, CONSOLE_EXAMPLES,
+     "SAVE CONSOLE 0     stores LEVEL"},
+    {DOMAIN_SPLASH, "boot screen (LCD)", 0, SPLASH_EXAMPLES,
+     "no SAVE: each SET is saved at once"},
+    {DOMAIN_RECIPE, "step sequences", BIT64(PARAM_STATE), RECIPE_EXAMPLES,
+     "SAVE RECIPE <id>   stores steps and CYCLES"},
+    {DOMAIN_WIFI, "network + web dashboard", BIT64(PARAM_STATE), WIFI_EXAMPLES,
+     "SAVE WIFI 0        stores SSID, PASS and AUTO (connect at boot)"},
 };
 
 //------------------------------------------------------------
@@ -178,6 +182,7 @@ static void print_overview(void)
     Console_Print(MSG_OUT, "  RESET        rearm after FAULT or E-STOP");
     Console_Print(MSG_OUT, "  HELP [DOMAIN] this help / details of one domain");
     Console_Print(MSG_OUT, "  FACTORY [DOMAIN] defaults + restart (repeat to confirm)");
+    Console_Print(MSG_OUT, "SET applies now; SAVE <DOMAIN> <id> keeps it after reboot");
 
     for (size_t i = 0; i < ARRAY_SIZE(DOMAIN_HELP); i++)
     {
@@ -231,6 +236,10 @@ static void print_domain(DomainType domain)
     Console_Print(MSG_OUT, "  examples:");
     for (const char *const *line = h->examples; *line; line++)
         Console_Print(MSG_OUT, "    %s", *line);
+
+    // Sin SAVE, los cambios de SET se pierden al reiniciar.
+    Console_Print(MSG_OUT, "  keep after reboot:");
+    Console_Print(MSG_OUT, "    %s", h->save);
 }
 
 void command_help_print(DomainType domain)

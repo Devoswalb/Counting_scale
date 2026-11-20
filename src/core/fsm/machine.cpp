@@ -139,11 +139,12 @@ static void system_handle(const Event &evt)
 //------------------------------------------------------------
 
 // En FAULT y E-STOP solo se aceptan consultas, paradas, la interfaz, el reloj,
-// los sensores, la consola (no mueven nada) y RESET.
+// los sensores, la consola, la pantalla inicial (no mueven nada) y RESET.
 static bool is_allowed_in_safe_state(const Event &evt)
 {
     if (evt.domain == DOMAIN_MENU || evt.domain == DOMAIN_CLOCK ||
         evt.domain == DOMAIN_SENSOR || evt.domain == DOMAIN_CONSOLE ||
+        evt.domain == DOMAIN_SPLASH ||
         evt.type == EVT_KEY_PRESS)
         return true;
 

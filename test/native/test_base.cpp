@@ -28,6 +28,9 @@
 #include "modules/motor/motor.h"
 #include "support/fake_stepper.h"
 #include "core/help/command_help.h"
+#include "domains/domain_custom.h"
+#include "domains/domain_splash.h"
+#include "modules/ui/splash.h"
 #include "core/model/bitmask.h"
 #include "core/model/domain_capabilities.h"
 
@@ -1211,6 +1214,152 @@ static void test_help()
     machine_init();
 }
 
+static void test_splash_module()
+{
+    splash_configure("Linea A", "123456789012345678901234", 1500);
+    splash_start(1000);
+    check(splash_active(1000) && splash_active(2499), "pantalla inicial durante TIME ms");
+    check(!splash_active(2500) && !splash_active(1000), "termina al cumplirse TIME y no vuelve");
+
+    MenuView view;
+    splash_render(&view);
+    check(view.count == 4 && !view.show_cursor && view.lines[0][0] == '\0' && view.lines[3][0] == '\0',
+          "pantalla inicial: cuatro filas sin cursor");
+    check(strcmp(view.lines[1], "Linea A") == 0 && strcmp(view.lines[2], "12345678901234567890") == 0,
+          "líneas en las filas centrales, recortadas a 20 caracteres");
+
+    splash_start(0xFFFFFF00UL);
+    check(splash_active(0x000000F0UL), "cuenta bien al desbordar millis()");
+    splash_finish();
+    check(!splash_active(0x000000F0UL), "una tecla o un cambio de estado la terminan");
+
+    splash_configure("", "", 0);
+    splash_start(0);
+    check(!splash_active(0), "TIME 0: sin pantalla inicial");
+    splash_configure("a", "b", 60000);
+    splash_start(0);
+    check(splash_active(SPLASH_MAX_TIME_MS - 1) && !splash_active(SPLASH_MAX_TIME_MS),
+          "tiempo limitado al máximo");
+}
+
+static void test_splash_language()
+{
+    char raw[5][32] = {"set", "splash", "0", "line1", "Hola"};
+    Token tokens[5] = {};
+    Event event = {};
+    check(classify_tokens(raw, 5, tokens) == 0 && evaluate_command(tokens, 5, &event) &&
+              event.type == EVT_SET && event.domain == DOMAIN_SPLASH && event.param == PARAM_LINE1 &&
+              strcmp(event.val_string, "Hola") == 0,
+          "SET SPLASH 0 LINE1 texto: texto como último token");
+
+    strcpy(raw[4], "2026");
+    check(classify_tokens(raw, 5, tokens) == 0 && evaluate_command(tokens, 5, &event) &&
+              event.value == 2026 && strcmp(event.val_string, "2026") == 0,
+          "un número sirve también como texto");
+
+    strcpy(raw[3], "time");
+    strcpy(raw[4], "1500");
+    check(classify_tokens(raw, 5, tokens) == 0 && evaluate_command(tokens, 5, &event) &&
+              event.param == PARAM_TIME && event.value == 1500,
+          "SET SPLASH 0 TIME numérico");
+}
+
+static void test_splash_domain()
+{
+    fake_config = {};
+    config_saves = 0;
+    utils_strcopy_safe(fake_config.splash.line1, "Firmware V100", sizeof(fake_config.splash.line1));
+    utils_strcopy_safe(fake_config.splash.line2, "Iniciando...", sizeof(fake_config.splash.line2));
+    fake_config.splash.time_ms = 2000;
+    reset_console_capture();
+    domain_splash_init();
+    splash_start(0);
+    check(splash_active(1999) && !splash_active(2000) && console_error_count() == 0,
+          "init aplica la configuración guardada");
+
+    Event evt = {};
+    evt.domain = DOMAIN_SPLASH;
+    evt.type = EVT_SET;
+    evt.param = PARAM_LINE1;
+    strcpy(evt.val_string, "Linea A");
+    reset_console_capture();
+    machine_splash_handle(evt);
+    check(strcmp(fake_config.splash.line1, "Linea A") == 0 && config_saves == 1 &&
+              strcmp(last_message, "SPLASH 0 LINE1=\"Linea A\"") == 0,
+          "SET LINE1 se guarda al momento y responde");
+    MenuView view;
+    splash_render(&view);
+    check(strcmp(view.lines[1], "Linea A") == 0, "SET LINE1 actualiza el contenido");
+
+    evt.param = PARAM_LINE2;
+    evt.val_string[0] = '\0';
+    machine_splash_handle(evt);
+    check(fake_config.splash.line2[0] == '\0' && config_saves == 2, "SET LINE2 \"\": línea vacía");
+
+    strcpy(evt.val_string, "Ca\xC3\xB1o");
+    reset_console_capture();
+    machine_splash_handle(evt);
+    check(console_error_count() == 1 && fake_config.splash.line2[0] == '\0' && config_saves == 2,
+          "texto no ASCII rechazado");
+
+    strcpy(evt.val_string, "123456789012345678901");
+    reset_console_capture();
+    machine_splash_handle(evt);
+    check(console_error_count() == 1 && config_saves == 2, "más de 20 caracteres rechazado");
+
+    evt.param = PARAM_TIME;
+    evt.value = 3000;
+    machine_splash_handle(evt);
+    check(fake_config.splash.time_ms == 3000 && config_saves == 3, "SET TIME");
+    evt.value = SPLASH_MAX_TIME_MS + 1;
+    reset_console_capture();
+    machine_splash_handle(evt);
+    check(console_error_count() == 1 && fake_config.splash.time_ms == 3000, "TIME fuera de rango rechazado");
+
+    evt.type = EVT_GET;
+    evt.param = PARAM_UNKNOW;
+    machine_splash_handle(evt);
+    check(strcmp(last_message, "SPLASH LINE1=\"Linea A\" LINE2=\"\" TIME=3000") == 0, "GET SPLASH 0");
+    evt.param = PARAM_LINE1;
+    machine_splash_handle(evt);
+    check(strcmp(last_message, "SPLASH 0 LINE1=\"Linea A\"") == 0, "GET SPLASH 0 LINE1");
+
+    const DomainOps *ops = domain_splash_ops();
+    int32_t value = 0;
+    check(ops->get(0, PARAM_TIME, &value) && value == 3000 && !ops->get(0, PARAM_LINE1, &value) &&
+              !ops->safe_stop,
+          "GET SPLASH 0 TIME por el núcleo; sin safe_stop");
+
+    evt.type = EVT_START;
+    reset_console_capture();
+    machine_splash_handle(evt);
+    check(console_error_count() == 1, "SPLASH solo admite SET y GET");
+
+    fake_config.splash.time_ms = 60000;
+    reset_console_capture();
+    domain_splash_init();
+    check(console_error_count() == 1 && fake_config.splash.time_ms == 2000 &&
+              strcmp(fake_config.splash.line1, "Firmware V100") == 0,
+          "configuración guardada inválida: valores por defecto");
+}
+
+static void test_custom_length()
+{
+    Event evt = {};
+    evt.type = EVT_SAVE;
+    evt.domain = DOMAIN_CUSTOM;
+    evt.id = 0;
+    strcpy(evt.val_string, "12345678901234567");
+    config_saves = 0;
+    reset_console_capture();
+    machine_custom_handle(evt);
+    check(console_error_count() == 1 && config_saves == 0, "CUSTOM rechaza más de 16 caracteres");
+    strcpy(evt.val_string, "1234567890123456");
+    machine_custom_handle(evt);
+    check(config_saves == 1 && strcmp(fake_config.customer[0], "1234567890123456") == 0,
+          "CUSTOM acepta 16 caracteres");
+}
+
 int main(int argc, char **argv)
 {
     const char *group = argc > 1 ? argv[1] : "all";
@@ -1252,6 +1401,13 @@ int main(int argc, char **argv)
     {
         test_parser_input();
         test_serial_input();
+    }
+    if (strcmp(group, "all") == 0 || strcmp(group, "ui") == 0)
+    {
+        test_splash_module();
+        test_splash_language();
+        test_splash_domain();
+        test_custom_length();
     }
     printf("%u comprobaciones, %u fallos (%s)\n", checks, failures, group);
     return failures || checks == 0 ? 1 : 0;

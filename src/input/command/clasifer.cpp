@@ -204,10 +204,25 @@ uint8_t classify_tokens(
             out_tokens[i].type = TOKEN_DOMAIN;
             out_tokens[i].domain = DOMAIN_CONSOLE;
         }
+        else if (strcmp(word, "SPLASH") == 0)
+        {
+            out_tokens[i].type = TOKEN_DOMAIN;
+            out_tokens[i].domain = DOMAIN_SPLASH;
+        }
         else if (strcmp(word, "LEVEL") == 0)
         {
             out_tokens[i].type = TOKEN_PARAM;
             out_tokens[i].param = PARAM_LEVEL;
+        }
+        else if (strcmp(word, "LINE1") == 0)
+        {
+            out_tokens[i].type = TOKEN_PARAM;
+            out_tokens[i].param = PARAM_LINE1;
+        }
+        else if (strcmp(word, "LINE2") == 0)
+        {
+            out_tokens[i].type = TOKEN_PARAM;
+            out_tokens[i].param = PARAM_LINE2;
         }
         else if (strcmp(word, "PULSE") == 0)
         {

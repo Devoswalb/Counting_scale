@@ -13,5 +13,6 @@ typedef enum
     DOMAIN_CLOCK,    // reloj de tiempo real
     DOMAIN_OUTPUT,   // actuadores (OUT <id>)
     DOMAIN_CONSOLE,  // nivel de mensajes de la consola
+    DOMAIN_SPLASH,   // pantalla inicial de la LCD
     DOMAIN_COUNT
 } DomainType;

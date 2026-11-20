@@ -42,13 +42,11 @@ Response validate_semantics(Event *ev)
             return {RESP_ERR_COMMAND, "Value out of range"};
 
         // Un GET no lleva valor (siempre 0): solo se comprueba el rango al escribir.
-        if (ev->type != EVT_GET)
+        // Los parámetros sin rango (textos) los valida su dominio.
+        const ParamRange &range = caps->param_ranges[ev->param];
+        if (ev->type != EVT_GET && range.has_range)
         {
-            int32_t value = ev->value;
-
-            ParamRange range = caps->param_ranges[ev->param];
-
-            if (value < range.min || value > range.max)
+            if (ev->value < range.min || ev->value > range.max)
                 return {RESP_ERR_COMMAND, "Param value error"};
         }
     }

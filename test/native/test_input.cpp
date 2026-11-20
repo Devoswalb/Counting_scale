@@ -68,10 +68,11 @@ void test_parser_input()
     expect_text("SAVE CUSTOM 0 \"00123\"", "00123");
     expect_text("SAVE CUSTOM 0 \"\"", "");
     expect_text("SAVE CUSTOM 0 \"1234567890123456\"", "1234567890123456");
+    expect_text("SAVE CUSTOM 0 \"12345678901234567890\"", "12345678901234567890"); // el dominio limita a 16
     expect_text("\tSAVE\tCUSTOM\t0\t\"Mi Nombre\"\t", "Mi Nombre");
     expect_invalid("SAVE CUSTOM 0 \"sin cierre");
-    expect_invalid("SAVE CUSTOM 0 \"12345678901234567\"");
-    expect_invalid("SAVE CUSTOM 0 1234567890123456x");
+    expect_invalid("SAVE CUSTOM 0 \"123456789012345678901\""); // más de 20 caracteres
+    expect_invalid("SAVE CUSTOM 0 12345678901234567890x");
     expect_invalid("SAVE CUSTOM 0 \"Nombre\"sufijo");
     expect_invalid("SAVE CUSTOM 0 nom\"bre");
     expect_invalid(std::string("SAVE CUSTOM 0 nom") + char(1) + "bre");

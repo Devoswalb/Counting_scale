@@ -40,5 +40,5 @@ typedef struct
     uint8_t id;        // Instancia Quién lo generó / a quién aplica
     ParamType param;   // SPEED, POSITION, ...
     int32_t value;     // Dato asociado
-    char val_string[17]; //cadena de texto max 16
+    char val_string[21]; // texto de hasta 20 caracteres (una línea de la LCD)
 } Event;

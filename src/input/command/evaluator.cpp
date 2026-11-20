@@ -1,8 +1,28 @@
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include "evaluator.h"
 #include "core/model/event_types.h"
 #include "core/model/token_types.h"
+// Último token: número o texto. Un número se guarda también como texto, para
+// los parámetros de texto (SET SPLASH 0 LINE1 2026 equivale a "2026").
+static bool evaluate_value(const Token &token, Event *out)
+{
+    if (token.type == TOKEN_NUMBER)
+    {
+        out->value = token.number;
+        snprintf(out->val_string, sizeof(out->val_string), "%ld", static_cast<long>(token.number));
+        return true;
+    }
+    if (token.type == TOKEN_STRING)
+    {
+        strncpy(out->val_string, token.val_string, sizeof(out->val_string) - 1);
+        out->val_string[sizeof(out->val_string) - 1] = '\0';
+        return true;
+    }
+    return false;
+}
+
 static bool evaluate_target(const Token *tokens, Event *out)
 {
     if (tokens[1].type != TOKEN_DOMAIN || tokens[2].type != TOKEN_NUMBER)
@@ -45,28 +65,14 @@ bool evaluate_command(Token *tokens, int token_count, Event *out)
     case 3: // START LED 0
         return evaluate_target(tokens, out);
 
-    case 4:
-        if (!evaluate_target(tokens, out) ||
-            (tokens[3].type != TOKEN_NUMBER &&
-             tokens[3].type != TOKEN_STRING))
+    case 4: // SAVE CUSTOM 0 "texto"
+        return evaluate_target(tokens, out) && evaluate_value(tokens[3], out);
+
+    case 5: // SET LED 0 TIME 500 | SET SPLASH 0 LINE1 "texto"
+        if (!evaluate_target(tokens, out) || tokens[3].type != TOKEN_PARAM)
             return false;
-
-        if (tokens[3].type == TOKEN_NUMBER)
-            out->value = tokens[3].number;
-        else
-            strncpy(out->val_string, tokens[3].val_string, sizeof(out->val_string));
-
-        return true;
-
-    case 5:
-        if (!evaluate_target(tokens, out) ||
-            tokens[3].type != TOKEN_PARAM ||
-            tokens[4].type != TOKEN_NUMBER)
-            return false;
-
         out->param = tokens[3].param;
-        out->value = tokens[4].number;
-        return true;
+        return evaluate_value(tokens[4], out);
 
     default:
         return false;

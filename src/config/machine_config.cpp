@@ -57,6 +57,14 @@ void config_defaults_console(MachineConfig *cfg)
     cfg->console.level = CONSOLE_DEFAULT_LEVEL;
 }
 
+void config_defaults_splash(MachineConfig *cfg)
+{
+    memset(&cfg->splash, 0, sizeof(cfg->splash));
+    utils_strcopy_safe(cfg->splash.line1, "Firmware V100", sizeof(cfg->splash.line1));
+    utils_strcopy_safe(cfg->splash.line2, "Iniciando...", sizeof(cfg->splash.line2));
+    cfg->splash.time_ms = 2000;
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -66,4 +74,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_sensor(cfg);
     config_defaults_motor(cfg);
     config_defaults_console(cfg);
+    config_defaults_splash(cfg);
 }

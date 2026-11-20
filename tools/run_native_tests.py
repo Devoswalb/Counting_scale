@@ -36,6 +36,10 @@ SOURCES = [
     ROOT / "test/native/support/fake_stepper.cpp",
     ROOT / "src/modules/motor/motor.cpp",
     ROOT / "src/domains/domain_motor.cpp",
+    ROOT / "src/domains/domain_custom.cpp",
+    ROOT / "src/config/machine_config.cpp",
+    ROOT / "src/modules/ui/splash.cpp",
+    ROOT / "src/domains/domain_splash.cpp",
 ]
 
 # La persistencia real va en un ejecutable aparte: test_base simula
@@ -58,7 +62,7 @@ CONSOLE_SOURCES = [
     ROOT / "src/domains/domain_console.cpp",
 ]
 
-BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor"]
+BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor", "ui"]
 
 
 def find_msvc():

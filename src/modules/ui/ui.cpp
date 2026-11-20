@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <stdio.h>
 #include "menu.h"
+#include "splash.h"
 #include "core/model/key_types.h"
 #include "drivers/buzzer/buzzer.h"
 #include "modules/clock/clock.h"
@@ -14,6 +15,7 @@
 
 typedef enum
 {
+    UI_SPLASH,     // pantalla inicial temporizada
     UI_DASHBOARD,
     UI_MENU
 } UiMode;
@@ -49,6 +51,7 @@ static void on_state_change(MachineState previous, MachineState current)
 {
     (void)previous;
     (void)current;
+    splash_finish();
     mode = UI_DASHBOARD; // mostrar el nuevo estado de inmediato
     dirty = true;
 }
@@ -61,6 +64,14 @@ static void ui_handle(const Event &evt)
     buzzer_play(2000, 30, 1);
     last_activity = millis();
     dirty = true;
+
+    // Una tecla durante la pantalla inicial la salta.
+    if (mode == UI_SPLASH)
+    {
+        splash_finish();
+        mode = UI_DASHBOARD;
+        return;
+    }
 
     // La primera tecla solo despierta el menú.
     if (mode == UI_DASHBOARD)
@@ -105,12 +116,20 @@ void ui_init(void)
     menu_init();
     machine_add_state_listener(on_state_change);
     last_activity = millis();
+    splash_start(last_activity); // contenido aplicado antes por domain_splash_init
+    mode = splash_active(last_activity) ? UI_SPLASH : UI_DASHBOARD;
     dirty = true;
 }
 
 void ui_update(void)
 {
     const uint32_t now = millis();
+
+    if (mode == UI_SPLASH && !splash_active(now))
+    {
+        mode = UI_DASHBOARD;
+        dirty = true;
+    }
 
     if (mode == UI_MENU && menu_get_state() != MENU_STATE_EDIT &&
         now - last_activity > UI_TIMEOUT_MS)
@@ -126,7 +145,9 @@ void ui_update(void)
         return;
 
     MenuView view;
-    if (mode == UI_DASHBOARD)
+    if (mode == UI_SPLASH)
+        splash_render(&view);
+    else if (mode == UI_DASHBOARD)
         dashboard_render(&view);
     else
         menu_render(&view);

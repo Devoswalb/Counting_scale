@@ -15,7 +15,7 @@ reloj, actuadores, sensores y motores), `test_persistence` (configuración por
 secciones sobre una NVS simulada en memoria) y `test_console` (niveles de la
 consola, prompt y dominio CONSOLE). Pueden ejecutarse grupos concretos con
 `--group numbers`, `ids`, `led`, `input`, `fsm`, `clock`, `output`, `sensor`,
-`motor`, `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
+`motor`, `ui` (pantalla inicial), `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
 pruebas, sin mantener copias de su implementación.
 
 Cobertura actual:

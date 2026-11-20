@@ -90,6 +90,15 @@ static const char *const CONSOLE_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const SPLASH_EXAMPLES[] = {
+    "SET SPLASH 0 LINE1 \"Linea A\"  20 chars max",
+    "SET SPLASH 0 LINE2 \"\"       empty line",
+    "SET SPLASH 0 TIME 3000   ms, 0 = no splash",
+    "GET SPLASH 0",
+    "Saved at once, shown at next boot",
+    nullptr,
+};
+
 typedef struct
 {
     DomainType domain;
@@ -107,6 +116,7 @@ static const DomainHelp DOMAIN_HELP[] = {
     {DOMAIN_CLOCK, "real-time clock", 0, CLOCK_EXAMPLES},
     {DOMAIN_CUSTOM, "text slots", 0, CUSTOM_EXAMPLES},
     {DOMAIN_CONSOLE, "console messages", 0, CONSOLE_EXAMPLES},
+    {DOMAIN_SPLASH, "boot screen (LCD)", 0, SPLASH_EXAMPLES},
 };
 
 //------------------------------------------------------------
@@ -202,8 +212,8 @@ static void print_domain(DomainType domain)
         if (r.has_range)
             Console_Print(MSG_OUT, "    %-7s %ld..%ld%s", param_toString(static_cast<ParamType>(p)),
                           static_cast<long>(r.min), static_cast<long>(r.max), access);
-        else
-            Console_Print(MSG_OUT, "    %-7s%s", param_toString(static_cast<ParamType>(p)), access);
+        else // sin rango numérico: parámetros de texto
+            Console_Print(MSG_OUT, "    %-7s \"text\"%s", param_toString(static_cast<ParamType>(p)), access);
     }
 
     Console_Print(MSG_OUT, "  examples:");

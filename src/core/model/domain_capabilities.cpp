@@ -9,6 +9,7 @@
 #include "config/sensors.h"
 #include "modules/sensor/sensor.h"
 #include "config/motors.h"
+#include "modules/ui/splash.h"
 #include "modules/console/console.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
@@ -236,6 +237,25 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_HOME] = PARAM_UNUSED,
                 [PARAM_ORIGIN] = PARAM_UNUSED,
                 [PARAM_LEVEL] = {.min = CONSOLE_SILENT, .max = CONSOLE_LEVEL_COUNT - 1, .max_step = 1, .has_range = true}},
+            .id_range = {.min = 0, .max = 0, .has_range = true}
+         },
+         {
+            // Pantalla inicial: LINE1/LINE2 son textos (sin rango; los valida el dominio).
+            .domain = DOMAIN_SPLASH,
+            .supported_params_mask =
+            BIT32(PARAM_TIME) |
+            BIT32(PARAM_LINE1) |
+            BIT32(PARAM_LINE2),
+            .supported_cmds_mask =
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET),
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = PARAM_UNUSED,
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = PARAM_UNUSED,
+                [PARAM_TIME] = {.min = 0, .max = SPLASH_MAX_TIME_MS, .max_step = 100, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}
          },
 };

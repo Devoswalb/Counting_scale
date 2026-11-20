@@ -67,7 +67,7 @@ static SectionStatus status_of(const char *key)
     return SECTION_DEFAULTS;
 }
 
-static const char *const KEYS[] = {"cust", "led", "out", "sens", "motor", "cons"};
+static const char *const KEYS[] = {"cust", "led", "out", "sens", "motor", "cons", "splash"};
 
 static unsigned total_writes()
 {
@@ -193,14 +193,20 @@ static void put_legacy(const char *key, uint32_t counter, const char *text, bool
 {
     LegacyConfigSlot slot;
     memset(&slot, 0, sizeof(slot));
-    machine_config_set_defaults(&slot.config);
+    MachineConfig defaults;
+    machine_config_set_defaults(&defaults);
+    memcpy(slot.config.customer, defaults.customer, sizeof(slot.config.customer));
+    memcpy(slot.config.led, defaults.led, sizeof(slot.config.led));
+    memcpy(slot.config.out, defaults.out, sizeof(slot.config.out));
+    memcpy(slot.config.sensor, defaults.sensor, sizeof(slot.config.sensor));
+    memcpy(slot.config.motor, defaults.motor, sizeof(slot.config.motor));
     utils_strcopy_safe(slot.config.customer[0], text, sizeof(slot.config.customer[0]));
     slot.config.motor[1].accel = 7777;
     slot.header.magic = LEGACY_CONFIG_MAGIC;
     slot.header.version = LEGACY_CONFIG_VERSION;
-    slot.header.size = sizeof(MachineConfig);
+    slot.header.size = sizeof(LegacyMachineConfigV5);
     slot.header.counter = counter;
-    slot.crc = crc32_compute(reinterpret_cast<const uint8_t *>(&slot.config), sizeof(MachineConfig));
+    slot.crc = crc32_compute(reinterpret_cast<const uint8_t *>(&slot.config), sizeof(LegacyMachineConfigV5));
     if (!valid_crc)
         slot.crc ^= 1;
     fake_storage_put(key, &slot, sizeof(slot));
@@ -215,6 +221,9 @@ static void test_legacy_import()
     const MachineConfig *cfg = machine_config_get();
     check(strcmp(cfg->customer[0], "NEWER") == 0 && cfg->motor[1].accel == 7777,
           "se importa la copia más reciente (mayor contador)");
+    check(cfg->console.level == CONSOLE_DEFAULT_LEVEL && cfg->splash.time_ms == 2000 &&
+              strcmp(cfg->splash.line1, "Firmware V100") == 0,
+          "las secciones posteriores a la v5 toman valores por defecto");
     bool migrated = true;
     for (const char *k : KEYS)
         migrated = migrated && fake_storage_has(k) && status_of(k) == SECTION_MIGRATED;

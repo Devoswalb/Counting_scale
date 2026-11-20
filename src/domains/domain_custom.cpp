@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "lib/utils/utils.h"
 #include "domain_custom.h"
@@ -52,6 +53,11 @@ static void custom_save(const Event &evt)
     if (evt.id >= CONFIG_CUSTOM_SLOTS || evt.val_string[0] == '\0')
     {
         Console_Print(MSG_ERR, "Usage: SAVE CUSTOM <id> \"text\"");
+        return;
+    }
+    if (strlen(evt.val_string) >= CONFIG_CUSTOM_LEN)
+    {
+        Console_Print(MSG_ERR, "CUSTOM: text too long (max %u)", static_cast<unsigned>(CONFIG_CUSTOM_LEN - 1));
         return;
     }
 

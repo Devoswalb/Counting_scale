@@ -34,6 +34,7 @@ static const Section SECTIONS[] = {
     {"sens", CONFIG_VER_SENSOR, offsetof(MachineConfig, sensor), MEMBER_SIZE(MachineConfig, sensor), config_defaults_sensor},
     {"motor", CONFIG_VER_MOTOR, offsetof(MachineConfig, motor), MEMBER_SIZE(MachineConfig, motor), config_defaults_motor},
     {"cons", CONFIG_VER_CONSOLE, offsetof(MachineConfig, console), MEMBER_SIZE(MachineConfig, console), config_defaults_console},
+    {"splash", CONFIG_VER_SPLASH, offsetof(MachineConfig, splash), MEMBER_SIZE(MachineConfig, splash), config_defaults_splash},
 };
 
 constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
@@ -44,7 +45,8 @@ static_assert(MEMBER_SIZE(MachineConfig, customer) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, out) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, sensor) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, motor) <= SECTION_MAX_DATA &&
-                  MEMBER_SIZE(MachineConfig, console) <= SECTION_MAX_DATA,
+                  MEMBER_SIZE(MachineConfig, console) <= SECTION_MAX_DATA &&
+                  MEMBER_SIZE(MachineConfig, splash) <= SECTION_MAX_DATA,
               "Una sección supera SECTION_MAX_DATA: ampliar el buffer");
 
 static MachineConfig current_config;
@@ -167,8 +169,8 @@ static bool legacy_valid(const LegacyConfigSlot *slot)
 {
     return slot->header.magic == LEGACY_CONFIG_MAGIC &&
            slot->header.version == LEGACY_CONFIG_VERSION &&
-           slot->header.size == sizeof(MachineConfig) &&
-           crc32_compute(reinterpret_cast<const uint8_t *>(&slot->config), sizeof(MachineConfig)) == slot->crc;
+           slot->header.size == sizeof(LegacyMachineConfigV5) &&
+           crc32_compute(reinterpret_cast<const uint8_t *>(&slot->config), sizeof(LegacyMachineConfigV5)) == slot->crc;
 }
 
 static bool legacy_import(void)
@@ -186,7 +188,12 @@ static bool legacy_import(void)
     if (valid_a || valid_b)
     {
         const LegacyConfigSlot *src = (valid_a && (!valid_b || a.header.counter >= b.header.counter)) ? &a : &b;
-        current_config = src->config;
+        // Bloques de la v5; el resto conserva los valores por defecto ya cargados.
+        memcpy(current_config.customer, src->config.customer, sizeof(current_config.customer));
+        memcpy(current_config.led, src->config.led, sizeof(current_config.led));
+        memcpy(current_config.out, src->config.out, sizeof(current_config.out));
+        memcpy(current_config.sensor, src->config.sensor, sizeof(current_config.sensor));
+        memcpy(current_config.motor, src->config.motor, sizeof(current_config.motor));
         for (size_t i = 0; i < SECTION_COUNT; i++)
         {
             saved_valid[i] = false; // forzar la escritura de todas las secciones

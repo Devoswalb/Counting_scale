@@ -30,5 +30,8 @@ typedef enum
     PARAM_ORIGIN,    // fija la posición actual sin moverse
     // Consola
     PARAM_LEVEL,     // nivel de mensajes (0..3)
+    // Pantalla inicial (textos)
+    PARAM_LINE1,
+    PARAM_LINE2,
     PARAM_COUNT
 } ParamType;

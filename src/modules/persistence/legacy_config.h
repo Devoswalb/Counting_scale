@@ -20,12 +20,23 @@ typedef struct
     uint32_t counter;
 } LegacyConfigHeader;
 
-// La v5 tenía exactamente el MachineConfig actual. Si MachineConfig cambia,
-// la importación deja de aplicar (el tamaño no coincide) y se usan valores
-// por defecto, sin riesgo de interpretar mal los datos.
+// Contenido de la v5: los bloques que existían entonces. Está congelado: no
+// cambiarlo aunque MachineConfig crezca; las secciones añadidas después
+// (consola, pantalla inicial...) toman sus valores por defecto al importar.
+// Si cambia el número de filas de una tabla, el tamaño no coincide y se usan
+// valores por defecto, sin riesgo de interpretar mal los datos.
+typedef struct
+{
+    custom_type customer[CONFIG_CUSTOM_SLOTS];
+    OutputConfig led[CONFIG_LED_COUNT];
+    OutputConfig out[CONFIG_OUTPUT_COUNT];
+    SensorConfig sensor[CONFIG_SENSOR_COUNT];
+    MotorConfig motor[CONFIG_MOTOR_COUNT];
+} LegacyMachineConfigV5;
+
 typedef struct
 {
     LegacyConfigHeader header;
-    MachineConfig config;
+    LegacyMachineConfigV5 config;
     uint32_t crc;
 } LegacyConfigSlot;

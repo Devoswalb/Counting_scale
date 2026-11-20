@@ -15,6 +15,7 @@
 #define CONFIG_VER_OUTPUT 1
 #define CONFIG_VER_SENSOR 1
 #define CONFIG_VER_MOTOR 1
+#define CONFIG_VER_CONSOLE 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -47,6 +48,12 @@ typedef struct
     int8_t home_dir;  // dirección del final de carrera (+1 / -1)
 } MotorConfig;
 
+// Consola.
+typedef struct
+{
+    uint8_t level; // ConsoleLevel
+} ConsoleConfig;
+
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
@@ -54,6 +61,7 @@ typedef struct
     OutputConfig out[CONFIG_OUTPUT_COUNT];     // valores con los que arranca cada actuador
     SensorConfig sensor[CONFIG_SENSOR_COUNT];  // umbrales de cada sensor analógico
     MotorConfig motor[CONFIG_MOTOR_COUNT];     // velocidad, aceleración y homing de cada motor
+    ConsoleConfig console;                     // nivel de mensajes
 } MachineConfig;
 
 // Valores por defecto de toda la configuración o de una sección.
@@ -63,3 +71,4 @@ void config_defaults_led(MachineConfig *cfg);
 void config_defaults_output(MachineConfig *cfg);
 void config_defaults_sensor(MachineConfig *cfg);
 void config_defaults_motor(MachineConfig *cfg);
+void config_defaults_console(MachineConfig *cfg);

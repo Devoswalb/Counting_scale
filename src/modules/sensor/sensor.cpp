@@ -67,12 +67,12 @@ static void set_state(uint8_t id, uint8_t next)
     if (s.monitor)
     {
         if (SENSOR_TABLE[id].kind == SensorKind::ANALOG_IN)
-            Console_Print(MSG_NONE, "SENSOR %u %s -> %u (VALUE=%ld%s COUNT=%ld)",
+            Console_Print(MSG_OUT, "SENSOR %u %s -> %u (VALUE=%ld%s COUNT=%ld)",
                           static_cast<unsigned>(id), SENSOR_TABLE[id].name,
                           static_cast<unsigned>(next), static_cast<long>(sensor_get_value(id)),
                           SENSOR_TABLE[id].unit, static_cast<long>(s.count));
         else
-            Console_Print(MSG_NONE, "SENSOR %u %s -> %u (COUNT=%ld)",
+            Console_Print(MSG_OUT, "SENSOR %u %s -> %u (COUNT=%ld)",
                           static_cast<unsigned>(id), SENSOR_TABLE[id].name,
                           static_cast<unsigned>(next), static_cast<long>(s.count));
     }

@@ -3,12 +3,26 @@
 #include <stdarg.h>
 #include <stdio.h>
 
-static ConsoleMode g_consoleMode = CONSOLE_NONE;
+static ConsoleLevel g_level = CONSOLE_DEFAULT_LEVEL;
 static bool g_promptPending = true;
+static bool g_promptShown = false;
 
-void Console_SetMode(ConsoleMode mode)
+static const char *const LEVEL_NAMES[CONSOLE_LEVEL_COUNT] = {"SILENT", "QUIET", "LOG", "DEBUG"};
+
+void Console_SetLevel(ConsoleLevel level)
 {
-    g_consoleMode = mode;
+    if (level < CONSOLE_LEVEL_COUNT)
+        g_level = level;
+}
+
+ConsoleLevel Console_GetLevel(void)
+{
+    return g_level;
+}
+
+const char *Console_LevelName(ConsoleLevel level)
+{
+    return level < CONSOLE_LEVEL_COUNT ? LEVEL_NAMES[level] : "?";
 }
 
 static const char *messagePrefix(MessageType type)
@@ -28,28 +42,20 @@ static const char *messagePrefix(MessageType type)
     }
 }
 
+// Nivel mínimo de consola para que se imprima cada tipo de mensaje.
 static bool shouldPrint(MessageType type)
 {
-    if (type == MSG_FORCE || type == MSG_NONE)
-        return true;
-
-    switch (g_consoleMode)
+    switch (type)
     {
-    case CONSOLE_NONE:
-        return false;
-
-    case CONSOLE_LOG:
-        return type == MSG_LOG;
-
-    case CONSOLE_DBG:
-        return type == MSG_DBG;
-
-    case CONSOLE_ERR:
-        return type == MSG_ERR;
-
-    case CONSOLE_ALL:
+    case MSG_OUT:
+    case MSG_FORCE:
         return true;
-
+    case MSG_ERR:
+        return g_level >= CONSOLE_QUIET;
+    case MSG_LOG:
+        return g_level >= CONSOLE_LOG;
+    case MSG_DBG:
+        return g_level >= CONSOLE_DEBUG;
     default:
         return false;
     }
@@ -68,10 +74,15 @@ void Console_Print(MessageType type, const char *format, ...)
     vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
 
-    const char *prefix = messagePrefix(type);
+    snprintf(finalBuffer, sizeof(finalBuffer), "%s%s", messagePrefix(type), buffer);
 
-     snprintf(finalBuffer, sizeof(finalBuffer), "%s%s", prefix, buffer);
-   
+    // Un mensaje impreso tras el prompt lo desplaza: volver a mostrarlo.
+    if (g_promptShown)
+    {
+        Transport_Writeln("");
+        g_promptShown = false;
+        g_promptPending = true;
+    }
 
     Transport_Writeln(finalBuffer);
 }
@@ -79,6 +90,7 @@ void Console_Print(MessageType type, const char *format, ...)
 void Console_RequestPrompt(void)
 {
     g_promptPending = true;
+    g_promptShown = false;
 }
 
 void Console_Update(void)
@@ -87,5 +99,6 @@ void Console_Update(void)
     {
         Transport_Write(">> ");
         g_promptPending = false;
+        g_promptShown = true;
     }
 }

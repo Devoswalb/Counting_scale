@@ -45,17 +45,17 @@ void serial_update(void)
     {
       if (!rxDiscarding)
       {
+        // Cerrar la línea escrita y pedir el prompt antes de procesarla: las
+        // respuestas salen debajo del comando y el prompt, después de ellas.
+        serial_writeln("");
+        Console_RequestPrompt();
         if (ansiState != ANSI_IDLE)
           Console_Print(MSG_ERR, "Interrupted ANSI sequence");
         else if (rxIndex > 0)
         {
           rxBuffer[rxIndex] = '\0';
-          serial_writeln("");
           parser_parse_line(rxBuffer);
         }
-        else
-          serial_writeln("");
-        Console_RequestPrompt();
       }
       rxIndex = 0;
       rxDiscarding = false;

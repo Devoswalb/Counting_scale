@@ -33,6 +33,7 @@ static const Section SECTIONS[] = {
     {"out", CONFIG_VER_OUTPUT, offsetof(MachineConfig, out), MEMBER_SIZE(MachineConfig, out), config_defaults_output},
     {"sens", CONFIG_VER_SENSOR, offsetof(MachineConfig, sensor), MEMBER_SIZE(MachineConfig, sensor), config_defaults_sensor},
     {"motor", CONFIG_VER_MOTOR, offsetof(MachineConfig, motor), MEMBER_SIZE(MachineConfig, motor), config_defaults_motor},
+    {"cons", CONFIG_VER_CONSOLE, offsetof(MachineConfig, console), MEMBER_SIZE(MachineConfig, console), config_defaults_console},
 };
 
 constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
@@ -42,7 +43,8 @@ static_assert(MEMBER_SIZE(MachineConfig, customer) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, led) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, out) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, sensor) <= SECTION_MAX_DATA &&
-                  MEMBER_SIZE(MachineConfig, motor) <= SECTION_MAX_DATA,
+                  MEMBER_SIZE(MachineConfig, motor) <= SECTION_MAX_DATA &&
+                  MEMBER_SIZE(MachineConfig, console) <= SECTION_MAX_DATA,
               "Una sección supera SECTION_MAX_DATA: ampliar el buffer");
 
 static MachineConfig current_config;

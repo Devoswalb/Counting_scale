@@ -7,7 +7,7 @@
 // Configuración persistente por secciones (una clave de NVS por sección):
 //   cust   textos CUSTOM          led    LEDs
 //   out    actuadores             sens   umbrales de sensores
-//   motor  motores
+//   motor  motores                cons   consola
 //
 // Cada sección guarda cabecera (magic, versión, tamaño) + datos + CRC32.
 // - Sección ausente, dañada o de otra versión: solo ella vuelve a los valores

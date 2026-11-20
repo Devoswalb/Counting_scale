@@ -31,7 +31,7 @@ void parser_parse_line(const char *line)
         return;
     }
 
-    Console_Print(MSG_LOG, "Lexer OK");
+    Console_Print(MSG_DBG, "Lexer OK");
 
     // --- MOTOR tk
     parser_process_tokens(typed, token_count);
@@ -65,7 +65,7 @@ bool parser_process_tokens(Token *typed, int token_count)
     // --- DISPATCH
     eventQueue_push(evt);
 
-    Console_Print(MSG_LOG,
+    Console_Print(MSG_DBG,
                   "OK evt pushed event=%s dom=%d id=%d param=%d value=%ld txt=%s",
                   enum_toString(evt.type, EventType_str, EVT_COUNT),
                   evt.domain,

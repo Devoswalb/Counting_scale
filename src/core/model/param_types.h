@@ -28,5 +28,7 @@ typedef enum
     PARAM_RUN,       // giro continuo: +1 / -1, 0 para parar
     PARAM_HOME,      // homing: dirección del final de carrera (+1 / -1)
     PARAM_ORIGIN,    // fija la posición actual sin moverse
+    // Consola
+    PARAM_LEVEL,     // nivel de mensajes (0..3)
     PARAM_COUNT
 } ParamType;

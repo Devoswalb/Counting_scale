@@ -4,6 +4,7 @@
 #include "core/event/event_queue.h"
 #include "core/fsm/machine.h"
 #include "domains/domain_clock.h"
+#include "domains/domain_console.h"
 #include "domains/domain_custom.h"
 #include "domains/domain_led.h"
 #include "domains/domain_motor.h"
@@ -33,7 +34,7 @@
 void app_init()
 {
     // 1. Salida de diagnóstico lo antes posible.
-    Console_SetMode(CONSOLE_ALL);
+    Console_SetLevel(CONSOLE_DEFAULT_LEVEL); // hasta leer el nivel guardado
     serial_init();
 
     // 2. Núcleo.
@@ -45,6 +46,7 @@ void app_init()
     led::led_init();
     output_init(); // actuadores apagados lo antes posible
     const bool storage_ok = persistence_init();
+    domain_console_init();
     domain_led_init();
     domain_output_init();
     sensor_init();
@@ -61,6 +63,7 @@ void app_init()
     machine_register_domain(DOMAIN_OUTPUT, domain_output_ops());
     machine_register_domain(DOMAIN_SENSOR, domain_sensor_ops());
     machine_register_domain(DOMAIN_MOTOR, domain_motor_ops());
+    machine_register_domain(DOMAIN_CONSOLE, domain_console_ops());
     machine_register_domain(DOMAIN_MENU, ui_ops());
 
     // 5. Interfaz y entradas.

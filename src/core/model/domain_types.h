@@ -12,5 +12,6 @@ typedef enum
     DOMAIN_SYSTEM,   // comandos globales (START, STOP, RESET, estado)
     DOMAIN_CLOCK,    // reloj de tiempo real
     DOMAIN_OUTPUT,   // actuadores (OUT <id>)
+    DOMAIN_CONSOLE,  // nivel de mensajes de la consola
     DOMAIN_COUNT
 } DomainType;

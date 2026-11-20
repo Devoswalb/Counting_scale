@@ -87,7 +87,7 @@ void machine_set_estop(bool active)
 
 static void print_status(void)
 {
-    Console_Print(MSG_NONE, "STATE=%s FAULT=%s ESTOP=%s DROPPED_EVENTS=%u",
+    Console_Print(MSG_OUT, "STATE=%s FAULT=%s ESTOP=%s DROPPED_EVENTS=%u",
                   STATE_NAMES[state], FAULT_NAMES[fault],
                   estop_active ? "ACTIVE" : "OK",
                   static_cast<unsigned>(eventQueue_dropped()));
@@ -138,11 +138,12 @@ static void system_handle(const Event &evt)
 //------------------------------------------------------------
 
 // En FAULT y E-STOP solo se aceptan consultas, paradas, la interfaz, el reloj,
-// los sensores (no mueven nada) y RESET.
+// los sensores, la consola (no mueven nada) y RESET.
 static bool is_allowed_in_safe_state(const Event &evt)
 {
     if (evt.domain == DOMAIN_MENU || evt.domain == DOMAIN_CLOCK ||
-        evt.domain == DOMAIN_SENSOR || evt.type == EVT_KEY_PRESS)
+        evt.domain == DOMAIN_SENSOR || evt.domain == DOMAIN_CONSOLE ||
+        evt.type == EVT_KEY_PRESS)
         return true;
 
     switch (evt.type)
@@ -165,7 +166,7 @@ static bool print_generic_get(const Event &evt)
     if (!machine_get_param(evt.domain, evt.id, evt.param, &value))
         return false;
 
-    Console_Print(MSG_NONE, "%s %u %s=%ld",
+    Console_Print(MSG_OUT, "%s %u %s=%ld",
                   domain_toString(evt.domain),
                   static_cast<unsigned>(evt.id),
                   param_toString(evt.param),

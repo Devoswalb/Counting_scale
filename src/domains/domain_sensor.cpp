@@ -8,7 +8,7 @@
 static void print_summary(uint8_t id)
 {
     if (sensor_is_analog(id))
-        Console_Print(MSG_NONE, "SENSOR %u %s ANALOG STATE=%ld VALUE=%ld%s (%ld mV) LOW=%ld HIGH=%ld COUNT=%ld%s",
+        Console_Print(MSG_OUT, "SENSOR %u %s ANALOG STATE=%ld VALUE=%ld%s (%ld mV) LOW=%ld HIGH=%ld COUNT=%ld%s",
                       static_cast<unsigned>(id), sensor_name(id),
                       static_cast<long>(sensor_get_state(id)),
                       static_cast<long>(sensor_get_value(id)), sensor_unit(id),
@@ -18,7 +18,7 @@ static void print_summary(uint8_t id)
                       static_cast<long>(sensor_get_count(id)),
                       sensor_get_monitor(id) ? " MONITOR" : "");
     else
-        Console_Print(MSG_NONE, "SENSOR %u %s DIGITAL STATE=%ld COUNT=%ld%s",
+        Console_Print(MSG_OUT, "SENSOR %u %s DIGITAL STATE=%ld COUNT=%ld%s",
                       static_cast<unsigned>(id), sensor_name(id),
                       static_cast<long>(sensor_get_state(id)),
                       static_cast<long>(sensor_get_count(id)),

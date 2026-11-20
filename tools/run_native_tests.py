@@ -49,6 +49,14 @@ PERSISTENCE_SOURCES = [
     ROOT / "src/lib/utils/utils.cpp",
 ]
 
+# La consola real (niveles, prompt) y su dominio, sobre el puerto serie simulado.
+CONSOLE_SOURCES = [
+    ROOT / "test/native/test_console.cpp",
+    ROOT / "src/modules/console/console.cpp",
+    ROOT / "src/platform/transport/transport.cpp",
+    ROOT / "src/domains/domain_console.cpp",
+]
+
 BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor"]
 
 
@@ -105,7 +113,7 @@ def build(name, sources, toolchain):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=["all"] + BASE_GROUPS + ["persistence"], default="all")
+    parser.add_argument("--group", choices=["all"] + BASE_GROUPS + ["persistence", "console"], default="all")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
 
@@ -120,10 +128,12 @@ def main():
     print(f"Compilador: {toolchain[0]}", flush=True)
 
     suites = []
-    if args.group != "persistence":
+    if args.group not in ("persistence", "console"):
         suites.append(("test_base", SOURCES, args.group))
     if args.group in ("all", "persistence"):
         suites.append(("test_persistence", PERSISTENCE_SOURCES, "all"))
+    if args.group in ("all", "console"):
+        suites.append(("test_console", CONSOLE_SOURCES, "all"))
 
     result = 0
     for name, sources, group in suites:

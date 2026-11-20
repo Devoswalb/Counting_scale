@@ -117,7 +117,7 @@ void menu_input(MenuInputEvent ev)
 
             state = MENU_STATE_EDIT;
 
-            Console_Print(MSG_LOG, "EDIT %ld", edit_value);
+            Console_Print(MSG_DBG, "EDIT %ld", edit_value);
             return;
         }
     }
@@ -158,7 +158,7 @@ void menu_input(MenuInputEvent ev)
 
         case MENU_BACK:
             state = MENU_STATE_NAV;
-            Console_Print(MSG_LOG, "EDIT CANCEL");
+            Console_Print(MSG_DBG, "EDIT CANCEL");
             break;
         case MENU_LONG:
             break;

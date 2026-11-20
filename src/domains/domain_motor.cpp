@@ -7,7 +7,7 @@
 
 static void print_summary(uint8_t id)
 {
-    Console_Print(MSG_NONE, "MOTOR %u %s %s POS=%ld TARGET=%ld SPEED=%ld ACCEL=%ld HOMED=%d LIMIT=%d HOME_DIR=%d",
+    Console_Print(MSG_OUT, "MOTOR %u %s %s POS=%ld TARGET=%ld SPEED=%ld ACCEL=%ld HOMED=%d LIMIT=%d HOME_DIR=%d",
                   static_cast<unsigned>(id), motor_name(id),
                   motor_state_name(motor_get_state(id)),
                   static_cast<long>(motor_get_position(id)),

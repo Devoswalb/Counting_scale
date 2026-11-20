@@ -1,6 +1,7 @@
 #include "machine_config.h"
 #include <string.h>
 #include "lib/utils/utils.h"
+#include "modules/console/console.h"
 
 void config_defaults_custom(MachineConfig *cfg)
 {
@@ -50,6 +51,12 @@ void config_defaults_motor(MachineConfig *cfg)
     }
 }
 
+void config_defaults_console(MachineConfig *cfg)
+{
+    memset(&cfg->console, 0, sizeof(cfg->console));
+    cfg->console.level = CONSOLE_DEFAULT_LEVEL;
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -58,4 +65,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_output(cfg);
     config_defaults_sensor(cfg);
     config_defaults_motor(cfg);
+    config_defaults_console(cfg);
 }

@@ -46,14 +46,14 @@ static void clock_print(void)
     DateTime now;
     if (!clock_now(&now))
     {
-        Console_Print(MSG_NONE, "CLOCK NOT SET (RTC %s)",
+        Console_Print(MSG_OUT, "CLOCK NOT SET (RTC %s)",
                       clock_rtc_present() ? "present" : "missing");
         return;
     }
 
     char text[DATETIME_TEXT_LEN];
     datetime_format(&now, text, sizeof(text));
-    Console_Print(MSG_NONE, "CLOCK %s (%s)", text, clock_source_name(clock_source()));
+    Console_Print(MSG_OUT, "CLOCK %s (%s)", text, clock_source_name(clock_source()));
 }
 
 static void apply(const DateTime *dt)

@@ -66,7 +66,7 @@ static void custom_get(const Event &evt)
     if (evt.id >= CONFIG_CUSTOM_SLOTS)
         return;
 
-    Console_Print(MSG_NONE, "CUSTOM %u=\"%s\"",
+    Console_Print(MSG_OUT, "CUSTOM %u=\"%s\"",
                   static_cast<unsigned>(evt.id),
                   machine_config_get()->customer[evt.id]);
 }

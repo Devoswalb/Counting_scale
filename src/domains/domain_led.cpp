@@ -180,7 +180,7 @@ static void led_stop(const Event &evt)
 
 static void led_getTime(const Event &evt)
 {
-    Console_Print(MSG_LOG,
+    Console_Print(MSG_OUT,
                   "LED %d time-> %ld",
                   evt.id, static_cast<long>(led::getTime(evt.id)));
 }

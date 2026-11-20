@@ -75,7 +75,7 @@ void machine_output_handle(const Event &evt)
             save_output(evt.id);
             return;
         case EVT_GET:
-            Console_Print(MSG_NONE, "OUT %u %s %s STATE=%ld TIME=%ld DUTY=%ld",
+            Console_Print(MSG_OUT, "OUT %u %s %s STATE=%ld TIME=%ld DUTY=%ld",
                           static_cast<unsigned>(evt.id), output_name(evt.id),
                           output_is_pwm(evt.id) ? "PWM" : "DIGITAL",
                           static_cast<long>(output_get_state(evt.id)),

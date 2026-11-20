@@ -9,6 +9,7 @@
 #include "config/sensors.h"
 #include "modules/sensor/sensor.h"
 #include "config/motors.h"
+#include "modules/console/console.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
 #include "modules/led/led_module.h"
@@ -203,6 +204,40 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_PULSE] = {.min = 1, .max = OUTPUT_MAX_TIME_MS, .max_step = 100, .has_range = true}},
             .id_range = {.min = 0, .max = ACTUATOR_COUNT - 1, .has_range = true}
          },
+         {
+            .domain = DOMAIN_CONSOLE,
+            .supported_params_mask = BIT32(PARAM_LEVEL),
+            .supported_cmds_mask =
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET) |
+            BIT32(EVT_SAVE),
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = PARAM_UNUSED,
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = PARAM_UNUSED,
+                [PARAM_TIME] = PARAM_UNUSED,
+                [PARAM_YEAR] = PARAM_UNUSED,
+                [PARAM_MONTH] = PARAM_UNUSED,
+                [PARAM_DAY] = PARAM_UNUSED,
+                [PARAM_HOUR] = PARAM_UNUSED,
+                [PARAM_MINUTE] = PARAM_UNUSED,
+                [PARAM_SECOND] = PARAM_UNUSED,
+                [PARAM_PULSE] = PARAM_UNUSED,
+                [PARAM_VALUE] = PARAM_UNUSED,
+                [PARAM_COUNTER] = PARAM_UNUSED,
+                [PARAM_LOW] = PARAM_UNUSED,
+                [PARAM_HIGH] = PARAM_UNUSED,
+                [PARAM_ACCEL] = PARAM_UNUSED,
+                [PARAM_POS] = PARAM_UNUSED,
+                [PARAM_MOVE] = PARAM_UNUSED,
+                [PARAM_RUN] = PARAM_UNUSED,
+                [PARAM_HOME] = PARAM_UNUSED,
+                [PARAM_ORIGIN] = PARAM_UNUSED,
+                [PARAM_LEVEL] = {.min = CONSOLE_SILENT, .max = CONSOLE_LEVEL_COUNT - 1, .max_step = 1, .has_range = true}},
+            .id_range = {.min = 0, .max = 0, .has_range = true}
+         },
 };
 
 const DomainCapabilities *
@@ -221,13 +256,13 @@ get_domain_capabilities(DomainType domain)
 
 bool validate_domain_capabilities_table(void)
 {
-    Console_Print(MSG_LOG, "validando capabilities");
+    Console_Print(MSG_DBG, "validando capabilities");
     size_t table_size =
         sizeof(domain_table) / sizeof(domain_table[0]);
 
     if (table_size != (DOMAIN_COUNT - 1))
     {
-        Console_Print(MSG_LOG, "Domain table size mismatch");
+        Console_Print(MSG_ERR, "Domain table size mismatch");
         return false;
     }
 
@@ -237,21 +272,21 @@ bool validate_domain_capabilities_table(void)
 
         if (caps->domain >= DOMAIN_COUNT)
         {
-            Console_Print(MSG_LOG, "Domain out of range");
+            Console_Print(MSG_ERR, "Domain out of range");
             return false;
         }
 
         if (caps->supported_cmds_mask &
             ~(BIT32(EVT_COUNT) - 1))
         {
-            Console_Print(MSG_LOG, "Invalid event command mask");
+            Console_Print(MSG_ERR, "Invalid event command mask");
             return false;
         }
 
         if (caps->supported_params_mask &
             ~(BIT32(PARAM_COUNT) - 1))
         {
-            Console_Print(MSG_LOG, "Invalid param command mask");
+            Console_Print(MSG_ERR, "Invalid param command mask");
 
             return false;
         }
@@ -259,14 +294,14 @@ bool validate_domain_capabilities_table(void)
         // Validación de rango de instancias del dominio
         if (!caps->id_range.has_range)
         {
-            Console_Print(MSG_LOG, "Domain without ID range");
+            Console_Print(MSG_ERR, "Domain without ID range");
             return false;
         }
         if (caps->id_range.has_range)
         {
             if (caps->id_range.min > caps->id_range.max)
             {
-                Console_Print(MSG_LOG, "Invalid domain ID range");
+                Console_Print(MSG_ERR, "Invalid domain ID range");
                 return false;
             }
         }
@@ -284,7 +319,7 @@ bool validate_domain_capabilities_table(void)
                 {
                     if (range.min > range.max)
                     {
-                        Console_Print(MSG_LOG, "Invalid range");
+                        Console_Print(MSG_ERR, "Invalid range");
                         return false;
                     }
                 }
@@ -293,13 +328,13 @@ bool validate_domain_capabilities_table(void)
             {
                 if (range.has_range)
                 {
-                    Console_Print(MSG_LOG, "Range defined but param not supported");
+                    Console_Print(MSG_ERR, "Range defined but param not supported");
                     return false;
                 }
             }
         }
     }
-    Console_Print(MSG_LOG, "Ok. Capabilities");
+    Console_Print(MSG_DBG, "Ok. Capabilities");
     return true;
 }
 

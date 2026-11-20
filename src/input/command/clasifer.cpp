@@ -194,6 +194,16 @@ uint8_t classify_tokens(
             out_tokens[i].type = TOKEN_DOMAIN;
             out_tokens[i].domain = DOMAIN_OUTPUT;
         }
+        else if (strcmp(word, "CONSOLE") == 0)
+        {
+            out_tokens[i].type = TOKEN_DOMAIN;
+            out_tokens[i].domain = DOMAIN_CONSOLE;
+        }
+        else if (strcmp(word, "LEVEL") == 0)
+        {
+            out_tokens[i].type = TOKEN_PARAM;
+            out_tokens[i].param = PARAM_LEVEL;
+        }
         else if (strcmp(word, "PULSE") == 0)
         {
             out_tokens[i].type = TOKEN_PARAM;

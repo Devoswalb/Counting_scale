@@ -15,7 +15,7 @@ reloj, actuadores, sensores y motores), `test_persistence` (configuración por
 secciones sobre una NVS simulada en memoria) y `test_console` (niveles de la
 consola, prompt y dominio CONSOLE). Pueden ejecutarse grupos concretos con
 `--group numbers`, `ids`, `led` (LED de estado), `input`, `fsm`, `clock`, `output`, `sensor`,
-`motor`, `ui` (pantalla inicial), `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
+`motor`, `ui` (pantalla inicial), `recipe`, `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
 pruebas, sin mantener copias de su implementación.
 
 Cobertura actual:
@@ -38,6 +38,9 @@ Cobertura actual:
   estado en cada estado de la máquina.
 - Pantalla inicial (tiempo, contenido, dominio SPLASH) y formato de las líneas
   del menú.
+- Recetas: análisis de pasos, edición (ADD, STEP, INSERT, DELETE, CYCLES, SAVE),
+  ejecución completa con esperas por tiempo, sensor y motor durante varios ciclos,
+  paso fallido, STOP, FAULT y reglas de arranque.
 - Persistencia por secciones sobre una NVS simulada: primera carga, escritura
   solo de lo que cambia, daño aislado, versiones, tamaños, importación del
   formato v5, reset de fábrica y claves obsoletas.

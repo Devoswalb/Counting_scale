@@ -84,6 +84,21 @@ static const char *const SPLASH_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const RECIPE_EXAMPLES[] = {
+    "SET RECIPE 0 ADD \"SET OUT 0 STATE 1\"",
+    "SET RECIPE 0 ADD \"WAIT 500\"     ms",
+    "SET RECIPE 0 ADD \"WAIT SENSOR 0 1\"",
+    "SET RECIPE 0 ADD \"SET MOTOR 0 MOVE 200\"",
+    "SET RECIPE 0 ADD \"WAIT MOTOR 0\"  until done",
+    "SET RECIPE 0 STEP 2 \"WAIT 800\"  replace",
+    "SET RECIPE 0 INSERT 1 \"...\"     insert",
+    "SET RECIPE 0 DELETE 3     (0 = all)",
+    "SET RECIPE 0 CYCLES 10    (0 = endless)",
+    "GET RECIPE 0 / SAVE RECIPE 0",
+    "START RECIPE 0 / STOP RECIPE 0",
+    nullptr,
+};
+
 typedef struct
 {
     DomainType domain;
@@ -101,6 +116,7 @@ static const DomainHelp DOMAIN_HELP[] = {
     {DOMAIN_CUSTOM, "text slots", 0, CUSTOM_EXAMPLES},
     {DOMAIN_CONSOLE, "console messages", 0, CONSOLE_EXAMPLES},
     {DOMAIN_SPLASH, "boot screen (LCD)", 0, SPLASH_EXAMPLES},
+    {DOMAIN_RECIPE, "step sequences", BIT32(PARAM_STATE), RECIPE_EXAMPLES},
 };
 
 //------------------------------------------------------------

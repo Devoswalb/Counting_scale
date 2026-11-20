@@ -8,6 +8,7 @@
 #include "modules/clock/clock.h"
 #include "modules/console/console.h"
 #include "modules/led/status_led.h"
+#include "input/recipe/recipe_runner.h"
 #include "modules/motor/motor.h"
 #include "modules/output/output.h"
 #include "modules/safety/estop.h"
@@ -27,6 +28,7 @@ void app_run()
     serial_update();
     encoder_update();
     keypad_tick();
+    recipe_runner_update(); // lanza el paso siguiente de la receta en marcha
 
     // Núcleo: procesa eventos y los reparte a los dominios.
     machine_update();

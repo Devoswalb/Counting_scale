@@ -97,7 +97,8 @@ la consola lo muestre igual.
 3) NUEVO PARAM (ejemplo: FLOW)
 
   a. core/model/param_types.h
-     PARAM_FLOW antes de PARAM_COUNT. PARAM_COUNT debe ser <= 32.
+     PARAM_FLOW antes de PARAM_COUNT. PARAM_COUNT debe ser <= 32 (hoy 30;
+     un static_assert lo comprueba).
 
   b. core/model/names.cpp
      "FLOW" en PARAM_NAMES, en la misma posición.

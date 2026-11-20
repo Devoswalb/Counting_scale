@@ -30,6 +30,8 @@
 #include "support/fake_stepper.h"
 #include "core/help/command_help.h"
 #include "domains/domain_custom.h"
+#include "domains/domain_recipe.h"
+#include "input/recipe/recipe_runner.h"
 #include "domains/domain_factory.h"
 #include "domains/domain_splash.h"
 #include "modules/ui/splash.h"
@@ -97,7 +99,7 @@ void system_restart() { ++restarts; }
 
 // Doble de la tabla de capacidades: domain_capabilities.cpp usa inicializadores
 // designados que MSVC no compila. Dos dominios bastan para probar la ayuda.
-static DomainCapabilities fake_caps[2];
+static DomainCapabilities fake_caps[3];
 const DomainCapabilities *get_domain_capabilities(DomainType domain)
 {
     for (const DomainCapabilities &caps : fake_caps)
@@ -122,6 +124,13 @@ static void init_fake_caps()
     fake_caps[1].supported_cmds_mask = BIT32(EVT_SET) | BIT32(EVT_GET);
     fake_caps[1].param_ranges[PARAM_HOUR] = {0, 23, 1, true};
     fake_caps[1].id_range = {0, 0, true};
+
+    fake_caps[2] = {};
+    fake_caps[2].domain = DOMAIN_SENSOR;
+    fake_caps[2].supported_params_mask = BIT32(PARAM_STATE);
+    fake_caps[2].supported_cmds_mask = BIT32(EVT_GET);
+    fake_caps[2].param_ranges[PARAM_STATE] = {0, 1, 0, true};
+    fake_caps[2].id_range = {0, 5, true};
 }
 
 // Doble de la configuración persistente: en RAM, cuenta los guardados.
@@ -181,7 +190,7 @@ static void test_numbers()
     };
     for (const NumberCase &item : valid)
     {
-        char raw[1][32] = {};
+        char raw[1][COMMAND_TOKEN_BUFFER_SIZE] = {};
         snprintf(raw[0], sizeof(raw[0]), "%s", item.text);
         Token token = {};
         check(classify_tokens(raw, 1, &token) == 0, item.text);
@@ -194,7 +203,7 @@ static void test_numbers()
     };
     for (const char *text : invalid)
     {
-        char raw[1][32] = {};
+        char raw[1][COMMAND_TOKEN_BUFFER_SIZE] = {};
         snprintf(raw[0], sizeof(raw[0]), "%s", text);
         Token token = {};
         check(classify_tokens(raw, 1, &token) == 1, text);
@@ -202,7 +211,7 @@ static void test_numbers()
     }
 
     // Se conserva la clasificación de texto existente en este bloque.
-    char words[3][32] = {"OWEN", "12X", "-"};
+    char words[3][COMMAND_TOKEN_BUFFER_SIZE] = {"OWEN", "12X", "-"};
     Token tokens[3] = {};
     check(classify_tokens(words, 3, tokens) == 0, "argumentos de texto");
     for (const Token &token : tokens)
@@ -212,7 +221,7 @@ static void test_numbers()
     const int32_t expected[] = {32767, 32768, 60000};
     for (unsigned i = 0; i < 3; ++i)
     {
-        char raw[5][32] = {"SET", "OUT", "1", "TIME", ""};
+        char raw[5][COMMAND_TOKEN_BUFFER_SIZE] = {"SET", "OUT", "1", "TIME", ""};
         snprintf(raw[4], sizeof(raw[4]), "%s", times[i]);
         Token typed[5] = {};
         Event event = {};
@@ -261,7 +270,7 @@ static void test_ids()
 // Clasifica una palabra escrita en minúsculas.
 static Token classify_word(const char *text)
 {
-    char raw[1][32] = {};
+    char raw[1][COMMAND_TOKEN_BUFFER_SIZE] = {};
     snprintf(raw[0], sizeof(raw[0]), "%s", text);
     for (char *c = raw[0]; *c; c++)
         if (*c >= 'A' && *c <= 'Z')
@@ -326,7 +335,7 @@ static void test_single_word_commands()
               "comando de una palabra va al dominio SYSTEM");
     }
 
-    char raw[1][32] = {"reset"};
+    char raw[1][COMMAND_TOKEN_BUFFER_SIZE] = {"reset"};
     Token token = {};
     check(classify_tokens(raw, 1, &token) == 0 && token.type == TOKEN_CMD &&
               token.cmd == EVT_RESET,
@@ -694,7 +703,7 @@ static void test_datetime()
           "lectura de campos");
 
     // Lenguaje de comandos: SET CLOCK 0 HOUR 14
-    char raw[5][32] = {"set", "clock", "0", "hour", "14"};
+    char raw[5][COMMAND_TOKEN_BUFFER_SIZE] = {"set", "clock", "0", "hour", "14"};
     Token typed[5] = {};
     Event event = {};
     check(classify_tokens(raw, 5, typed) == 0, "clasificar SET CLOCK 0 HOUR 14");
@@ -705,7 +714,7 @@ static void test_datetime()
     const ParamType params[] = {PARAM_YEAR, PARAM_MONTH, PARAM_DAY, PARAM_HOUR, PARAM_MINUTE, PARAM_SECOND};
     for (unsigned i = 0; i < 6; i++)
     {
-        char word[1][32] = {};
+        char word[1][COMMAND_TOKEN_BUFFER_SIZE] = {};
         snprintf(word[0], sizeof(word[0]), "%s", fields[i]);
         Token token = {};
         check(classify_tokens(word, 1, &token) == 0 && token.type == TOKEN_PARAM &&
@@ -1206,7 +1215,7 @@ static void test_help()
     init_fake_caps();
 
     // Lenguaje: HELP y HELP <DOMAIN>
-    char raw[2][32] = {"help", "motor"};
+    char raw[2][COMMAND_TOKEN_BUFFER_SIZE] = {"help", "motor"};
     Token tokens[2] = {};
     check(classify_tokens(raw, 2, tokens) == 0 && tokens[0].type == TOKEN_CMD &&
               tokens[0].cmd == EVT_HELP && tokens[1].type == TOKEN_DOMAIN,
@@ -1230,7 +1239,7 @@ static void test_help()
     check(logged("  MOTOR   0..1   START STOP SET GET SAVE  stepper motors"),
           "HELP: ids y comandos de MOTOR");
     check(logged("  CLOCK   0      SET GET "), "HELP: CLOCK con un único id y sus comandos");
-    check(!logged("SENSOR") && console_error_count() == 0, "HELP: dominios sin capacidades se omiten");
+    check(!logged("SPLASH") && console_error_count() == 0, "HELP: dominios sin capacidades se omiten");
 
     // Detalle de un dominio
     reset_console_capture();
@@ -1309,7 +1318,7 @@ static void test_splash_module()
 
 static void test_splash_language()
 {
-    char raw[5][32] = {"set", "splash", "0", "line1", "Hola"};
+    char raw[5][COMMAND_TOKEN_BUFFER_SIZE] = {"set", "splash", "0", "line1", "Hola"};
     Token tokens[5] = {};
     Event event = {};
     check(classify_tokens(raw, 5, tokens) == 0 && evaluate_command(tokens, 5, &event) &&
@@ -1411,7 +1420,7 @@ static void test_splash_domain()
 static void test_factory()
 {
     // Lenguaje: FACTORY y FACTORY <DOMAIN>
-    char raw[2][32] = {"factory", "motor"};
+    char raw[2][COMMAND_TOKEN_BUFFER_SIZE] = {"factory", "motor"};
     Token tokens[2] = {};
     Event event = {};
     check(classify_tokens(raw, 2, tokens) == 0 && tokens[0].cmd == EVT_FACTORY &&
@@ -1522,7 +1531,9 @@ static void test_command_results()
     machine_init();
     machine_register_domain(DOMAIN_MOTOR, &FAKE_OPS);
     machine_register_domain(DOMAIN_CUSTOM, &ERROR_OPS);
-    machine_set_command_listener(record_command);
+    static bool listening = false; // los oyentes no se pueden quitar: registrar una vez
+    if (!listening)
+        listening = machine_add_command_listener(record_command);
     command_calls = 0;
 
     // Consola: "OK" solo si el comando no respondió nada
@@ -1564,8 +1575,254 @@ static void test_command_results()
     run_command(EVT_KEY_PRESS, DOMAIN_MENU, EVT_SRC_UI);
     check(command_calls == calls, "las teclas no notifican resultado");
 
-    machine_set_command_listener(nullptr);
     machine_init();
+}
+
+// --- Recetas ---------------------------------------------------------------
+
+static void test_recipe_parse()
+{
+    init_fake_caps();
+    RecipeStep step;
+    check(recipe_parse_step("WAIT 500", &step) == STEP_WAIT_TIME && step.value == 500, "WAIT <ms>");
+    check(recipe_parse_step("wait sensor 2 1", &step) == STEP_WAIT_SENSOR && step.id == 2 && step.value == 1,
+          "WAIT SENSOR <id> <estado>, sin distinguir mayúsculas");
+    check(recipe_parse_step("WAIT MOTOR 1", &step) == STEP_WAIT_MOTOR && step.id == 1, "WAIT MOTOR <id>");
+    check(recipe_parse_step("SET OUT 0 STATE 1", &step) == STEP_COMMAND, "comando de consola");
+
+    reset_console_capture();
+    const char *bad[] = {"WAIT", "WAIT -1", "WAIT 3600001", "WAIT SENSOR 9 1", "WAIT SENSOR 0 2",
+                         "WAIT MOTOR 2", "WAIT MOTOR 0 5", "START", "STOP", "START RECIPE 1", "HELP",
+                         "FACTORY MOTOR", "NADA 1 2", ""};
+    bool all_rejected = true;
+    for (const char *text : bad)
+        all_rejected = all_rejected && recipe_parse_step(text, &step) == STEP_INVALID;
+    check(all_rejected && console_error_count() >= 13, "pasos inválidos rechazados con su motivo");
+}
+
+static Event recipe_event(EventType type, uint8_t id, ParamType param = PARAM_UNKNOW, int32_t value = 0,
+                          const char *text = "")
+{
+    Event evt = {};
+    evt.type = type;
+    evt.domain = DOMAIN_RECIPE;
+    evt.id = id;
+    evt.param = param;
+    evt.value = value;
+    snprintf(evt.val_string, sizeof(evt.val_string), "%s", text);
+    return evt;
+}
+
+static void recipe_once()
+{
+    static bool ready = false;
+    if (!ready)
+    {
+        domain_recipe_init(); // suscribe el ejecutor a la FSM (una sola vez)
+        ready = true;
+    }
+}
+
+static void test_recipe_edit()
+{
+    init_fake_caps();
+    recipe_once();
+    fake_config.recipe[1] = {};
+    fake_config.recipe[1].cycles = 1;
+    config_saves = 0;
+
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_ADD, 0, "SET OUT 0 STATE 1"));
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_ADD, 0, "WAIT 100"));
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_ADD, 0, "SET OUT 0 STATE 0"));
+    const RecipeConfig &r = fake_config.recipe[1];
+    check(r.count == 3 && strcmp(r.steps[1], "WAIT 100") == 0, "ADD añade al final");
+
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_INSERT, 1, "WAIT SENSOR 0 1"));
+    check(r.count == 4 && strcmp(r.steps[0], "WAIT SENSOR 0 1") == 0 && strcmp(r.steps[1], "SET OUT 0 STATE 1") == 0,
+          "INSERT desplaza los pasos siguientes");
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_STEP, 3, "WAIT 250"));
+    check(strcmp(r.steps[2], "WAIT 250") == 0 && r.count == 4, "STEP sustituye un paso");
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_DELETE, 1));
+    check(r.count == 3 && strcmp(r.steps[0], "SET OUT 0 STATE 1") == 0 && r.steps[3][0] == '\0',
+          "DELETE quita el paso y compacta");
+
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_ADD, 0, "WAIT MOTOR 7"));
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_STEP, 9, "WAIT 1"));
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_INSERT, 5, "WAIT 1"));
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_DELETE, 4));
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_STATE, 1));
+    check(r.count == 3 && console_error_count() == 5, "ediciones inválidas rechazadas sin cambios");
+
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_CYCLES, 5));
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_GET, 1));
+    check(logged("RECIPE 1 STEPS=3 CYCLES=5 UNSAVED") && logged("RECIPE 1  2: WAIT 250"), "GET lista los pasos");
+    machine_recipe_handle(recipe_event(EVT_SAVE, 1));
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_GET, 1));
+    check(config_saves == 1 && !logged("UNSAVED"), "SAVE guarda la receta");
+
+    for (int i = 0; i < CONFIG_RECIPE_STEPS; i++)
+        machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_ADD, 0, "WAIT 1"));
+    check(r.count == CONFIG_RECIPE_STEPS, "máximo de pasos");
+    machine_recipe_handle(recipe_event(EVT_SET, 1, PARAM_DELETE, 0));
+    check(r.count == 0, "DELETE 0 vacía la receta");
+}
+
+// Dominios simulados para las esperas: estado de sensores y motores a mano.
+static int32_t sim_sensor[6];
+static int32_t sim_motor[2];
+static void sim_handle(const Event &) {}
+static bool sim_sensor_get(uint8_t id, ParamType p, int32_t *out)
+{
+    if (p != PARAM_STATE || id >= 6)
+        return false;
+    *out = sim_sensor[id];
+    return true;
+}
+static bool sim_motor_get(uint8_t id, ParamType p, int32_t *out)
+{
+    if (p != PARAM_STATE || id >= 2)
+        return false;
+    *out = sim_motor[id];
+    return true;
+}
+static const DomainOps SIM_SENSOR_OPS = {sim_handle, sim_sensor_get, nullptr};
+static const DomainOps SIM_MOTOR_OPS = {sim_handle, sim_motor_get, nullptr};
+
+static void recipe_loop(int times = 1)
+{
+    for (int i = 0; i < times; i++)
+    {
+        recipe_runner_update();
+        machine_update();
+    }
+}
+
+static int32_t out0_state()
+{
+    int32_t v = -1;
+    machine_get_param(DOMAIN_OUTPUT, 0, PARAM_STATE, &v);
+    return v;
+}
+
+static void put_recipe(uint8_t id, std::initializer_list<const char *> steps, uint16_t cycles)
+{
+    RecipeConfig &r = fake_config.recipe[id];
+    r = {};
+    for (const char *s : steps)
+        snprintf(r.steps[r.count++], CONFIG_RECIPE_STEP_LEN, "%s", s);
+    r.cycles = cycles;
+}
+
+static void test_recipe_run()
+{
+    init_fake_caps();
+    recipe_once();
+    eventQueue_init();
+    machine_init();
+    output_init();
+    machine_register_domain(DOMAIN_OUTPUT, domain_output_ops());
+    machine_register_domain(DOMAIN_SENSOR, &SIM_SENSOR_OPS);
+    machine_register_domain(DOMAIN_MOTOR, &SIM_MOTOR_OPS);
+    machine_register_domain(DOMAIN_RECIPE, domain_recipe_ops());
+    memset(sim_sensor, 0, sizeof(sim_sensor));
+    memset(sim_motor, 0, sizeof(sim_motor));
+    fake_now = 10000;
+
+    put_recipe(0, {"SET OUT 0 STATE 1", "WAIT 100", "WAIT SENSOR 2 1", "SET OUT 0 STATE 0", "WAIT MOTOR 0"}, 2);
+    int32_t value = 0;
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_START, 0));
+    check(machine_get_state() == MS_RUNNING && recipe_runner_active() && logged("RECIPE 0 started"),
+          "START RECIPE pasa a RUNNING");
+    check(machine_get_param(DOMAIN_RECIPE, 0, PARAM_STATE, &value) && value == 1, "GET RECIPE 0 STATE = 1");
+
+    recipe_loop();
+    // un comando terminado pasa al paso siguiente en la misma vuelta
+    check(out0_state() == 1 && recipe_runner_step() == 2, "paso 1: comando ejecutado");
+    recipe_loop(3);
+    check(recipe_runner_step() == 2, "paso 2: esperando 100 ms");
+    fake_now += 99;
+    recipe_loop(2);
+    check(recipe_runner_step() == 2, "aún no han pasado 100 ms");
+    fake_now += 1;
+    recipe_loop(2);
+    check(recipe_runner_step() == 3, "paso 3: esperando al sensor");
+    check(machine_get_param(DOMAIN_RECIPE, 0, PARAM_STEP, &value) && value == 3, "GET RECIPE 0 STEP");
+    sim_sensor[2] = 1;
+    sim_motor[0] = 1; // motor en marcha
+    recipe_loop(3);
+    check(out0_state() == 0 && recipe_runner_step() == 5, "pasos 4 y 5: salida apagada, esperando al motor");
+
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_SET, 0, PARAM_ADD, 0, "WAIT 1"));
+    check(console_error_count() == 1 && fake_config.recipe[0].count == 5, "no se edita la receta en marcha");
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_START, 1));
+    check(console_error_count() == 1, "solo una receta a la vez");
+
+    sim_motor[0] = 0;
+    recipe_loop(2);
+    check(recipe_runner_cycle() == 2 && recipe_runner_step() == 2 && out0_state() == 1,
+          "segundo ciclo: vuelve a empezar por el paso 1");
+    fake_now += 100;
+    reset_console_capture();
+    recipe_loop(10);
+    check(!recipe_runner_active() && machine_get_state() == MS_IDLE && out0_state() == 0 &&
+              logged("RECIPE 0 done (2 cycles)"),
+          "tras los ciclos vuelve a IDLE");
+
+    // Un paso que falla aborta la receta con paro seguro
+    put_recipe(2, {"SET OUT 0 STATE 1", "SET OUT 9 STATE 1", "WAIT 1"}, 1);
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_START, 2));
+    recipe_loop(4);
+    check(!recipe_runner_active() && machine_get_state() == MS_IDLE && out0_state() == 0 &&
+              logged("RECIPE 2 aborted at step 2"),
+          "paso fallido: receta abortada y salidas a estado seguro");
+
+    // STOP RECIPE y STOP global detienen la receta
+    put_recipe(3, {"WAIT 100000"}, 0);
+    machine_recipe_handle(recipe_event(EVT_START, 3));
+    recipe_loop(2);
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_STOP, 3));
+    check(!recipe_runner_active() && machine_get_state() == MS_IDLE && logged("RECIPE 3 stopped at step 1"),
+          "STOP RECIPE");
+    machine_recipe_handle(recipe_event(EVT_START, 3));
+    recipe_loop(2);
+    push_and_run(EVT_STOP, DOMAIN_SYSTEM);
+    check(!recipe_runner_active() && machine_get_state() == MS_IDLE, "STOP global");
+
+    // FAULT y E-STOP la abortan
+    machine_recipe_handle(recipe_event(EVT_START, 3));
+    recipe_loop(2);
+    machine_raise_fault(FAULT_HW);
+    check(!recipe_runner_active() && machine_get_state() == MS_FAULT, "FAULT aborta la receta");
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_START, 3));
+    check(!recipe_runner_active() && console_error_count() == 1 && logged("needs IDLE"),
+          "en FAULT no arranca");
+    machine_init();
+
+    // Receta vacía
+    fake_config.recipe[1] = {};
+    reset_console_capture();
+    machine_recipe_handle(recipe_event(EVT_START, 1));
+    check(machine_get_state() == MS_IDLE && console_error_count() == 1, "receta vacía: no arranca");
+
+    // Forma de 6 tokens: SET RECIPE 0 STEP 3 "texto"
+    char raw[6][COMMAND_TOKEN_BUFFER_SIZE] = {"SET", "RECIPE", "0", "STEP", "3", "WAIT 5"};
+    const bool quoted[6] = {false, false, false, false, false, true};
+    Token tokens[6] = {};
+    Event evt = {};
+    check(classify_tokens(raw, 6, tokens, quoted) == 0 && evaluate_command(tokens, 6, &evt) &&
+              evt.domain == DOMAIN_RECIPE && evt.param == PARAM_STEP && evt.value == 3 &&
+              strcmp(evt.val_string, "WAIT 5") == 0,
+          "forma de 6 tokens: número y texto");
+    output_all_off();
 }
 
 static void test_custom_length()
@@ -1600,6 +1857,12 @@ int main(int argc, char **argv)
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "fsm") == 0)
         test_fsm();
+    if (strcmp(group, "all") == 0 || strcmp(group, "recipe") == 0)
+    {
+        test_recipe_parse();
+        test_recipe_edit();
+        test_recipe_run();
+    }
     if (strcmp(group, "all") == 0 || strcmp(group, "led") == 0)
     {
         test_led_running_reapply();

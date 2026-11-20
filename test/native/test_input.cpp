@@ -69,14 +69,15 @@ void test_parser_input()
     expect_text("SAVE CUSTOM 0 \"\"", "");
     expect_text("SAVE CUSTOM 0 \"1234567890123456\"", "1234567890123456");
     expect_text("SAVE CUSTOM 0 \"12345678901234567890\"", "12345678901234567890"); // el dominio limita a 16
+    expect_text("SAVE CUSTOM 0 \"" + std::string(40, 'x') + "\"", std::string(40, 'x').c_str()); // máximo: 40
     expect_text("\tSAVE\tCUSTOM\t0\t\"Mi Nombre\"\t", "Mi Nombre");
     expect_invalid("SAVE CUSTOM 0 \"sin cierre");
-    expect_invalid("SAVE CUSTOM 0 \"123456789012345678901\""); // más de 20 caracteres
-    expect_invalid("SAVE CUSTOM 0 12345678901234567890x");
+    expect_invalid("SAVE CUSTOM 0 \"" + std::string(41, 'x') + "\""); // más de 40 caracteres
+    expect_invalid("SAVE CUSTOM 0 " + std::string(41, 'x'));            // también sin comillas
     expect_invalid("SAVE CUSTOM 0 \"Nombre\"sufijo");
     expect_invalid("SAVE CUSTOM 0 nom\"bre");
     expect_invalid(std::string("SAVE CUSTOM 0 nom") + char(1) + "bre");
-    expect_invalid("SET OUT 0 TIME " + std::string(32, '0'));
+    expect_invalid("SET OUT 0 TIME " + std::string(48, '0')); // token de más de 47 caracteres
     expect_invalid("START OUT 0 0 0 0 0 0 0");
     expect_invalid(std::string(128, ' ') + "START OUT 0");
 
@@ -98,8 +99,8 @@ void test_parser_input()
     check(eventQueue_isEmpty(), "línea límite produce un evento");
 
     reset_input();
-    parser_parse_line(("SET OUT 0 TIME " + std::string(31, '0')).c_str());
-    check(eventQueue_pop(&event) && event.value == 0, "token numérico de 31 bytes admitido");
+    parser_parse_line(("SET OUT 0 TIME " + std::string(47, '0')).c_str());
+    check(eventQueue_pop(&event) && event.value == 0, "token numérico de 47 bytes admitido");
 }
 
 static void feed(const std::string &text)

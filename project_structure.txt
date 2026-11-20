@@ -53,6 +53,8 @@ src/
 │   ├── domain_motor.h
 │   ├── domain_output.cpp
 │   ├── domain_output.h
+│   ├── domain_recipe.cpp
+│   ├── domain_recipe.h
 │   ├── domain_sensor.cpp
 │   ├── domain_sensor.h
 │   ├── domain_splash.cpp
@@ -96,6 +98,9 @@ src/
 │   ├── keypad/
 │   │   ├── keypad.cpp
 │   │   └── keypad.h
+│   ├── recipe/
+│   │   ├── recipe_runner.cpp
+│   │   └── recipe_runner.h
 │   └── serial/
 │       ├── serial_if.cpp
 │       └── serial_if.h

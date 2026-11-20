@@ -16,6 +16,7 @@
 #define CONFIG_VER_MOTOR 1
 #define CONFIG_VER_CONSOLE 1
 #define CONFIG_VER_SPLASH 1
+#define CONFIG_VER_RECIPE 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -23,6 +24,9 @@
 #define CONFIG_SENSOR_COUNT SENSOR_COUNT
 #define CONFIG_MOTOR_COUNT MOTOR_COUNT
 #define CONFIG_SPLASH_TEXT_LEN 21 // 20 caracteres (ancho de la LCD) + terminador
+#define CONFIG_RECIPE_COUNT 4
+#define CONFIG_RECIPE_STEPS 24
+#define CONFIG_RECIPE_STEP_LEN 41 // 40 caracteres + terminador
 
 typedef char custom_type[CONFIG_CUSTOM_LEN];
 
@@ -62,6 +66,14 @@ typedef struct
     uint16_t time_ms; // 0 = sin pantalla inicial
 } SplashConfig;
 
+// Receta: pasos de texto (comandos de consola o WAIT ...) y ciclos por ejecución.
+typedef struct
+{
+    uint8_t count;   // pasos en uso
+    uint16_t cycles; // 0 = sin fin
+    char steps[CONFIG_RECIPE_STEPS][CONFIG_RECIPE_STEP_LEN];
+} RecipeConfig;
+
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
@@ -70,6 +82,7 @@ typedef struct
     MotorConfig motor[CONFIG_MOTOR_COUNT];     // velocidad, aceleración y homing de cada motor
     ConsoleConfig console;                     // nivel de mensajes
     SplashConfig splash;                       // pantalla inicial
+    RecipeConfig recipe[CONFIG_RECIPE_COUNT];  // recetas (una sección de NVS cada una)
 } MachineConfig;
 
 // Valores por defecto de toda la configuración o de una sección.
@@ -80,3 +93,4 @@ void config_defaults_sensor(MachineConfig *cfg);
 void config_defaults_motor(MachineConfig *cfg);
 void config_defaults_console(MachineConfig *cfg);
 void config_defaults_splash(MachineConfig *cfg);
+void config_defaults_recipe(MachineConfig *cfg, uint8_t index); // una receta vacía

@@ -27,6 +27,15 @@ typedef struct
     void (*defaults)(MachineConfig *cfg);
 } Section;
 
+// Valores por defecto de una sola receta (cada una es una sección).
+template <uint8_t N>
+static void defaults_recipe(MachineConfig *cfg)
+{
+    config_defaults_recipe(cfg, N);
+}
+#define RECIPE_SECTION(key, n) \
+    {key, CONFIG_VER_RECIPE, offsetof(MachineConfig, recipe) + (n) * sizeof(RecipeConfig), sizeof(RecipeConfig), defaults_recipe<n>}
+
 static const Section SECTIONS[] = {
     {"cust", CONFIG_VER_CUSTOM, offsetof(MachineConfig, customer), MEMBER_SIZE(MachineConfig, customer), config_defaults_custom},
     {"out", CONFIG_VER_OUTPUT, offsetof(MachineConfig, out), MEMBER_SIZE(MachineConfig, out), config_defaults_output},
@@ -34,22 +43,28 @@ static const Section SECTIONS[] = {
     {"motor", CONFIG_VER_MOTOR, offsetof(MachineConfig, motor), MEMBER_SIZE(MachineConfig, motor), config_defaults_motor},
     {"cons", CONFIG_VER_CONSOLE, offsetof(MachineConfig, console), MEMBER_SIZE(MachineConfig, console), config_defaults_console},
     {"splash", CONFIG_VER_SPLASH, offsetof(MachineConfig, splash), MEMBER_SIZE(MachineConfig, splash), config_defaults_splash},
+    RECIPE_SECTION("rcp0", 0),
+    RECIPE_SECTION("rcp1", 1),
+    RECIPE_SECTION("rcp2", 2),
+    RECIPE_SECTION("rcp3", 3),
 };
 
 constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
+static_assert(CONFIG_RECIPE_COUNT == 4, "Una fila RECIPE_SECTION por receta en SECTIONS");
 
 // Claves de secciones que ya no existen: se borran al arrancar.
 static const char *const OBSOLETE_KEYS[] = {
     "led", // LEDs de prueba (sustituidos por el LED de estado, sin configuración)
 };
-constexpr size_t SECTION_MAX_DATA = 512;
+constexpr size_t SECTION_MAX_DATA = 1024;
 
 static_assert(MEMBER_SIZE(MachineConfig, customer) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, out) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, sensor) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, motor) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, console) <= SECTION_MAX_DATA &&
-                  MEMBER_SIZE(MachineConfig, splash) <= SECTION_MAX_DATA,
+                  MEMBER_SIZE(MachineConfig, splash) <= SECTION_MAX_DATA &&
+                  sizeof(RecipeConfig) <= SECTION_MAX_DATA,
               "Una sección supera SECTION_MAX_DATA: ampliar el buffer");
 
 static MachineConfig current_config;

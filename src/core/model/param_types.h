@@ -33,5 +33,14 @@ typedef enum
     // Pantalla inicial (textos)
     PARAM_LINE1,
     PARAM_LINE2,
+    // Recetas
+    PARAM_ADD,       // añadir un paso al final (texto)
+    PARAM_STEP,      // sustituir el paso n (n + texto) / paso en curso
+    PARAM_INSERT,    // insertar antes del paso n (n + texto)
+    PARAM_DELETE,    // borrar el paso n (0 = todos)
+    PARAM_CYCLES,    // ciclos por ejecución (0 = sin fin)
     PARAM_COUNT
 } ParamType;
+
+// Las máscaras de capacidades son de 32 bits.
+static_assert(PARAM_COUNT <= 32, "Demasiados parámetros para BIT32");

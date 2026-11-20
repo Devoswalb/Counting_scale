@@ -6,7 +6,8 @@ config     → pines, tablas de actuadores / sensores / motores y configuración
 core       → núcleo: cola de eventos, FSM (estados, despacho, OK/ERR), modelo del
              lenguaje (tipos, nombres, capacidades, validación) y HELP
 domains    → traducen eventos a llamadas de módulo; uno por dominio del lenguaje
-input      → generan eventos: consola serie (parser), encoder, teclado
+input      → generan eventos: consola serie (parser), encoder, teclado y el
+             ejecutor de recetas (input/recipe)
 modules    → funcionalidades: motor, sensor, output, clock, ui, console,
              persistence, status_led, safety (E-STOP), system
 drivers    → hardware: stepper, salidas, RTC, LCD, LED, buzzer, NVS
@@ -28,6 +29,9 @@ de rangos (config/ y cabeceras de módulos) en la tabla de capacidades.
     Parser      evaluate_command()     forma (nº de tokens)
     Semántica   validate_semantics()   tabla de capacidades
     Ejecución   machine_update()       estado de la máquina → dominio → módulo
+
+Hasta 6 tokens: SET RECIPE 0 STEP 3 "texto" (número + texto). Textos de hasta
+40 caracteres.
 
 Ayuda en el propio dispositivo: HELP y HELP <DOMAIN>.
 Recorrido completo de un comando: "ciclo completo command.mk".

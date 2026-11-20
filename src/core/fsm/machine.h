@@ -56,7 +56,7 @@ typedef enum
 } CommandResult;
 
 typedef void (*CommandListener)(const Event &evt, CommandResult result);
-void machine_set_command_listener(CommandListener listener); // uno (la UI)
+bool machine_add_command_listener(CommandListener listener); // UI, recetas
 
 void machine_init(void);
 void machine_update(void);
@@ -77,6 +77,11 @@ void machine_set_estop(bool active);
 
 // Lleva todos los dominios registrados a estado seguro, sin cambiar el estado.
 void machine_safe_stop_all(void);
+
+// IDLE → RUNNING (lo que hace START). Devuelve false en cualquier otro estado.
+bool machine_start(void);
+// RUNNING → IDLE (lo que hace STOP, que además pide safe_stop = true).
+void machine_stop(bool safe_stop);
 
 // Comando FACTORY: la FSM lo rechaza en RUNNING y, en los demás estados
 // (también FAULT y E-STOP), lo pasa a este manejador (lo registra app_init).

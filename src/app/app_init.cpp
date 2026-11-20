@@ -11,6 +11,7 @@
 #include "domains/domain_output.h"
 #include "domains/domain_sensor.h"
 #include "domains/domain_splash.h"
+#include "domains/domain_recipe.h"
 #include "drivers/buzzer/buzzer.h"
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
@@ -44,6 +45,7 @@ void app_init()
     const bool storage_ok = persistence_init();
     domain_console_init();
     domain_splash_init(); // antes de ui_init, que la muestra
+    domain_recipe_init();
     domain_output_init();
     sensor_init();
     domain_sensor_init();
@@ -60,6 +62,7 @@ void app_init()
     machine_register_domain(DOMAIN_MOTOR, domain_motor_ops());
     machine_register_domain(DOMAIN_CONSOLE, domain_console_ops());
     machine_register_domain(DOMAIN_SPLASH, domain_splash_ops());
+    machine_register_domain(DOMAIN_RECIPE, domain_recipe_ops());
     machine_set_factory_handler(domain_factory_request);
     machine_register_domain(DOMAIN_MENU, ui_ops());
 

@@ -26,7 +26,7 @@ typedef struct
         DomainType domain;
         ParamType  param;
         int32_t    number;
-        char       val_string[21]; // hasta 20 caracteres (una línea de la LCD)
+        char       val_string[EVENT_TEXT_LEN]; // texto entre comillas o palabra libre
     };
 
 } Token;

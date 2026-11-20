@@ -34,13 +34,17 @@ typedef enum
 extern const char* const EventType_str[];
 
 
+// Texto de un comando: hasta 40 caracteres (un paso de receta entre comillas).
+#define EVENT_TEXT_LEN 41
+
 // Quién generó el evento: decide si se responde "OK" por consola (serie) o
 // se avisa en la LCD (interfaz). 0 = interno, el valor de un Event vacío.
 typedef enum
 {
     EVT_SRC_INTERNAL = 0,
     EVT_SRC_SERIAL,     // línea de comandos
-    EVT_SRC_UI          // menú (encoder / teclado)
+    EVT_SRC_UI,         // menú (encoder / teclado)
+    EVT_SRC_RECIPE      // paso de una receta en marcha
 } EventSource;
 
 typedef struct
@@ -50,6 +54,6 @@ typedef struct
     uint8_t id;        // Instancia Quién lo generó / a quién aplica
     ParamType param;   // SPEED, POSITION, ...
     int32_t value;     // Dato asociado
-    char val_string[21]; // texto de hasta 20 caracteres (una línea de la LCD)
+    char val_string[EVENT_TEXT_LEN]; // texto (hasta 40 caracteres)
     EventSource source;
 } Event;

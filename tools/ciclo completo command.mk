@@ -27,7 +27,7 @@ y el motor 0 pasa a moverse (o se moverá) a 800 pasos/s.
      0     → TOKEN_NUMBER 0
      SPEED → TOKEN_PARAM  PARAM_SPEED
      800   → TOKEN_NUMBER 800
-   Lo que no es palabra reservada ni número es TOKEN_STRING (hasta 20 caracteres).
+   Lo que no es palabra reservada ni número es TOKEN_STRING (hasta 40 caracteres).
 
 4) Estructura (parser) — input/command/evaluator.cpp: evaluate_command()
    Solo comprueba la forma, según el número de tokens:
@@ -36,6 +36,7 @@ y el motor 0 pasa a moverse (o se moverá) a 800 pasos/s.
      3  CMD DOMAIN id             START OUT 0
      4  CMD DOMAIN id valor       SAVE CUSTOM 3 "texto"
      5  CMD DOMAIN id PARAM valor SET MOTOR 0 SPEED 800
+     6  CMD DOMAIN id PARAM n texto  SET RECIPE 0 STEP 3 "WAIT 500"
    Construye el Event:
      type=EVT_SET domain=DOMAIN_MOTOR id=0 param=PARAM_SPEED value=800
    (un número final también queda en val_string como texto)
@@ -49,8 +50,8 @@ y el motor 0 pasa a moverse (o se moverá) a 800 pasos/s.
    Si falla: "[ERR] E <motivo>" y el evento no se encola.
 
 6) Cola — core/event/event_queue.cpp
-   parser_process_tokens() marca el origen (evt.source = EVT_SRC_SERIAL;
-   el menú usa EVT_SRC_UI) y hace eventQueue_push(evt).
+   Se marca el origen (evt.source = EVT_SRC_SERIAL; el menú usa EVT_SRC_UI y
+   las recetas EVT_SRC_RECIPE) y se hace eventQueue_push(evt).
 
 7) FSM — core/fsm/machine.cpp
    machine_update() saca hasta 4 eventos por vuelta del loop.

@@ -2,6 +2,7 @@
 #include "config/actuators.h"
 #include "config/motors.h"
 #include "config/sensors.h"
+#include "config/machine_config.h"
 
 #define TOK_CMD(x)                \
     {                             \
@@ -69,10 +70,16 @@ const char label_relay_blink_off[] PROGMEM = "R1 blink OFF";
 const char label_pwm_on[] PROGMEM = "PWM1 ON";
 const char label_home1[] PROGMEM = "HOME1";
 const char label_home2[] PROGMEM = "HOME2";
+const char label_recipes[] PROGMEM = "Recipes";
+const char label_recipe0[] PROGMEM = "Start recipe 0";
+const char label_recipe1[] PROGMEM = "Start recipe 1";
+const char label_recipe2[] PROGMEM = "Start recipe 2";
+const char label_recipe3[] PROGMEM = "Start recipe 3";
 
 // La tabla nombra instancias por número: comprobar que existen.
 static_assert(MOTOR_COUNT == 2, "menu_table: el menú Motor tiene un submenú por motor (Motor 0 y Motor 1)");
 static_assert(ACTUATOR_COUNT >= 2, "menu_table: Outputs usa OUT 0 (RELAY1) y OUT 1 (PWM1)");
+static_assert(CONFIG_RECIPE_COUNT == 4, "menu_table: Recipes tiene un elemento por receta");
 static_assert(SENSOR_COUNT > SENSOR_ID_HOME2, "menu_table: Sensors muestra los sensores 0..3, HOME1 y HOME2");
 
 // Submenú de un motor: los mismos ítems, cambia la instancia `n`.
@@ -143,6 +150,15 @@ const MenuItem menu_table[] PROGMEM =
         {49, 29, MENU_ITEM_VALUE, label_home2, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(SENSOR_ID_HOME2), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {35, 29, MENU_ITEM_COMMAND, label_reset_count1, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
         {36, 29, MENU_ITEM_BACK, label_back},
+
+        // Recetas: se editan por consola; aquí solo se arrancan y se paran
+        {50, 255, MENU_ITEM_SUBMENU, label_recipes},
+        {51, 50, MENU_ITEM_COMMAND, label_recipe0, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(0)}},
+        {52, 50, MENU_ITEM_COMMAND, label_recipe1, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(1)}},
+        {53, 50, MENU_ITEM_COMMAND, label_recipe2, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(2)}},
+        {54, 50, MENU_ITEM_COMMAND, label_recipe3, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(3)}},
+        {55, 50, MENU_ITEM_COMMAND, label_stop_all, NO_UNIT, {TOK_CMD(EVT_STOP)}},
+        {56, 50, MENU_ITEM_BACK, label_back},
 };
 
 const uint8_t menu_table_size = sizeof(menu_table) / sizeof(MenuItem);

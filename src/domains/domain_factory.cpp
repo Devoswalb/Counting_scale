@@ -17,25 +17,38 @@ static const struct
 } SECTION_OF[] = {
     {DOMAIN_CUSTOM, "cust"},   {DOMAIN_OUTPUT, "out"},   {DOMAIN_SENSOR, "sens"},
     {DOMAIN_MOTOR, "motor"},   {DOMAIN_CONSOLE, "cons"}, {DOMAIN_SPLASH, "splash"},
+    {DOMAIN_RECIPE, "rcp0"},   {DOMAIN_RECIPE, "rcp1"},  {DOMAIN_RECIPE, "rcp2"},
+    {DOMAIN_RECIPE, "rcp3"},
 };
 
 static bool pending = false;
 static DomainType pending_domain = DOMAIN_UNKNOW;
 static uint32_t pending_since = 0;
 
-static const char *section_key(DomainType domain)
+static bool has_sections(DomainType domain)
 {
     for (const auto &entry : SECTION_OF)
         if (entry.domain == domain)
-            return entry.key;
-    return nullptr;
+            return true;
+    return false;
+}
+
+// Restablece todas las secciones del dominio (o todas, con DOMAIN_SYSTEM).
+static bool reset_sections(DomainType domain)
+{
+    if (domain == DOMAIN_SYSTEM)
+        return persistence_reset(nullptr);
+    bool ok = true;
+    for (const auto &entry : SECTION_OF)
+        if (entry.domain == domain && !persistence_reset(entry.key))
+            ok = false;
+    return ok;
 }
 
 void domain_factory_request(DomainType domain)
 {
     const bool all = domain == DOMAIN_SYSTEM;
-    const char *key = all ? nullptr : section_key(domain);
-    if (!all && !key)
+    if (!all && !has_sections(domain))
     {
         pending = false;
         Console_Print(MSG_ERR, "FACTORY: %s has no stored config", domain_toString(domain));
@@ -56,7 +69,7 @@ void domain_factory_request(DomainType domain)
 
     pending = false;
     machine_safe_stop_all();
-    if (!persistence_reset(key))
+    if (!reset_sections(domain))
     {
         Console_Print(MSG_ERR, "FACTORY %s: write failed, not restarting", scope);
         return;

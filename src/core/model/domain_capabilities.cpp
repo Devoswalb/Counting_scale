@@ -10,6 +10,7 @@
 #include "modules/sensor/sensor.h"
 #include "config/motors.h"
 #include "modules/ui/splash.h"
+#include "config/machine_config.h"
 #include "modules/console/console.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
@@ -235,6 +236,56 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_DUTY] = PARAM_UNUSED,
                 [PARAM_TIME] = {.min = 0, .max = SPLASH_MAX_TIME_MS, .max_step = 100, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}
+         },
+         {
+            // Recetas: STATE (en marcha) es de solo lectura; ADD lleva texto.
+            .domain = DOMAIN_RECIPE,
+            .supported_params_mask =
+            BIT32(PARAM_STATE) |
+            BIT32(PARAM_ADD) |
+            BIT32(PARAM_STEP) |
+            BIT32(PARAM_INSERT) |
+            BIT32(PARAM_DELETE) |
+            BIT32(PARAM_CYCLES),
+            .supported_cmds_mask =
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET) |
+            BIT32(EVT_SAVE) |
+            BIT32(EVT_START) |
+            BIT32(EVT_STOP),
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = {.min = 0, .max = 1, .max_step = 0, .has_range = true},
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = PARAM_UNUSED,
+                [PARAM_TIME] = PARAM_UNUSED,
+                [PARAM_YEAR] = PARAM_UNUSED,
+                [PARAM_MONTH] = PARAM_UNUSED,
+                [PARAM_DAY] = PARAM_UNUSED,
+                [PARAM_HOUR] = PARAM_UNUSED,
+                [PARAM_MINUTE] = PARAM_UNUSED,
+                [PARAM_SECOND] = PARAM_UNUSED,
+                [PARAM_PULSE] = PARAM_UNUSED,
+                [PARAM_VALUE] = PARAM_UNUSED,
+                [PARAM_COUNTER] = PARAM_UNUSED,
+                [PARAM_LOW] = PARAM_UNUSED,
+                [PARAM_HIGH] = PARAM_UNUSED,
+                [PARAM_ACCEL] = PARAM_UNUSED,
+                [PARAM_POS] = PARAM_UNUSED,
+                [PARAM_MOVE] = PARAM_UNUSED,
+                [PARAM_RUN] = PARAM_UNUSED,
+                [PARAM_HOME] = PARAM_UNUSED,
+                [PARAM_ORIGIN] = PARAM_UNUSED,
+                [PARAM_LEVEL] = PARAM_UNUSED,
+                [PARAM_LINE1] = PARAM_UNUSED,
+                [PARAM_LINE2] = PARAM_UNUSED,
+                [PARAM_ADD] = PARAM_UNUSED,
+                [PARAM_STEP] = {.min = 1, .max = CONFIG_RECIPE_STEPS, .max_step = 1, .has_range = true},
+                [PARAM_INSERT] = {.min = 1, .max = CONFIG_RECIPE_STEPS, .max_step = 1, .has_range = true},
+                [PARAM_DELETE] = {.min = 0, .max = CONFIG_RECIPE_STEPS, .max_step = 1, .has_range = true},
+                [PARAM_CYCLES] = {.min = 0, .max = 65535, .max_step = 10, .has_range = true}},
+            .id_range = {.min = 0, .max = CONFIG_RECIPE_COUNT - 1, .has_range = true}
          },
 };
 

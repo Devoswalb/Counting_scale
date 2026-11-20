@@ -10,61 +10,33 @@
 static int tokenize(const char *line, char tokens[][COMMAND_TOKEN_BUFFER_SIZE], bool *quoted);
 
 // --------------------------------------------
-// Parser text (cli)
+// Tokens → evento validado (sintaxis + semántica), sin encolar
 // --------------------------------------------
-void parser_parse_line(const char *line)
+static bool tokens_to_event(Token *typed, int token_count, Event *evt)
 {
-    char tokens[COMMAND_MAX_TOKENS][COMMAND_TOKEN_BUFFER_SIZE];
-    bool quoted[COMMAND_MAX_TOKENS];
-    int token_count = tokenize(line, tokens, quoted);
-
-    if (token_count <= 0)
-        return;
-
-    // --- LEXER
-    Token typed[COMMAND_MAX_TOKENS];
-    uint8_t cntErrors = classify_tokens(tokens, token_count, typed, quoted);
-
-    if (cntErrors > 0)
-    {
-        Console_Print(MSG_ERR, "%d format errors", cntErrors);
-        return;
-    }
-
-    Console_Print(MSG_DBG, "Lexer OK");
-
-    // --- MOTOR tk
-    parser_process_tokens(typed, token_count, EVT_SRC_SERIAL);
-}
-
-// --------------------------------------------
-// Parser tokens (core)
-// --------------------------------------------
-
-bool parser_process_tokens(Token *typed, int token_count, EventSource source)
-{
-    Event evt;
-
-    // --- SINTAXIS
-    if (!evaluate_command(typed, token_count, &evt))
+    if (!evaluate_command(typed, token_count, evt))
     {
         Console_Print(MSG_ERR, "Syntax error");
         return false;
     }
-    evt.source = source;
 
-    //Console_Print(MSG_LOG, "Event built. cmd=%d", evt.type);
-
-    // --- SEMÁNTICA
-    Response response = validate_semantics(&evt);
+    Response response = validate_semantics(evt);
     if (response.type != RESP_OK)
     {
         Console_Print(MSG_ERR, "E %s", response.text);
         return false;
     }
-    //Console_Print(MSG_LOG, "Semantics ok");
-    // --- DISPATCH
-    eventQueue_push(evt);
+    return true;
+}
+
+static bool push_event(Event &evt, EventSource source)
+{
+    evt.source = source;
+    if (!eventQueue_push(evt))
+    {
+        Console_Print(MSG_ERR, "Event queue full: command dropped");
+        return false;
+    }
 
     Console_Print(MSG_DBG,
                   "OK evt pushed event=%s dom=%d id=%d param=%d value=%ld txt=%s",
@@ -74,8 +46,49 @@ bool parser_process_tokens(Token *typed, int token_count, EventSource source)
                   evt.param,
                   static_cast<long>(evt.value),
                   evt.val_string);
-
     return true;
+}
+
+// --------------------------------------------
+// API
+// --------------------------------------------
+bool parser_build_event(const char *line, Event *out)
+{
+    char tokens[COMMAND_MAX_TOKENS][COMMAND_TOKEN_BUFFER_SIZE];
+    bool quoted[COMMAND_MAX_TOKENS];
+    int token_count = tokenize(line, tokens, quoted);
+
+    if (token_count <= 0)
+        return false;
+
+    // --- LEXER
+    Token typed[COMMAND_MAX_TOKENS];
+    uint8_t cntErrors = classify_tokens(tokens, token_count, typed, quoted);
+    if (cntErrors > 0)
+    {
+        Console_Print(MSG_ERR, "%d format errors", cntErrors);
+        return false;
+    }
+    Console_Print(MSG_DBG, "Lexer OK");
+
+    return tokens_to_event(typed, token_count, out);
+}
+
+bool parser_submit_line(const char *line, EventSource source)
+{
+    Event evt;
+    return parser_build_event(line, &evt) && push_event(evt, source);
+}
+
+void parser_parse_line(const char *line)
+{
+    parser_submit_line(line, EVT_SRC_SERIAL);
+}
+
+bool parser_process_tokens(Token *typed, int token_count, EventSource source)
+{
+    Event evt;
+    return tokens_to_event(typed, token_count, &evt) && push_event(evt, source);
 }
 
 // --------------------------------------------

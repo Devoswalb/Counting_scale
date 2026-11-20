@@ -7,13 +7,15 @@
 #include "modules/console/console.h"
 
 #define MAX_STATE_LISTENERS 4
+#define MAX_COMMAND_LISTENERS 4
 #define EVENTS_PER_UPDATE 4
 
 static const DomainOps *domain_ops[DOMAIN_COUNT];
 static MachineStateListener listeners[MAX_STATE_LISTENERS];
 static uint8_t listener_count = 0;
 static FactoryHandler factory_handler = nullptr;
-static CommandListener command_listener = nullptr;
+static CommandListener command_listeners[MAX_COMMAND_LISTENERS];
+static uint8_t command_listener_count = 0;
 
 static MachineState state = MS_IDLE;
 static FaultCode fault = FAULT_NONE;
@@ -101,16 +103,12 @@ static void system_handle(const Event &evt)
     switch (evt.type)
     {
     case EVT_START:
-        if (state == MS_IDLE)
-            set_state(MS_RUNNING);
-        else
+        if (!machine_start())
             Console_Print(MSG_ERR, "START not allowed in %s", STATE_NAMES[state]);
         break;
 
     case EVT_STOP:
-        all_domains_safe_stop();
-        if (state == MS_RUNNING)
-            set_state(MS_IDLE);
+        machine_stop(true);
         break;
 
     case EVT_RESET:
@@ -141,12 +139,13 @@ static void system_handle(const Event &evt)
 //------------------------------------------------------------
 
 // En FAULT y E-STOP solo se aceptan consultas, paradas, la interfaz, el reloj,
-// los sensores, la consola, la pantalla inicial (no mueven nada) y RESET.
+// los sensores, la consola, la pantalla inicial, editar recetas (no mueven
+// nada; arrancar una receta exige IDLE) y RESET.
 static bool is_allowed_in_safe_state(const Event &evt)
 {
     if (evt.domain == DOMAIN_MENU || evt.domain == DOMAIN_CLOCK ||
         evt.domain == DOMAIN_SENSOR || evt.domain == DOMAIN_CONSOLE ||
-        evt.domain == DOMAIN_SPLASH ||
+        evt.domain == DOMAIN_SPLASH || evt.domain == DOMAIN_RECIPE ||
         evt.type == EVT_KEY_PRESS)
         return true;
 
@@ -233,8 +232,8 @@ static void machine_handle_event(const Event &evt)
     if (evt.source == EVT_SRC_SERIAL && result == CMD_OK && Console_MessageCount(MSG_OUT) == outputs)
         Console_Print(MSG_OUT, "OK");
 
-    if (command_listener)
-        command_listener(evt, result);
+    for (uint8_t i = 0; i < command_listener_count; i++)
+        command_listeners[i](evt, result);
 }
 
 //------------------------------------------------------------
@@ -269,9 +268,28 @@ void machine_safe_stop_all(void)
     all_domains_safe_stop();
 }
 
-void machine_set_command_listener(CommandListener listener)
+bool machine_add_command_listener(CommandListener listener)
 {
-    command_listener = listener;
+    if (!listener || command_listener_count >= MAX_COMMAND_LISTENERS)
+        return false;
+    command_listeners[command_listener_count++] = listener;
+    return true;
+}
+
+bool machine_start(void)
+{
+    if (state != MS_IDLE)
+        return false;
+    set_state(MS_RUNNING);
+    return true;
+}
+
+void machine_stop(bool safe_stop)
+{
+    if (safe_stop)
+        all_domains_safe_stop();
+    if (state == MS_RUNNING)
+        set_state(MS_IDLE);
 }
 
 void machine_set_factory_handler(FactoryHandler handler)

@@ -74,6 +74,14 @@ bool evaluate_command(Token *tokens, int token_count, Event *out)
         out->param = tokens[3].param;
         return evaluate_value(tokens[4], out);
 
+    case 6: // SET RECIPE 0 STEP 3 "texto": número en value y texto en val_string
+        if (!evaluate_target(tokens, out) || tokens[3].type != TOKEN_PARAM ||
+            tokens[4].type != TOKEN_NUMBER || !evaluate_value(tokens[5], out))
+            return false;
+        out->param = tokens[3].param;
+        out->value = tokens[4].number;
+        return true;
+
     default:
         return false;
     }

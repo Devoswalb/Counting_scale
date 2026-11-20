@@ -67,7 +67,7 @@ static SectionStatus status_of(const char *key)
     return SECTION_DEFAULTS;
 }
 
-static const char *const KEYS[] = {"cust", "out", "sens", "motor", "cons", "splash"};
+static const char *const KEYS[] = {"cust", "out", "sens", "motor", "cons", "splash", "rcp0", "rcp1", "rcp2", "rcp3"};
 
 static unsigned total_writes()
 {
@@ -296,6 +296,26 @@ static void test_factory_reset()
     fake_storage_fail_writes(false);
 }
 
+static void test_recipe_sections()
+{
+    fake_storage_reset();
+    persistence_init();
+    check(machine_config_get()->recipe[2].count == 0 && machine_config_get()->recipe[2].cycles == 1,
+          "recetas vacías por defecto");
+    RecipeConfig &r = machine_config_edit()->recipe[2];
+    r.count = 1;
+    snprintf(r.steps[0], sizeof(r.steps[0]), "%s", "SET OUT 0 STATE 1");
+    const unsigned before = total_writes();
+    machine_config_mark_dirty();
+    machine_config_save();
+    check(total_writes() == before + 1 && fake_storage_writes("rcp2") == 2, "solo se escribe la receta cambiada");
+    persistence_init();
+    check(machine_config_get()->recipe[2].count == 1 &&
+              strcmp(machine_config_get()->recipe[2].steps[0], "SET OUT 0 STATE 1") == 0,
+          "la receta se recupera al arrancar");
+    check(persistence_reset("rcp2") && machine_config_get()->recipe[2].count == 0, "reset de una receta");
+}
+
 static void test_obsolete_keys()
 {
     fake_storage_reset();
@@ -334,6 +354,7 @@ int main(int, char **)
     test_version_and_resize();
     test_legacy_import();
     test_factory_reset();
+    test_recipe_sections();
     test_obsolete_keys();
     test_storage_failures();
     printf("%u comprobaciones, %u fallos (persistence)\n", checks, failures);

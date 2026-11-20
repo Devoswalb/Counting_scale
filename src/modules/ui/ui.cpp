@@ -9,6 +9,7 @@
 #include "drivers/buzzer/buzzer.h"
 #include "modules/clock/clock.h"
 #include "modules/display/display.h"
+#include "config/machine_config.h"
 
 #define UI_TIMEOUT_MS 5000     // vuelta al dashboard sin actividad
 #define UI_MIN_RENDER_MS 100   // intervalo mínimo entre redibujados
@@ -70,6 +71,22 @@ static void on_command(const Event &evt, CommandResult result)
     buzzer_play(400, 150, 1); // tono grave: el comando no se ejecutó
 }
 
+// "Receta 0 paso 3" si hay una receta en marcha (consulta por el núcleo).
+static bool recipe_status(char *line)
+{
+    for (uint8_t id = 0; id < CONFIG_RECIPE_COUNT; id++)
+    {
+        int32_t running = 0, step = 0;
+        if (machine_get_param(DOMAIN_RECIPE, id, PARAM_STATE, &running) && running &&
+            machine_get_param(DOMAIN_RECIPE, id, PARAM_STEP, &step))
+        {
+            snprintf(line, MENU_LINE_LEN, "Receta %u paso %ld", static_cast<unsigned>(id), static_cast<long>(step));
+            return true;
+        }
+    }
+    return false;
+}
+
 static void dashboard_render(MenuView *view)
 {
     const MachineState st = machine_get_state();
@@ -87,7 +104,7 @@ static void dashboard_render(MenuView *view)
         snprintf(view->lines[2], MENU_LINE_LEN, "Fallo: %s", machine_fault_name(machine_get_fault()));
     else if (st == MS_ESTOP)
         snprintf(view->lines[2], MENU_LINE_LEN, "Liberar + RESET");
-    else
+    else if (!recipe_status(view->lines[2]))
         snprintf(view->lines[2], MENU_LINE_LEN, " ");
     snprintf(view->lines[3], MENU_LINE_LEN, "OK: menu");
 }
@@ -168,7 +185,7 @@ void ui_init(void)
     display_init();
     menu_init();
     machine_add_state_listener(on_state_change);
-    machine_set_command_listener(on_command);
+    machine_add_command_listener(on_command);
     last_activity = millis();
     splash_start(last_activity); // contenido aplicado antes por domain_splash_init
     mode = splash_active(last_activity) ? UI_SPLASH : UI_DASHBOARD;

@@ -55,6 +55,14 @@ void config_defaults_splash(MachineConfig *cfg)
     cfg->splash.time_ms = 2000;
 }
 
+void config_defaults_recipe(MachineConfig *cfg, uint8_t index)
+{
+    if (index >= CONFIG_RECIPE_COUNT)
+        return;
+    memset(&cfg->recipe[index], 0, sizeof(cfg->recipe[index]));
+    cfg->recipe[index].cycles = 1;
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -64,4 +72,6 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_motor(cfg);
     config_defaults_console(cfg);
     config_defaults_splash(cfg);
+    for (uint8_t i = 0; i < CONFIG_RECIPE_COUNT; i++)
+        config_defaults_recipe(cfg, i);
 }

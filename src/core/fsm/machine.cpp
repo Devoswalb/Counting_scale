@@ -13,6 +13,7 @@ static const DomainOps *domain_ops[DOMAIN_COUNT];
 static MachineStateListener listeners[MAX_STATE_LISTENERS];
 static uint8_t listener_count = 0;
 static FactoryHandler factory_handler = nullptr;
+static CommandListener command_listener = nullptr;
 
 static MachineState state = MS_IDLE;
 static FaultCode fault = FAULT_NONE;
@@ -177,13 +178,14 @@ static bool print_generic_get(const Event &evt)
     return true;
 }
 
-static void machine_handle_event(const Event &evt)
+// Devuelve false si el estado impide el evento.
+static bool dispatch_event(const Event &evt)
 {
     // La ayuda solo imprime: se acepta en cualquier estado, también en FAULT y E-STOP.
     if (evt.type == EVT_HELP)
     {
         command_help_print(evt.domain);
-        return;
+        return true;
     }
 
     // Restablecer la configuración no mueve nada, pero no se hace con el
@@ -196,31 +198,43 @@ static void machine_handle_event(const Event &evt)
             factory_handler(evt.domain);
         else
             Console_Print(MSG_ERR, "FACTORY not available");
-        return;
+        return true;
     }
 
     if ((state == MS_FAULT || state == MS_ESTOP) && !is_allowed_in_safe_state(evt))
     {
         Console_Print(MSG_ERR, "Blocked in %s: send RESET", STATE_NAMES[state]);
-        return;
+        return false;
     }
 
     if (evt.domain == DOMAIN_SYSTEM)
-    {
         system_handle(evt);
-        return;
-    }
-
-    if (evt.domain >= DOMAIN_COUNT || !domain_ops[evt.domain])
-    {
+    else if (evt.domain >= DOMAIN_COUNT || !domain_ops[evt.domain])
         Console_Print(MSG_ERR, "No handler for domain %s", domain_toString(evt.domain));
-        return;
-    }
+    else if (!print_generic_get(evt))
+        domain_ops[evt.domain]->handle(evt);
+    return true;
+}
 
-    if (print_generic_get(evt))
+// Ejecuta el evento y clasifica el resultado por los mensajes que produjo.
+static void machine_handle_event(const Event &evt)
+{
+    const uint32_t errors = Console_MessageCount(MSG_ERR);
+    const uint32_t outputs = Console_MessageCount(MSG_OUT);
+
+    CommandResult result = CMD_BLOCKED;
+    if (dispatch_event(evt))
+        result = Console_MessageCount(MSG_ERR) != errors ? CMD_ERROR : CMD_OK;
+
+    if (evt.type == EVT_KEY_PRESS)
         return;
 
-    domain_ops[evt.domain]->handle(evt);
+    // Confirmación para la consola cuando el comando no respondió nada.
+    if (evt.source == EVT_SRC_SERIAL && result == CMD_OK && Console_MessageCount(MSG_OUT) == outputs)
+        Console_Print(MSG_OUT, "OK");
+
+    if (command_listener)
+        command_listener(evt, result);
 }
 
 //------------------------------------------------------------
@@ -253,6 +267,11 @@ void machine_register_domain(DomainType domain, const DomainOps *ops)
 void machine_safe_stop_all(void)
 {
     all_domains_safe_stop();
+}
+
+void machine_set_command_listener(CommandListener listener)
+{
+    command_listener = listener;
 }
 
 void machine_set_factory_handler(FactoryHandler handler)

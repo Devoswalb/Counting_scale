@@ -34,14 +34,14 @@ void parser_parse_line(const char *line)
     Console_Print(MSG_DBG, "Lexer OK");
 
     // --- MOTOR tk
-    parser_process_tokens(typed, token_count);
+    parser_process_tokens(typed, token_count, EVT_SRC_SERIAL);
 }
 
 // --------------------------------------------
 // Parser tokens (core)
 // --------------------------------------------
 
-bool parser_process_tokens(Token *typed, int token_count)
+bool parser_process_tokens(Token *typed, int token_count, EventSource source)
 {
     Event evt;
 
@@ -51,6 +51,7 @@ bool parser_process_tokens(Token *typed, int token_count)
         Console_Print(MSG_ERR, "Syntax error");
         return false;
     }
+    evt.source = source;
 
     //Console_Print(MSG_LOG, "Event built. cmd=%d", evt.type);
 

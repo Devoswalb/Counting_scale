@@ -362,7 +362,7 @@ static void menu_run_item_command(const MenuItem *item, Token *tokens)
         Console_Print(MSG_ERR, "Menu item without command");
         return;
     }
-    parser_process_tokens(tokens, count);
+    parser_process_tokens(tokens, count, EVT_SRC_UI);
 }
 
 // Lee el valor a través del núcleo: el menú no conoce los módulos.

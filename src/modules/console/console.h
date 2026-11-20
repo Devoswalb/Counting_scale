@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 // Niveles de la consola: cada nivel incluye los anteriores.
 //   SILENT  solo respuestas a comandos (MSG_OUT) y avisos de arranque (MSG_FORCE)
 //   QUIET   + errores (MSG_ERR)
@@ -32,6 +34,10 @@ const char *Console_LevelName(ConsoleLevel level);
 // Pide mostrar el prompt ">> " en la próxima llamada a Console_Update().
 // También se vuelve a mostrar solo tras cualquier mensaje impreso después de él.
 void Console_RequestPrompt(void);
+
+// Mensajes emitidos de un tipo desde el arranque (también los filtrados por
+// el nivel). La FSM lo usa para saber si un comando respondió o falló.
+uint32_t Console_MessageCount(MessageType type);
 void Console_Update(void);
 
 // Mensajes de más de 127 caracteres se recortan.

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <stdio.h>
+#include <string.h>
 #include "menu.h"
 #include "splash.h"
 #include "core/model/key_types.h"
@@ -12,6 +13,7 @@
 #define UI_TIMEOUT_MS 5000     // vuelta al dashboard sin actividad
 #define UI_MIN_RENDER_MS 100   // intervalo mínimo entre redibujados
 #define UI_REFRESH_MS 500      // refresco periódico (valores que cambian solos)
+#define UI_NOTICE_MS 2000      // aviso de comando bloqueado o rechazado
 
 typedef enum
 {
@@ -24,6 +26,49 @@ static UiMode mode = UI_DASHBOARD;
 static bool dirty = true;
 static uint32_t last_activity = 0;
 static uint32_t last_render = 0;
+
+// Aviso temporal sobre la pantalla actual (comando del menú que no se ejecutó).
+static bool notice_active = false;
+static uint32_t notice_since = 0;
+static char notice_lines[2][MENU_LINE_LEN];
+
+static void show_notice(const char *line1, const char *line2)
+{
+    snprintf(notice_lines[0], MENU_LINE_LEN, "%s", line1);
+    snprintf(notice_lines[1], MENU_LINE_LEN, "%s", line2);
+    notice_active = true;
+    notice_since = millis();
+    dirty = true;
+}
+
+static void notice_render(MenuView *view)
+{
+    memset(view, 0, sizeof(*view));
+    view->count = MENU_MAX_VISIBLE;
+    memcpy(view->lines[1], notice_lines[0], MENU_LINE_LEN);
+    memcpy(view->lines[2], notice_lines[1], MENU_LINE_LEN);
+}
+
+// Resultado de los comandos: solo se avisa de los lanzados desde el menú
+// (los de la consola ya tienen su respuesta por el puerto serie).
+static void on_command(const Event &evt, CommandResult result)
+{
+    if (evt.source != EVT_SRC_UI || result == CMD_OK)
+        return;
+
+    if (result == CMD_BLOCKED)
+    {
+        char line1[MENU_LINE_LEN];
+        const MachineState st = machine_get_state();
+        snprintf(line1, sizeof(line1), "Bloqueado en %s", machine_state_name(st));
+        show_notice(line1, st == MS_ESTOP ? "Liberar + RESET" : "Enviar RESET");
+    }
+    else
+    {
+        show_notice("Comando rechazado", "Ver consola");
+    }
+    buzzer_play(400, 150, 1); // tono grave: el comando no se ejecutó
+}
 
 static void dashboard_render(MenuView *view)
 {
@@ -52,6 +97,7 @@ static void on_state_change(MachineState previous, MachineState current)
     (void)previous;
     (void)current;
     splash_finish();
+    notice_active = false;
     mode = UI_DASHBOARD; // mostrar el nuevo estado de inmediato
     dirty = true;
 }
@@ -64,6 +110,13 @@ static void ui_handle(const Event &evt)
     buzzer_play(2000, 30, 1);
     last_activity = millis();
     dirty = true;
+
+    // Una tecla cierra el aviso sin llegar al menú.
+    if (notice_active)
+    {
+        notice_active = false;
+        return;
+    }
 
     // Una tecla durante la pantalla inicial la salta.
     if (mode == UI_SPLASH)
@@ -115,6 +168,7 @@ void ui_init(void)
     display_init();
     menu_init();
     machine_add_state_listener(on_state_change);
+    machine_set_command_listener(on_command);
     last_activity = millis();
     splash_start(last_activity); // contenido aplicado antes por domain_splash_init
     mode = splash_active(last_activity) ? UI_SPLASH : UI_DASHBOARD;
@@ -138,6 +192,12 @@ void ui_update(void)
         dirty = true;
     }
 
+    if (notice_active && now - notice_since >= UI_NOTICE_MS)
+    {
+        notice_active = false;
+        dirty = true;
+    }
+
     if (now - last_render >= UI_REFRESH_MS)
         dirty = true;
 
@@ -145,7 +205,9 @@ void ui_update(void)
         return;
 
     MenuView view;
-    if (mode == UI_SPLASH)
+    if (notice_active)
+        notice_render(&view);
+    else if (mode == UI_SPLASH)
         splash_render(&view);
     else if (mode == UI_DASHBOARD)
         dashboard_render(&view);

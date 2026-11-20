@@ -63,8 +63,12 @@ static uint8_t input_level[64];
 static uint32_t input_mv[64];
 int digitalRead(uint8_t pin) { return input_level[pin & 63]; }
 uint32_t analogReadMilliVolts(uint8_t pin) { return input_mv[pin & 63]; }
+static uint32_t message_counts[MSG_FORCE + 1];
+uint32_t Console_MessageCount(MessageType type) { return type <= MSG_FORCE ? message_counts[type] : 0; }
 void Console_Print(MessageType type, const char *format, ...)
 {
+    if (type <= MSG_FORCE)
+        ++message_counts[type];
     if (type == MSG_ERR)
         ++console_errors;
     va_list args;
@@ -1438,6 +1442,85 @@ static void test_factory()
     machine_init();
 }
 
+// Dominio que siempre informa de un error (para el resultado CMD_ERROR).
+static void error_handle(const Event &) { Console_Print(MSG_ERR, "fallo simulado"); }
+static const DomainOps ERROR_OPS = {error_handle, nullptr, nullptr};
+
+static unsigned command_calls = 0;
+static CommandResult last_result = CMD_OK;
+static EventSource last_source = EVT_SRC_INTERNAL;
+static void record_command(const Event &evt, CommandResult result)
+{
+    ++command_calls;
+    last_result = result;
+    last_source = evt.source;
+}
+
+static void run_command(EventType type, DomainType domain, EventSource source, uint8_t id = 0,
+                        ParamType param = PARAM_UNKNOW)
+{
+    Event evt = {};
+    evt.type = type;
+    evt.domain = domain;
+    evt.id = id;
+    evt.param = param;
+    evt.source = source;
+    eventQueue_push(evt);
+    machine_update();
+}
+
+static void test_command_results()
+{
+    eventQueue_init();
+    machine_init();
+    machine_register_domain(DOMAIN_MOTOR, &FAKE_OPS);
+    machine_register_domain(DOMAIN_CUSTOM, &ERROR_OPS);
+    machine_set_command_listener(record_command);
+    command_calls = 0;
+
+    // Consola: "OK" solo si el comando no respondió nada
+    reset_console_capture();
+    run_command(EVT_SET, DOMAIN_MOTOR, EVT_SRC_SERIAL);
+    check(console_log == "OK\n" && command_calls == 1 && last_result == CMD_OK &&
+              last_source == EVT_SRC_SERIAL,
+          "comando de consola sin respuesta: OK");
+    reset_console_capture();
+    run_command(EVT_GET, DOMAIN_MOTOR, EVT_SRC_SERIAL, 1, PARAM_SPEED);
+    check(console_log == "MOTOR 1 SPEED=42\n" && last_result == CMD_OK, "un GET responde su valor, sin OK");
+    reset_console_capture();
+    run_command(EVT_SET, DOMAIN_CUSTOM, EVT_SRC_SERIAL);
+    check(!logged("OK") && console_error_count() == 1 && last_result == CMD_ERROR,
+          "error del dominio: CMD_ERROR y sin OK");
+    reset_console_capture();
+    run_command(EVT_START, DOMAIN_SYSTEM, EVT_SRC_SERIAL);
+    check(logged("OK") && machine_get_state() == MS_RUNNING, "START global: OK tras el cambio de estado");
+    run_command(EVT_STOP, DOMAIN_SYSTEM, EVT_SRC_INTERNAL);
+
+    // Otros orígenes: sin OK por consola, pero con resultado para la UI
+    reset_console_capture();
+    run_command(EVT_SET, DOMAIN_MOTOR, EVT_SRC_UI);
+    check(console_log.empty() && last_result == CMD_OK && last_source == EVT_SRC_UI,
+          "comando del menú: sin OK por consola");
+    reset_console_capture();
+    run_command(EVT_SET, DOMAIN_MOTOR, EVT_SRC_INTERNAL);
+    check(console_log.empty(), "evento interno: sin OK");
+
+    // Bloqueado por el estado
+    machine_raise_fault(FAULT_HW);
+    reset_console_capture();
+    run_command(EVT_SET, DOMAIN_MOTOR, EVT_SRC_UI);
+    check(last_result == CMD_BLOCKED && !logged("OK") && logged("Blocked in FAULT"),
+          "comando bloqueado en FAULT: CMD_BLOCKED");
+
+    // Las teclas no son comandos
+    const unsigned calls = command_calls;
+    run_command(EVT_KEY_PRESS, DOMAIN_MENU, EVT_SRC_UI);
+    check(command_calls == calls, "las teclas no notifican resultado");
+
+    machine_set_command_listener(nullptr);
+    machine_init();
+}
+
 static void test_custom_length()
 {
     Event evt = {};
@@ -1505,7 +1588,10 @@ int main(int argc, char **argv)
         test_custom_length();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "fsm") == 0)
+    {
         test_factory();
+        test_command_results();
+    }
     printf("%u comprobaciones, %u fallos (%s)\n", checks, failures, group);
     return failures || checks == 0 ? 1 : 0;
 }

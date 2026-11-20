@@ -103,6 +103,24 @@ static void test_levels()
     check(CONSOLE_DEFAULT_LEVEL == CONSOLE_LOG, "nivel por defecto: LOG");
 }
 
+static void test_message_counts()
+{
+    Console_SetLevel(CONSOLE_SILENT);
+    const uint32_t errors = Console_MessageCount(MSG_ERR);
+    const uint32_t logs = Console_MessageCount(MSG_LOG);
+    const uint32_t outs = Console_MessageCount(MSG_OUT);
+    Console_RequestPrompt();
+    Serial.reset();
+    Console_Print(MSG_ERR, "e");
+    Console_Print(MSG_LOG, "l");
+    Console_Print(MSG_OUT, "o");
+    check(Console_MessageCount(MSG_ERR) == errors + 1 && Console_MessageCount(MSG_LOG) == logs + 1 &&
+              Console_MessageCount(MSG_OUT) == outs + 1,
+          "se cuentan todos los mensajes, también los filtrados");
+    check(Serial.output() == "o\r\n", "el nivel solo filtra la salida");
+    check(Console_MessageCount(static_cast<MessageType>(99)) == 0, "tipo inválido: 0");
+}
+
 static void test_prefixes_and_truncation()
 {
     Console_SetLevel(CONSOLE_DEBUG);
@@ -196,6 +214,7 @@ static void test_console_domain()
 int main(int, char **)
 {
     test_levels();
+    test_message_counts();
     test_prefixes_and_truncation();
     test_prompt();
     test_console_domain();

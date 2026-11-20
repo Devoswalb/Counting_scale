@@ -42,6 +42,22 @@ typedef struct
 
 typedef void (*MachineStateListener)(MachineState previous, MachineState current);
 
+// Resultado de un comando (todos los eventos salvo las teclas):
+//   CMD_OK       ejecutado sin errores
+//   CMD_ERROR    el dominio informó de un error
+//   CMD_BLOCKED  rechazado por el estado (FAULT / E-STOP)
+// Un comando de la consola que termina en CMD_OK sin haber respondido nada
+// recibe "OK".
+typedef enum
+{
+    CMD_OK = 0,
+    CMD_ERROR,
+    CMD_BLOCKED
+} CommandResult;
+
+typedef void (*CommandListener)(const Event &evt, CommandResult result);
+void machine_set_command_listener(CommandListener listener); // uno (la UI)
+
 void machine_init(void);
 void machine_update(void);
 

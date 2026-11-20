@@ -6,6 +6,7 @@
 static ConsoleLevel g_level = CONSOLE_DEFAULT_LEVEL;
 static bool g_promptPending = true;
 static bool g_promptShown = false;
+static uint32_t g_counts[MSG_FORCE + 1];
 
 static const char *const LEVEL_NAMES[CONSOLE_LEVEL_COUNT] = {"SILENT", "QUIET", "LOG", "DEBUG"};
 
@@ -61,8 +62,15 @@ static bool shouldPrint(MessageType type)
     }
 }
 
+uint32_t Console_MessageCount(MessageType type)
+{
+    return type <= MSG_FORCE ? g_counts[type] : 0;
+}
+
 void Console_Print(MessageType type, const char *format, ...)
 {
+    if (type <= MSG_FORCE)
+        g_counts[type]++;
     if (!shouldPrint(type))
         return;
 

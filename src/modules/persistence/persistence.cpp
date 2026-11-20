@@ -48,6 +48,7 @@ static const Section SECTIONS[] = {
     RECIPE_SECTION("rcp2", 2),
     RECIPE_SECTION("rcp3", 3),
     {"wifi", CONFIG_VER_WIFI, offsetof(MachineConfig, wifi), MEMBER_SIZE(MachineConfig, wifi), config_defaults_wifi},
+    {"cnt", CONFIG_VER_COUNTER, offsetof(MachineConfig, counter), MEMBER_SIZE(MachineConfig, counter), config_defaults_counter},
 };
 
 constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);

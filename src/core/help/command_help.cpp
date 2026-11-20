@@ -103,6 +103,14 @@ static const char *const WIFI_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const COUNTER_EXAMPLES[] = {
+    "SET COUNTER 0 INPUT 1    count SENSOR 1 (-1 = none)",
+    "GET COUNTER 0            input, count, running",
+    "SET COUNTER 0 VALUE 0    clear",
+    "STOP COUNTER 0 / START COUNTER 0   pause / resume",
+    nullptr,
+};
+
 typedef struct
 {
     DomainType domain;
@@ -132,6 +140,8 @@ static const DomainHelp DOMAIN_HELP[] = {
      "SAVE RECIPE <id>   stores steps and CYCLES"},
     {DOMAIN_WIFI, "network + web dashboard", BIT64(PARAM_STATE), WIFI_EXAMPLES,
      "SAVE WIFI 0        stores SSID, PASS and AUTO (connect at boot)"},
+    {DOMAIN_COUNTER, "input counters (not saved)", BIT64(PARAM_STATE), COUNTER_EXAMPLES,
+     "SAVE COUNTER <id>  stores INPUT; the count restarts at 0"},
 };
 
 //------------------------------------------------------------

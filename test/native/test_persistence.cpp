@@ -67,7 +67,7 @@ static SectionStatus status_of(const char *key)
     return SECTION_DEFAULTS;
 }
 
-static const char *const KEYS[] = {"cust", "out", "sens", "motor", "cons", "splash", "rcp0", "rcp1", "rcp2", "rcp3", "wifi"};
+static const char *const KEYS[] = {"cust", "out", "sens", "motor", "cons", "splash", "rcp0", "rcp1", "rcp2", "rcp3", "wifi", "cnt"};
 
 static unsigned total_writes()
 {

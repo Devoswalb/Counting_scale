@@ -68,6 +68,12 @@ void config_defaults_wifi(MachineConfig *cfg)
     memset(&cfg->wifi, 0, sizeof(cfg->wifi)); // sin red, sin conexión al arrancar
 }
 
+void config_defaults_counter(MachineConfig *cfg)
+{
+    for (uint8_t i = 0; i < CONFIG_COUNTER_COUNT; i++)
+        cfg->counter.input[i] = -1; // sin entrada
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -80,4 +86,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
     for (uint8_t i = 0; i < CONFIG_RECIPE_COUNT; i++)
         config_defaults_recipe(cfg, i);
     config_defaults_wifi(cfg);
+    config_defaults_counter(cfg);
 }

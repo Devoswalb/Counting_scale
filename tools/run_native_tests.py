@@ -47,6 +47,8 @@ SOURCES = [
     ROOT / "src/modules/net/net.cpp",
     ROOT / "src/modules/net/status_report.cpp",
     ROOT / "src/domains/domain_wifi.cpp",
+    ROOT / "src/modules/counter/counter.cpp",
+    ROOT / "src/domains/domain_counter.cpp",
 ]
 
 # La persistencia real va en un ejecutable aparte: test_base simula
@@ -69,7 +71,7 @@ CONSOLE_SOURCES = [
     ROOT / "src/domains/domain_console.cpp",
 ]
 
-BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor", "ui", "recipe", "wifi"]
+BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor", "ui", "recipe", "wifi", "counter"]
 
 
 def find_msvc():

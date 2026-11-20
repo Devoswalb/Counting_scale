@@ -36,6 +36,8 @@
 #include "modules/net/net.h"
 #include "modules/net/status_report.h"
 #include "support/fake_wifi.h"
+#include "domains/domain_counter.h"
+#include "modules/counter/counter.h"
 #include "domains/domain_factory.h"
 #include "domains/domain_splash.h"
 #include "modules/ui/splash.h"
@@ -1983,8 +1985,143 @@ static void test_status_report()
               s.find("{\"id\":1,\"name\":\"PWM1\",\"pwm\":true") != std::string::npos,
           "motores, sensores y salidas con sus nombres de config/");
 
+    machine_register_domain(DOMAIN_COUNTER, domain_counter_ops());
+    sensor_init();
+    counter_init();
+    check(counter_assign(1, 1), "contador 1 asignado a SENS2");
+    status_report_json(json, sizeof(json));
+    const std::string with_counters(json);
+    check(with_counters.find("\"counters\":[{\"id\":0,\"input\":-1,\"input_name\":\"\"") != std::string::npos &&
+              with_counters.find("{\"id\":1,\"input\":1,\"input_name\":\"SENS2\",\"value\":0,\"running\":true}") !=
+                  std::string::npos,
+          "contadores en el JSON");
+
     char small[64];
     check(status_report_json(small, sizeof(small)) == 0 && small[0] == '\0', "buffer pequeño: 0 y cadena vacía");
+}
+
+// --- Contadores ----------------------------------------------------------------
+
+// Una activación completa de SENS2 (activo en bajo, antirrebote de 10 ms).
+static void pulse_sens2()
+{
+    const uint8_t pin = SENSOR_TABLE[1].pin;
+    input_level[pin] = LOW;
+    for (int i = 0; i < 3; i++)
+    {
+        fake_now += 10;
+        sensor_update();
+        counter_update();
+    }
+    input_level[pin] = HIGH;
+    for (int i = 0; i < 3; i++)
+    {
+        fake_now += 10;
+        sensor_update();
+        counter_update();
+    }
+}
+
+static void test_counter_module()
+{
+    fake_now = 20000;
+    for (const SensorDef &def : SENSOR_TABLE)
+        input_level[def.pin] = HIGH;
+    sensor_init();
+    counter_init();
+    check(counter_input(0) == COUNTER_NO_INPUT && counter_value(0) == 0 && counter_running(0),
+          "arranca sin entrada, a 0 y en marcha");
+    pulse_sens2();
+    check(counter_value(0) == 0, "sin entrada no cuenta");
+
+    check(counter_assign(0, 1) && counter_input(0) == 1, "asignar SENS2");
+    pulse_sens2();
+    pulse_sens2();
+    pulse_sens2();
+    check(counter_value(0) == 3, "cuenta las activaciones reales de la entrada");
+
+    counter_set_running(0, false);
+    pulse_sens2();
+    check(counter_value(0) == 3, "en pausa no cuenta");
+    counter_set_running(0, true);
+    pulse_sens2();
+    check(counter_value(0) == 4, "al reanudar, solo las nuevas");
+
+    check(counter_set_value(0, 0) && counter_value(0) == 0, "borrar");
+    check(!counter_set_value(0, -1) && !counter_set_value(0, SENSOR_LIMIT + 1), "valor fuera de rango");
+
+    sensor_set_count(1, 0); // alguien pone a cero el recuento del sensor
+    counter_update();
+    pulse_sens2();
+    check(counter_value(0) == 1, "si el sensor se pone a cero, el contador no salta");
+
+    check(counter_assign(1, 1), "dos contadores sobre la misma entrada");
+    pulse_sens2();
+    check(counter_value(0) == 2 && counter_value(1) == 1, "cada uno cuenta desde su asignación");
+    check(counter_assign(0, 2) && counter_value(0) == 0, "reasignar pone la cuenta a 0");
+    check(!counter_assign(0, 9) && counter_input(0) == 2, "entrada inexistente rechazada");
+    check(counter_assign(0, COUNTER_NO_INPUT) && counter_input(0) == COUNTER_NO_INPUT, "quitar la entrada");
+    check(!counter_valid(COUNTER_COUNT), "contador inexistente");
+}
+
+static Event counter_event(EventType type, uint8_t id, ParamType param = PARAM_UNKNOW, int32_t value = 0)
+{
+    Event evt = {};
+    evt.type = type;
+    evt.domain = DOMAIN_COUNTER;
+    evt.id = id;
+    evt.param = param;
+    evt.value = value;
+    return evt;
+}
+
+static void test_counter_domain()
+{
+    fake_now = 30000;
+    for (const SensorDef &def : SENSOR_TABLE)
+        input_level[def.pin] = HIGH;
+    sensor_init();
+    for (uint8_t i = 0; i < CONFIG_COUNTER_COUNT; i++)
+        fake_config.counter.input[i] = -1;
+    fake_config.counter.input[2] = 1;
+    config_saves = 0;
+    domain_counter_init();
+    check(counter_input(2) == 1 && counter_input(0) == COUNTER_NO_INPUT, "init aplica las entradas guardadas");
+
+    machine_counter_handle(counter_event(EVT_SET, 0, PARAM_INPUT, 1));
+    check(counter_input(0) == 1 && fake_config.counter.input[0] == 1, "SET COUNTER 0 INPUT 1");
+    pulse_sens2();
+    pulse_sens2();
+    reset_console_capture();
+    machine_counter_handle(counter_event(EVT_GET, 0));
+    check(logged("COUNTER 0 INPUT=1 (SENS2) VALUE=2 RUNNING"), "GET COUNTER 0");
+
+    const DomainOps *ops = domain_counter_ops();
+    int32_t value = -1;
+    check(ops->get(0, PARAM_VALUE, &value) && value == 2 && ops->get(0, PARAM_INPUT, &value) && value == 1 &&
+              ops->get(0, PARAM_STATE, &value) && value == 1 && !ops->safe_stop,
+          "lecturas para el núcleo, el menú y el dashboard");
+
+    machine_counter_handle(counter_event(EVT_STOP, 0));
+    pulse_sens2();
+    check(counter_value(0) == 2 && ops->get(0, PARAM_STATE, &value) && value == 0, "STOP pausa");
+    machine_counter_handle(counter_event(EVT_START, 0));
+    machine_counter_handle(counter_event(EVT_SET, 0, PARAM_VALUE, 0));
+    check(counter_value(0) == 0 && counter_running(0), "START reanuda y VALUE 0 borra");
+
+    reset_console_capture();
+    machine_counter_handle(counter_event(EVT_SET, 0, PARAM_INPUT, 7));
+    machine_counter_handle(counter_event(EVT_SET, 0, PARAM_STATE, 1));
+    check(console_error_count() == 2 && counter_input(0) == 1, "entrada inexistente y STATE rechazados");
+
+    machine_counter_handle(counter_event(EVT_SAVE, 0));
+    check(config_saves == 1, "SAVE guarda las entradas");
+
+    fake_config.counter.input[3] = 9;
+    reset_console_capture();
+    domain_counter_init();
+    check(console_error_count() == 1 && fake_config.counter.input[3] == -1 && counter_value(0) == 0,
+          "entrada guardada inexistente: ninguna; la cuenta empieza en 0");
 }
 
 static void test_custom_length()
@@ -2030,6 +2167,11 @@ int main(int argc, char **argv)
         test_net();
         test_wifi_domain();
         test_status_report();
+    }
+    if (strcmp(group, "all") == 0 || strcmp(group, "counter") == 0)
+    {
+        test_counter_module();
+        test_counter_domain();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "led") == 0)
     {

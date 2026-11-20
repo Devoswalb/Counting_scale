@@ -15,5 +15,6 @@ typedef enum
     DOMAIN_SPLASH,   // pantalla inicial de la LCD
     DOMAIN_RECIPE,   // secuencias de pasos programables
     DOMAIN_WIFI,     // red WiFi y dashboard web
+    DOMAIN_COUNTER,  // contadores asignables a una entrada
     DOMAIN_COUNT
 } DomainType;

@@ -306,6 +306,56 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_STATE] = {.min = 0, .max = 3, .max_step = 0, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}
          },
+         {
+            // Contadores: STATE (en marcha) es de solo lectura.
+            .domain = DOMAIN_COUNTER,
+            .supported_params_mask =
+            BIT64(PARAM_STATE) |
+            BIT64(PARAM_VALUE) |
+            BIT64(PARAM_INPUT),
+            .supported_cmds_mask =
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET) |
+            BIT32(EVT_SAVE) |
+            BIT32(EVT_START) |
+            BIT32(EVT_STOP),
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = {.min = 0, .max = 1, .max_step = 0, .has_range = true},
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = PARAM_UNUSED,
+                [PARAM_TIME] = PARAM_UNUSED,
+                [PARAM_YEAR] = PARAM_UNUSED,
+                [PARAM_MONTH] = PARAM_UNUSED,
+                [PARAM_DAY] = PARAM_UNUSED,
+                [PARAM_HOUR] = PARAM_UNUSED,
+                [PARAM_MINUTE] = PARAM_UNUSED,
+                [PARAM_SECOND] = PARAM_UNUSED,
+                [PARAM_PULSE] = PARAM_UNUSED,
+                [PARAM_VALUE] = {.min = 0, .max = SENSOR_LIMIT, .max_step = 1, .has_range = true},
+                [PARAM_COUNTER] = PARAM_UNUSED,
+                [PARAM_LOW] = PARAM_UNUSED,
+                [PARAM_HIGH] = PARAM_UNUSED,
+                [PARAM_ACCEL] = PARAM_UNUSED,
+                [PARAM_POS] = PARAM_UNUSED,
+                [PARAM_MOVE] = PARAM_UNUSED,
+                [PARAM_RUN] = PARAM_UNUSED,
+                [PARAM_HOME] = PARAM_UNUSED,
+                [PARAM_ORIGIN] = PARAM_UNUSED,
+                [PARAM_LEVEL] = PARAM_UNUSED,
+                [PARAM_LINE1] = PARAM_UNUSED,
+                [PARAM_LINE2] = PARAM_UNUSED,
+                [PARAM_ADD] = PARAM_UNUSED,
+                [PARAM_STEP] = PARAM_UNUSED,
+                [PARAM_INSERT] = PARAM_UNUSED,
+                [PARAM_DELETE] = PARAM_UNUSED,
+                [PARAM_CYCLES] = PARAM_UNUSED,
+                [PARAM_SSID] = PARAM_UNUSED,
+                [PARAM_PASS] = PARAM_UNUSED,
+                [PARAM_INPUT] = {.min = -1, .max = SENSOR_COUNT - 1, .max_step = 1, .has_range = true}},
+            .id_range = {.min = 0, .max = CONFIG_COUNTER_COUNT - 1, .has_range = true}
+         },
 };
 
 const DomainCapabilities *

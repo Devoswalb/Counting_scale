@@ -75,11 +75,22 @@ const char label_recipe0[] PROGMEM = "Start recipe 0";
 const char label_recipe1[] PROGMEM = "Start recipe 1";
 const char label_recipe2[] PROGMEM = "Start recipe 2";
 const char label_recipe3[] PROGMEM = "Start recipe 3";
+const char label_counters[] PROGMEM = "Counters";
+const char label_counter0[] PROGMEM = "Counter 0";
+const char label_counter1[] PROGMEM = "Counter 1";
+const char label_counter2[] PROGMEM = "Counter 2";
+const char label_counter3[] PROGMEM = "Counter 3";
+const char label_count[] PROGMEM = "Count";
+const char label_input[] PROGMEM = "Input";
+const char label_clear[] PROGMEM = "Clear";
+const char label_resume[] PROGMEM = "Resume";
+const char label_pause[] PROGMEM = "Pause";
 
 // La tabla nombra instancias por número: comprobar que existen.
 static_assert(MOTOR_COUNT == 2, "menu_table: el menú Motor tiene un submenú por motor (Motor 0 y Motor 1)");
 static_assert(ACTUATOR_COUNT >= 2, "menu_table: Outputs usa OUT 0 (RELAY1) y OUT 1 (PWM1)");
 static_assert(CONFIG_RECIPE_COUNT == 4, "menu_table: Recipes tiene un elemento por receta");
+static_assert(CONFIG_COUNTER_COUNT == 4, "menu_table: Counters tiene un submenú por contador");
 static_assert(SENSOR_COUNT > SENSOR_ID_HOME2, "menu_table: Sensors muestra los sensores 0..3, HOME1 y HOME2");
 
 // Submenú de un motor: los mismos ítems, cambia la instancia `n`.
@@ -93,6 +104,16 @@ static_assert(SENSOR_COUNT > SENSOR_ID_HOME2, "menu_table: Sensors muestra los s
     {(first_id) + 5, menu_id, MENU_ITEM_COMMAND, label_home, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_HOME), TOK_NUM(-1)}}, \
     {(first_id) + 6, menu_id, MENU_ITEM_COMMAND, label_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n)}}, \
     {(first_id) + 7, menu_id, MENU_ITEM_BACK, label_back}
+
+// Submenú de un contador: cuenta en vivo, entrada (sensor, -1 = ninguna),
+// borrar, reanudar y pausar. Usa los ids first_id .. first_id + 5.
+#define COUNTER_MENU(menu_id, first_id, n)                                                                                                                      \
+    {(first_id) + 0, menu_id, MENU_ITEM_VALUE, label_count, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_COUNTER), TOK_NUM(n), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}}, \
+    {(first_id) + 1, menu_id, MENU_ITEM_PARAM, label_input, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_COUNTER), TOK_NUM(n), TOK_PARAM(PARAM_INPUT), TOK_NUM(0)}}, \
+    {(first_id) + 2, menu_id, MENU_ITEM_COMMAND, label_clear, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_COUNTER), TOK_NUM(n), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}}, \
+    {(first_id) + 3, menu_id, MENU_ITEM_COMMAND, label_resume, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_COUNTER), TOK_NUM(n)}}, \
+    {(first_id) + 4, menu_id, MENU_ITEM_COMMAND, label_pause, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_COUNTER), TOK_NUM(n)}}, \
+    {(first_id) + 5, menu_id, MENU_ITEM_BACK, label_back}
 
 // id: único en la tabla. parent: id del submenú que lo contiene (255 = raíz).
 // Los ids no tienen que ser consecutivos; el orden de las filas es el del menú.
@@ -159,6 +180,18 @@ const MenuItem menu_table[] PROGMEM =
         {54, 50, MENU_ITEM_COMMAND, label_recipe3, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(3)}},
         {55, 50, MENU_ITEM_COMMAND, label_stop_all, NO_UNIT, {TOK_CMD(EVT_STOP)}},
         {56, 50, MENU_ITEM_BACK, label_back},
+
+        // Contadores (no se guardan; la entrada asignada sí, con SAVE COUNTER)
+        {80, 255, MENU_ITEM_SUBMENU, label_counters},
+        {81, 80, MENU_ITEM_SUBMENU, label_counter0},
+        {82, 80, MENU_ITEM_SUBMENU, label_counter1},
+        {83, 80, MENU_ITEM_SUBMENU, label_counter2},
+        {84, 80, MENU_ITEM_SUBMENU, label_counter3},
+        {85, 80, MENU_ITEM_BACK, label_back},
+        COUNTER_MENU(81, 90, 0),
+        COUNTER_MENU(82, 100, 1),
+        COUNTER_MENU(83, 110, 2),
+        COUNTER_MENU(84, 120, 3),
 };
 
 const uint8_t menu_table_size = sizeof(menu_table) / sizeof(MenuItem);

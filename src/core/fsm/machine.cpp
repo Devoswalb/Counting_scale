@@ -146,6 +146,7 @@ static bool is_allowed_in_safe_state(const Event &evt)
     if (evt.domain == DOMAIN_MENU || evt.domain == DOMAIN_CLOCK ||
         evt.domain == DOMAIN_SENSOR || evt.domain == DOMAIN_CONSOLE ||
         evt.domain == DOMAIN_SPLASH || evt.domain == DOMAIN_RECIPE || evt.domain == DOMAIN_WIFI ||
+        evt.domain == DOMAIN_COUNTER ||
         evt.type == EVT_KEY_PRESS)
         return true;
 

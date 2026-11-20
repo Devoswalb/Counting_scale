@@ -6,7 +6,8 @@
 //
 //   FACTORY            toda la configuración guardada vuelve a sus valores por defecto
 //   FACTORY <DOMAIN>   solo la de un dominio: CUSTOM, OUT, SENSOR, MOTOR,
-//                      CONSOLE, SPLASH, RECIPE (las cuatro recetas) o WIFI
+//                      CONSOLE, SPLASH, RECIPE (las cuatro recetas), WIFI o
+//                      COUNTER (entradas asignadas)
 //
 // Hay que repetir el mismo comando antes de FACTORY_CONFIRM_MS para confirmar.
 // Al confirmar: paro seguro de todos los dominios, escritura de los valores por

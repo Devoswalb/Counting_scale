@@ -13,6 +13,7 @@
 //  "motors":[{"id":0,"name":"MOTOR1","state":"IDLE","pos":0,"speed":800}],
 //  "sensors":[{"id":0,"name":"LIMIT1","state":1,"value":1,"count":5,"unit":""}],
 //  "outputs":[{"id":0,"name":"RELAY1","pwm":false,"state":0,"duty":50}],
+//  "counters":[{"id":0,"input":1,"input_name":"SENS2","value":12,"running":true}],
 //  "wifi":{"rssi":-61}}
 //
 // Devuelve la longitud escrita, o 0 si no cabe en `size` (buffer recomendado:

@@ -42,6 +42,8 @@ typedef enum
     // WiFi
     PARAM_SSID,      // nombre de la red (texto)
     PARAM_PASS,      // clave de la red (texto)
+    // Contadores
+    PARAM_INPUT,     // entrada asignada (sensor, -1 = ninguna)
     PARAM_COUNT
 } ParamType;
 

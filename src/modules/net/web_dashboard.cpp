@@ -34,6 +34,7 @@ th{color:var(--mut);font-weight:500;border-top:0}td.n{text-align:right;font-vari
 <section><h2>Motores</h2><table><thead><tr><th>Motor</th><th>Estado</th><th class="n">Posición</th><th class="n">Velocidad</th></tr></thead><tbody id="motors"></tbody></table></section>
 <section><h2>Sensores</h2><table><thead><tr><th>Sensor</th><th>Estado</th><th class="n">Valor</th><th class="n">Cuenta</th></tr></thead><tbody id="sensors"></tbody></table></section>
 <section><h2>Salidas</h2><table><thead><tr><th>Salida</th><th>Estado</th><th class="n">Duty</th></tr></thead><tbody id="outputs"></tbody></table></section>
+<section><h2>Contadores</h2><table><thead><tr><th>Contador</th><th>Entrada</th><th class="n">Cuenta</th><th>Estado</th></tr></thead><tbody id="counters"></tbody></table></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -49,6 +50,7 @@ fill('general',[['Firmware',d.fw],['Fallo',d.fault],['Reloj',d.clock||'sin ajust
 fill('motors',d.motors.map(m=>[m.name,m.state,m.pos,m.speed]));
 fill('sensors',d.sensors.map(s=>[s.name,dot(s.state),s.value+(s.unit?' '+s.unit:''),s.count]));
 fill('outputs',d.outputs.map(o=>[o.name,dot(o.state),o.pwm?o.duty+' %':'—']));
+fill('counters',d.counters.map(c=>['C'+c.id,c.input<0?'—':c.input_name,c.value,c.input<0?'—':(c.running?'contando':'en pausa')]));
 }catch(e){$('err').style.display='inline'}}
 tick();setInterval(tick,1000);
 </script></body></html>)HTML";

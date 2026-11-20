@@ -45,6 +45,8 @@ src/
 │   ├── domain_clock.h
 │   ├── domain_console.cpp
 │   ├── domain_console.h
+│   ├── domain_counter.cpp
+│   ├── domain_counter.h
 │   ├── domain_custom.cpp
 │   ├── domain_custom.h
 │   ├── domain_factory.cpp
@@ -131,6 +133,9 @@ src/
 │   ├── console/
 │   │   ├── console.cpp
 │   │   └── console.h
+│   ├── counter/
+│   │   ├── counter.cpp
+│   │   └── counter.h
 │   ├── display/
 │   │   ├── display.cpp
 │   │   └── display.h

@@ -18,6 +18,7 @@
 #define CONFIG_VER_SPLASH 1
 #define CONFIG_VER_RECIPE 1
 #define CONFIG_VER_WIFI 1
+#define CONFIG_VER_COUNTER 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -30,6 +31,7 @@
 #define CONFIG_RECIPE_STEP_LEN 41 // 40 caracteres + terminador
 #define CONFIG_WIFI_SSID_LEN 33   // 32 caracteres (estándar WiFi) + terminador
 #define CONFIG_WIFI_PASS_LEN 41   // 40 caracteres (límite de texto de un comando)
+#define CONFIG_COUNTER_COUNT 4
 
 typedef char custom_type[CONFIG_CUSTOM_LEN];
 
@@ -85,6 +87,12 @@ typedef struct
     uint8_t autostart; // 1 = conectar al arrancar
 } WifiConfig;
 
+// Contadores: solo la entrada asignada (la cuenta no se guarda).
+typedef struct
+{
+    int8_t input[CONFIG_COUNTER_COUNT]; // sensor, o -1 = ninguna
+} CounterConfig;
+
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
@@ -95,6 +103,7 @@ typedef struct
     SplashConfig splash;                       // pantalla inicial
     RecipeConfig recipe[CONFIG_RECIPE_COUNT];  // recetas (una sección de NVS cada una)
     WifiConfig wifi;                           // red WiFi
+    CounterConfig counter;                     // entradas de los contadores
 } MachineConfig;
 
 // Valores por defecto de toda la configuración o de una sección.
@@ -107,3 +116,4 @@ void config_defaults_console(MachineConfig *cfg);
 void config_defaults_splash(MachineConfig *cfg);
 void config_defaults_recipe(MachineConfig *cfg, uint8_t index); // una receta vacía
 void config_defaults_wifi(MachineConfig *cfg);
+void config_defaults_counter(MachineConfig *cfg);

@@ -13,6 +13,7 @@
 #include "domains/domain_splash.h"
 #include "domains/domain_recipe.h"
 #include "domains/domain_wifi.h"
+#include "domains/domain_counter.h"
 #include "drivers/buzzer/buzzer.h"
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
@@ -51,6 +52,7 @@ void app_init()
     domain_output_init();
     sensor_init();
     domain_sensor_init();
+    domain_counter_init(); // tras los sensores: asigna las entradas guardadas
     motor_init(); // después de los sensores: usa los finales de carrera
     domain_motor_init();
     i2c_bus_init();
@@ -66,6 +68,7 @@ void app_init()
     machine_register_domain(DOMAIN_SPLASH, domain_splash_ops());
     machine_register_domain(DOMAIN_RECIPE, domain_recipe_ops());
     machine_register_domain(DOMAIN_WIFI, domain_wifi_ops());
+    machine_register_domain(DOMAIN_COUNTER, domain_counter_ops());
     machine_set_factory_handler(domain_factory_request);
     machine_register_domain(DOMAIN_MENU, ui_ops());
 

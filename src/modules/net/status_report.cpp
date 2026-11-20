@@ -116,6 +116,17 @@ size_t status_report_json(char *out, size_t size)
               static_cast<long>(get(DOMAIN_OUTPUT, i, PARAM_STATE)), static_cast<long>(get(DOMAIN_OUTPUT, i, PARAM_DUTY)));
     }
 
+    w.add("],\"counters\":[");
+    for (uint8_t i = 0; i < CONFIG_COUNTER_COUNT; i++)
+    {
+        const int32_t input = get(DOMAIN_COUNTER, i, PARAM_INPUT, -1);
+        const char *name = (input >= 0 && input < SENSOR_COUNT) ? SENSOR_TABLE[input].name : "";
+        w.add("%s{\"id\":%u,\"input\":%ld,\"input_name\":\"%s\",\"value\":%ld,\"running\":%s}", i ? "," : "",
+              static_cast<unsigned>(i), static_cast<long>(input), name,
+              static_cast<long>(get(DOMAIN_COUNTER, i, PARAM_VALUE)),
+              get(DOMAIN_COUNTER, i, PARAM_STATE) ? "true" : "false");
+    }
+
     w.add("],\"wifi\":{\"rssi\":%ld}}", static_cast<long>(net_rssi()));
 
     if (w.overflow)

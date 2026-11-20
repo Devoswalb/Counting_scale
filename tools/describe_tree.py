@@ -1,31 +1,46 @@
-import os
+"""Genera project_structure.txt con el árbol de src/ (carpetas primero, en orden).
 
-print("test")
-def describe_tree(root="src"):
+Uso, desde la raíz del repositorio:
+    python tools/describe_tree.py             # muestra el árbol, lo guarda y espera ENTER
+    python tools/describe_tree.py --no-pause  # sin esperar (terminal, scripts)
+"""
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUTPUT = ROOT / "project_structure.txt"
+
+
+def has_files(folder):
+    return any(p.is_file() for p in folder.rglob("*"))
+
+
+def describe_tree(folder, prefix=""):
+    """Árbol con conectores ├── / └──; omite carpetas vacías."""
+    entries = [p for p in folder.iterdir() if p.is_file() or has_files(p)]
+    entries.sort(key=lambda p: (p.is_file(), p.name.lower()))
     lines = []
+    for i, entry in enumerate(entries):
+        last = i == len(entries) - 1
+        lines.append(f"{prefix}{'└── ' if last else '├── '}{entry.name}{'/' if entry.is_dir() else ''}")
+        if entry.is_dir():
+            lines.extend(describe_tree(entry, prefix + ("    " if last else "│   ")))
+    return lines
 
-    for root_dir, dirs, files in os.walk(root):
-        level = root_dir.replace(root, "").count(os.sep)
-        indent = "│   " * level
-        folder_name = os.path.basename(root_dir)
 
-        lines.append(f"{indent}├── {folder_name}/")
-
-        sub_indent = "│   " * (level + 1)
-        for f in files:
-            lines.append(f"{sub_indent}├── {f}")
-
-    return "\n".join(lines)
+def main():
+    # La consola de Windows puede no admitir los caracteres del árbol.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    output ="\n".join(["src/"] + describe_tree(ROOT / "src")) + "\n"
+    print("\nPROJECT STRUCTURE\n")
+    print(output)
+    OUTPUT.write_text(output, encoding="utf-8", newline="\n")
+    print(f"Saved to {OUTPUT.name}")
+    if "--no-pause" not in sys.argv:
+        input("\nPress ENTER to exit...")
 
 
 if __name__ == "__main__":
-    output = describe_tree("src")
-
-    print("\nPROJECT STRUCTURE\n")
-    print(output)
-
-    with open("project_structure.txt", "w", encoding="utf-8") as f:
-        f.write(output)
-
-    print("\nSaved to project_structure.txt")
-    input("\nPress ENTER to exit...")
+    main()

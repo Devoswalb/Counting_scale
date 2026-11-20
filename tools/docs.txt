@@ -1,64 +1,46 @@
 
 ***** ESTRUCTURA *****
 
-app        → orquesta
-core       → reglas del sistema (puro)
-input      → genera eventos
-modules    → funcionalidades del sistema
-drivers    → hardware
-platform   → wrappers base
+app        → arranque y bucle: inicializa en orden y conecta todo (app_init / app_run)
+config     → pines, tablas de actuadores / sensores / motores y configuración guardable
+core       → núcleo: cola de eventos, FSM (estados, despacho, OK/ERR), modelo del
+             lenguaje (tipos, nombres, capacidades, validación) y HELP
+domains    → traducen eventos a llamadas de módulo; uno por dominio del lenguaje
+input      → generan eventos: consola serie (parser), encoder, teclado
+modules    → funcionalidades: motor, sensor, output, clock, ui, console,
+             persistence, status_led, safety (E-STOP), system
+drivers    → hardware: stepper, salidas, RTC, LCD, LED, buzzer, NVS
+platform   → base: bus I2C y transporte serie
+lib        → utilidades genéricas: crc32, fecha y hora, aceleración del encoder
+
+Dependencias en un solo sentido: app → domains → modules → drivers → platform.
+El núcleo no llama a los módulos: los dominios se registran con DomainOps y la UI
+y el LED de estado se suscriben a la FSM (machine_add_state_listener,
+machine_set_command_listener). Del resto solo usa la consola y las constantes
+de rangos (config/ y cabeceras de módulos) en la tabla de capacidades.
 
 
+***** LENGUAJE DE COMANDOS *****
 
-Lexer
-Grammar parser
-Semantic layer
-Execution
+    CMD DOMAIN id [PARAM] [valor]      (sin distinguir mayúsculas)
 
-INPUT STRING
-   ↓
-split_raw_tokens()
-   ↓
-classify_tokens()      ← LEXER
-   ↓
-match_grammar()        ← PARSER (estructura)
-   ↓
-build_event()          ← AST builder
-   ↓
-semantic_validate()    ← lógica de dominio (domain_table)
-   ↓
-execute_event()
+    Lexer       classify_tokens()      palabras de core/model/names.cpp
+    Parser      evaluate_command()     forma (nº de tokens)
+    Semántica   validate_semantics()   tabla de capacidades
+    Ejecución   machine_update()       estado de la máquina → dominio → módulo
 
-NUEVO COMANDO, DOMINIO, PARAMETRO:
-
-* Registrar en classify_tokens()
-* Registrar types: Command , Domain o Param respectivo
+Ayuda en el propio dispositivo: HELP y HELP <DOMAIN>.
+Recorrido completo de un comando: "ciclo completo command.mk".
+Cómo añadir comandos, dominios y parámetros: "DSL extension guide.mk".
 
 
+***** HERRAMIENTAS *****
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+run_native_tests.py   pruebas sin placa (MSVC, g++ o clang++):
+                      python tools/run_native_tests.py [--group <grupo>]
+describe_tree.py      regenera project_structure.txt (--no-pause para no esperar ENTER)
+describe_project.py   árbol con tamaño de cada archivo
+export_wokwi.py       copia src/ en una sola carpeta wokwi/ (includes sin rutas) para Wokwi web
 
 
 

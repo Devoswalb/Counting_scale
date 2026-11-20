@@ -10,11 +10,11 @@ El ejecutor utiliza un compilador instalado: g++, clang++ o Visual C++ Build Too
 (detectado mediante vswhere en Windows). No descarga dependencias ni necesita una
 placa. Los ejecutables y objetos quedan en `.pio/tests/native/`.
 
-Se compilan tres ejecutables: `test_base` (lenguaje de comandos, FSM, LEDs,
+Se compilan tres ejecutables: `test_base` (lenguaje de comandos, FSM, LED de estado,
 reloj, actuadores, sensores y motores), `test_persistence` (configuración por
 secciones sobre una NVS simulada en memoria) y `test_console` (niveles de la
 consola, prompt y dominio CONSOLE). Pueden ejecutarse grupos concretos con
-`--group numbers`, `ids`, `led`, `input`, `fsm`, `clock`, `output`, `sensor`,
+`--group numbers`, `ids`, `led` (LED de estado), `input`, `fsm`, `clock`, `output`, `sensor`,
 `motor`, `ui` (pantalla inicial), `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
 pruebas, sin mantener copias de su implementación.
 
@@ -23,9 +23,8 @@ Cobertura actual:
 - Conversión decimal con signo y límites de 32 bits, incluyendo desbordamientos.
 - Construcción de comandos de 3, 4 y 5 tokens: validar el ID antes de convertirlo
   a `uint8_t` y conservar TIME 32767, 32768 y 60000 hasta el evento.
-- Límites de ID, tiempo, duty y estado en el módulo LED; rechazo sin modificar
-  otras salidas; lectura de ID inexistente devuelve -1.
-- Consulta de tiempo por el handler LED y su texto de respuesta.
+- Driver LED original (TIME/DUTY, reaplicación en marcha) y patrón del LED de
+  estado en cada estado de la máquina.
 - Tokenización, comillas, preservación de texto, límites de línea/token/texto y
   rechazo de entradas inválidas antes de la validación semántica.
 - Recepción serial, CR/LF/CRLF, recuperación tras desbordamiento, borrado,

@@ -15,9 +15,8 @@ static const struct
     DomainType domain;
     const char *key;
 } SECTION_OF[] = {
-    {DOMAIN_CUSTOM, "cust"}, {DOMAIN_LED, "led"},       {DOMAIN_OUTPUT, "out"},
-    {DOMAIN_SENSOR, "sens"}, {DOMAIN_MOTOR, "motor"},   {DOMAIN_CONSOLE, "cons"},
-    {DOMAIN_SPLASH, "splash"},
+    {DOMAIN_CUSTOM, "cust"},   {DOMAIN_OUTPUT, "out"},   {DOMAIN_SENSOR, "sens"},
+    {DOMAIN_MOTOR, "motor"},   {DOMAIN_CONSOLE, "cons"}, {DOMAIN_SPLASH, "splash"},
 };
 
 static bool pending = false;

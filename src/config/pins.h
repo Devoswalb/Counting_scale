@@ -24,9 +24,8 @@ constexpr uint8_t PIN_BUZZER = 26;
 constexpr uint8_t PIN_ESTOP = 4;
 constexpr uint8_t ESTOP_ACTIVE_LEVEL = 1;
 
-// --- LEDs de estado ---
-constexpr uint8_t PIN_LED_ERROR = 27;
-constexpr uint8_t PIN_LED_RUN = 2;  // LED integrado en la mayoría de DevKits
+// --- LED de estado (refleja el estado de la máquina, ver modules/led/status_led.h) ---
+constexpr uint8_t PIN_LED_STATUS = 2; // LED integrado en la mayoría de DevKits
 
 // --- Actuadores (ver config/actuators.h) ---
 constexpr uint8_t PIN_OUT_RELAY1 = 5;  // strapping: pull-up en arranque (relé activo en bajo = apagado)
@@ -52,4 +51,4 @@ constexpr uint8_t PIN_MOTOR2_DIR = 17;
 constexpr uint8_t PIN_HOME1 = 13;
 constexpr uint8_t PIN_HOME2 = 14;
 
-// Sin GPIO libres. Para más E/S: expansor MCP23017 en el bus I2C.
+// GPIO libre: 27 (antes LED ERROR). Para más E/S: expansor MCP23017 en el bus I2C.

@@ -76,9 +76,9 @@ void test_parser_input()
     expect_invalid("SAVE CUSTOM 0 \"Nombre\"sufijo");
     expect_invalid("SAVE CUSTOM 0 nom\"bre");
     expect_invalid(std::string("SAVE CUSTOM 0 nom") + char(1) + "bre");
-    expect_invalid("SET LED 0 TIME " + std::string(32, '0'));
-    expect_invalid("START LED 0 0 0 0 0 0 0");
-    expect_invalid(std::string(128, ' ') + "START LED 0");
+    expect_invalid("SET OUT 0 TIME " + std::string(32, '0'));
+    expect_invalid("START OUT 0 0 0 0 0 0 0");
+    expect_invalid(std::string(128, ' ') + "START OUT 0");
 
     reset_input();
     parser_parse_line(nullptr);
@@ -90,7 +90,7 @@ void test_parser_input()
     check(eventQueue_isEmpty() && console_error_count() == 0, "línea vacía sin evento ni error");
 
     reset_input();
-    const std::string command = "start led 1";
+    const std::string command = "start out 1";
     parser_parse_line((std::string(127 - command.size(), ' ') + command).c_str());
     Event event = {};
     check(eventQueue_pop(&event) && event.type == EVT_START && event.id == 1,
@@ -98,7 +98,7 @@ void test_parser_input()
     check(eventQueue_isEmpty(), "línea límite produce un evento");
 
     reset_input();
-    parser_parse_line(("SET LED 0 TIME " + std::string(31, '0')).c_str());
+    parser_parse_line(("SET OUT 0 TIME " + std::string(31, '0')).c_str());
     check(eventQueue_pop(&event) && event.value == 0, "token numérico de 31 bytes admitido");
 }
 
@@ -112,33 +112,33 @@ void test_serial_input()
 {
     Event event = {};
     reset_input();
-    feed("START LED 0\r\nSTOP LED 1\n");
+    feed("START OUT 0\r\nSTOP OUT 1\n");
     check(eventQueue_pop(&event) && event.type == EVT_START, "CRLF entrega primer comando");
     check(eventQueue_pop(&event) && event.type == EVT_STOP, "LF entrega segundo comando");
     check(eventQueue_isEmpty() && console_error_count() == 0, "sin duplicados por CRLF");
 
     reset_input();
-    feed(std::string(128, 'x') + "START LED 0\r\n");
+    feed(std::string(128, 'x') + "START OUT 0\r\n");
     check(eventQueue_isEmpty(), "sufijo de línea desbordada no se ejecuta");
     check(console_error_count() == 1 && semantic_calls == 0, "desbordamiento informado una vez");
-    feed("START LED 1\n");
+    feed("START OUT 1\n");
     check(eventQueue_pop(&event) && event.type == EVT_START && event.id == 1,
           "recepción recuperada en la siguiente línea");
     check(eventQueue_isEmpty(), "recuperación sin eventos adicionales");
 
     reset_input();
-    feed(std::string(128, 'x') + "\x1b[A\bSTART LED 0\n");
+    feed(std::string(128, 'x') + "\x1b[A\bSTART OUT 0\n");
     check(eventQueue_isEmpty() && console_error_count() == 1,
           "flecha y borrado no abandonan el descarte por desbordamiento");
 
     reset_input();
-    const std::string command = "START LED 0";
+    const std::string command = "START OUT 0";
     feed(std::string(127 - command.size(), ' ') + command + "\n");
     check(eventQueue_pop(&event) && event.type == EVT_START, "127 bytes admitidos por serial");
     check(console_error_count() == 0, "línea límite sin error serial");
 
     reset_input();
-    feed("START LED 9\b0\n");
+    feed("START OUT 9\b0\n");
     check(eventQueue_pop(&event) && event.id == 0, "borrado normal conserva edición");
 
     reset_input();
@@ -147,7 +147,7 @@ void test_serial_input()
           "corchete literal conservado");
 
     reset_input();
-    feed("ST\x1b[AART LED 0\n");
+    feed("ST\x1b[AART OUT 0\n");
     check(eventQueue_pop(&event) && event.type == EVT_KEY_PRESS, "flecha produce tecla");
     check(eventQueue_pop(&event) && event.type == EVT_START,
           "flecha no borra el comando en edición");
@@ -156,7 +156,7 @@ void test_serial_input()
     reset_input();
     feed("ST\x1b[");
     check(eventQueue_isEmpty() && semantic_calls == 0, "ANSI parcial espera más bytes");
-    feed("AART LED 0\n");
+    feed("AART OUT 0\n");
     check(eventQueue_pop(&event) && event.type == EVT_KEY_PRESS, "flecha recibida en fragmentos");
     check(eventQueue_pop(&event) && event.type == EVT_START,
           "comando recibido en fragmentos conserva el prefijo");
@@ -165,7 +165,7 @@ void test_serial_input()
     reset_input();
     feed(std::string(128, 'x'));
     check(console_error_count() == 1 && eventQueue_isEmpty(), "desbordamiento en primer fragmento");
-    feed("START LED 0\n");
+    feed("START OUT 0\n");
     check(eventQueue_isEmpty() && console_error_count() == 1,
           "descarte persiste entre llamadas a serial_update");
 
@@ -181,23 +181,23 @@ void test_serial_input()
     check(eventQueue_isEmpty(), "número ANSI excesivo no se convierte en DELETE");
 
     reset_input();
-    feed("START LED 0\x1b[3\nSTART LED 1\n");
+    feed("START OUT 0\x1b[3\nSTART OUT 1\n");
     check(eventQueue_pop(&event) && event.type == EVT_START && event.id == 1,
           "ANSI interrumpido invalida solo su línea");
     check(eventQueue_isEmpty() && console_error_count() == 1,
           "recuperación tras ANSI interrumpido");
 
     reset_input();
-    feed(std::string("START LED 0") + char(0) + "\n");
+    feed(std::string("START OUT 0") + char(0) + "\n");
     check(eventQueue_isEmpty() && console_error_count() == 1, "NUL invalida la línea completa");
 
     reset_input();
-    feed(std::string("START LED 0\x1b[") + char(0) + "A\n");
+    feed(std::string("START OUT 0\x1b[") + char(0) + "A\n");
     check(eventQueue_isEmpty() && console_error_count() == 1,
           "NUL dentro de ANSI también invalida la línea");
 
     reset_input();
-    feed("START LED ");
+    feed("START OUT ");
     serial_init();
     feed("0\n");
     check(eventQueue_isEmpty(), "reinicializar serial descarta la línea parcial");

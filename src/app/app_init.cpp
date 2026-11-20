@@ -7,7 +7,6 @@
 #include "domains/domain_console.h"
 #include "domains/domain_custom.h"
 #include "domains/domain_factory.h"
-#include "domains/domain_led.h"
 #include "domains/domain_motor.h"
 #include "domains/domain_output.h"
 #include "domains/domain_sensor.h"
@@ -18,7 +17,7 @@
 #include "input/serial/serial_if.h"
 #include "modules/clock/clock.h"
 #include "modules/console/console.h"
-#include "modules/led/led_module.h"
+#include "modules/led/status_led.h"
 #include "modules/motor/motor.h"
 #include "modules/output/output.h"
 #include "modules/sensor/sensor.h"
@@ -27,11 +26,6 @@
 #include "modules/system/system.h"
 #include "modules/ui/ui.h"
 #include "platform/i2c/i2c_bus.h"
-
-// LEDs ERROR y RUN: su función final es indicar el estado de la máquina.
-// Por ahora se controlan solo por comandos y menú (pruebas de menú y encoder),
-// sin ningún cambio automático por estado. Para enlazarlos al estado:
-// machine_add_state_listener() con una función que llame a led::start/stop.
 
 void app_init()
 {
@@ -45,12 +39,11 @@ void app_init()
 
     // 3. Hardware básico y configuración persistente.
     buzzer_init(PIN_BUZZER);
-    led::led_init();
+    status_led_init(); // refleja el estado de la máquina desde el arranque
     output_init(); // actuadores apagados lo antes posible
     const bool storage_ok = persistence_init();
     domain_console_init();
     domain_splash_init(); // antes de ui_init, que la muestra
-    domain_led_init();
     domain_output_init();
     sensor_init();
     domain_sensor_init();
@@ -60,7 +53,6 @@ void app_init()
     clock_init();
 
     // 4. Dominios registrados en el núcleo.
-    machine_register_domain(DOMAIN_LED, domain_led_ops());
     machine_register_domain(DOMAIN_CUSTOM, domain_custom_ops());
     machine_register_domain(DOMAIN_CLOCK, domain_clock_ops());
     machine_register_domain(DOMAIN_OUTPUT, domain_output_ops());

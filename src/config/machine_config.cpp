@@ -10,16 +10,6 @@ void config_defaults_custom(MachineConfig *cfg)
         utils_strcopy_safe(cfg->customer[i], "--", sizeof(cfg->customer[i]));
 }
 
-void config_defaults_led(MachineConfig *cfg)
-{
-    memset(cfg->led, 0, sizeof(cfg->led));
-    for (uint8_t i = 0; i < CONFIG_LED_COUNT; i++)
-    {
-        cfg->led[i].time_ms = 1000;
-        cfg->led[i].duty = 50;
-    }
-}
-
 void config_defaults_output(MachineConfig *cfg)
 {
     memset(cfg->out, 0, sizeof(cfg->out));
@@ -69,7 +59,6 @@ void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
     config_defaults_custom(cfg);
-    config_defaults_led(cfg);
     config_defaults_output(cfg);
     config_defaults_sensor(cfg);
     config_defaults_motor(cfg);

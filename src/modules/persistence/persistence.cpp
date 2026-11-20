@@ -29,7 +29,6 @@ typedef struct
 
 static const Section SECTIONS[] = {
     {"cust", CONFIG_VER_CUSTOM, offsetof(MachineConfig, customer), MEMBER_SIZE(MachineConfig, customer), config_defaults_custom},
-    {"led", CONFIG_VER_LED, offsetof(MachineConfig, led), MEMBER_SIZE(MachineConfig, led), config_defaults_led},
     {"out", CONFIG_VER_OUTPUT, offsetof(MachineConfig, out), MEMBER_SIZE(MachineConfig, out), config_defaults_output},
     {"sens", CONFIG_VER_SENSOR, offsetof(MachineConfig, sensor), MEMBER_SIZE(MachineConfig, sensor), config_defaults_sensor},
     {"motor", CONFIG_VER_MOTOR, offsetof(MachineConfig, motor), MEMBER_SIZE(MachineConfig, motor), config_defaults_motor},
@@ -38,10 +37,14 @@ static const Section SECTIONS[] = {
 };
 
 constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
+
+// Claves de secciones que ya no existen: se borran al arrancar.
+static const char *const OBSOLETE_KEYS[] = {
+    "led", // LEDs de prueba (sustituidos por el LED de estado, sin configuración)
+};
 constexpr size_t SECTION_MAX_DATA = 512;
 
 static_assert(MEMBER_SIZE(MachineConfig, customer) <= SECTION_MAX_DATA &&
-                  MEMBER_SIZE(MachineConfig, led) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, out) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, sensor) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, motor) <= SECTION_MAX_DATA &&
@@ -190,7 +193,6 @@ static bool legacy_import(void)
         const LegacyConfigSlot *src = (valid_a && (!valid_b || a.header.counter >= b.header.counter)) ? &a : &b;
         // Bloques de la v5; el resto conserva los valores por defecto ya cargados.
         memcpy(current_config.customer, src->config.customer, sizeof(current_config.customer));
-        memcpy(current_config.led, src->config.led, sizeof(current_config.led));
         memcpy(current_config.out, src->config.out, sizeof(current_config.out));
         memcpy(current_config.sensor, src->config.sensor, sizeof(current_config.sensor));
         memcpy(current_config.motor, src->config.motor, sizeof(current_config.motor));
@@ -244,6 +246,15 @@ bool persistence_init(void)
         for (size_t i = 0; i < SECTION_COUNT; i++)
             load_section(i);
         save_changed(); // secciones nuevas, dañadas o redimensionadas
+    }
+
+    for (const char *key : OBSOLETE_KEYS)
+    {
+        if (storage_size(key) > 0)
+        {
+            storage_remove(key);
+            Console_Print(MSG_LOG, "Config %s: obsolete, removed", key);
+        }
     }
 
     Persistence_PrintLayout();

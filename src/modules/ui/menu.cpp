@@ -198,7 +198,7 @@ void menu_input(MenuInputEvent ev)
         MenuItem item;
         memcpy_P(&item, &menu_table[index], sizeof(MenuItem));
 
-        if (item.type == MENU_ITEM_SUBMENU)
+        if (item.type == MENU_ITEM_SUBMENU && level < MENU_MAX_DEPTH)
         {
             parent_stack[level++] = parent;
             parent = item.id;

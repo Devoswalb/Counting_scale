@@ -11,7 +11,6 @@
 // de un campo). Añadir o quitar filas al final de una tabla no requiere
 // cambiar la versión: se conservan las filas existentes.
 #define CONFIG_VER_CUSTOM 1
-#define CONFIG_VER_LED 1
 #define CONFIG_VER_OUTPUT 1
 #define CONFIG_VER_SENSOR 1
 #define CONFIG_VER_MOTOR 1
@@ -20,7 +19,6 @@
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
-#define CONFIG_LED_COUNT 2
 #define CONFIG_OUTPUT_COUNT ACTUATOR_COUNT
 #define CONFIG_SENSOR_COUNT SENSOR_COUNT
 #define CONFIG_MOTOR_COUNT MOTOR_COUNT
@@ -28,7 +26,7 @@
 
 typedef char custom_type[CONFIG_CUSTOM_LEN];
 
-// Parámetros de arranque de una salida (LED o actuador).
+// Parámetros de arranque de un actuador.
 typedef struct
 {
     uint16_t time_ms; // periodo de parpadeo (0..60000)
@@ -67,7 +65,6 @@ typedef struct
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
-    OutputConfig led[CONFIG_LED_COUNT];        // valores con los que arranca cada LED
     OutputConfig out[CONFIG_OUTPUT_COUNT];     // valores con los que arranca cada actuador
     SensorConfig sensor[CONFIG_SENSOR_COUNT];  // umbrales de cada sensor analógico
     MotorConfig motor[CONFIG_MOTOR_COUNT];     // velocidad, aceleración y homing de cada motor
@@ -78,7 +75,6 @@ typedef struct
 // Valores por defecto de toda la configuración o de una sección.
 void machine_config_set_defaults(MachineConfig *cfg);
 void config_defaults_custom(MachineConfig *cfg);
-void config_defaults_led(MachineConfig *cfg);
 void config_defaults_output(MachineConfig *cfg);
 void config_defaults_sensor(MachineConfig *cfg);
 void config_defaults_motor(MachineConfig *cfg);

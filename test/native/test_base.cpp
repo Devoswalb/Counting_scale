@@ -9,10 +9,11 @@
 #include "support/test_checks.h"
 #include "input/command/clasifer.h"
 #include "input/command/evaluator.h"
-#include "domains/domain_led.h"
 #include "lib/utils/utils.h"
 #include "modules/console/console.h"
-#include "modules/led/led_module.h"
+#include "modules/led/status_led.h"
+#include "drivers/led_pwm/led_pwm.h"
+#include "config/pins.h"
 #include "modules/persistence/persistence.h"
 #include "core/event/event_queue.h"
 #include "core/fsm/machine.h"
@@ -211,12 +212,12 @@ static void test_numbers()
     const int32_t expected[] = {32767, 32768, 60000};
     for (unsigned i = 0; i < 3; ++i)
     {
-        char raw[5][32] = {"SET", "LED", "1", "TIME", ""};
+        char raw[5][32] = {"SET", "OUT", "1", "TIME", ""};
         snprintf(raw[4], sizeof(raw[4]), "%s", times[i]);
         Token typed[5] = {};
         Event event = {};
-        check(classify_tokens(raw, 5, typed) == 0, "clasificar SET LED TIME");
-        check(evaluate_command(typed, 5, &event), "construir SET LED TIME");
+        check(classify_tokens(raw, 5, typed) == 0, "clasificar SET OUT TIME");
+        check(evaluate_command(typed, 5, &event), "construir SET OUT TIME");
         check(event.id == 1 && event.param == PARAM_TIME && event.value == expected[i],
               "valor TIME conservado hasta el evento");
     }
@@ -233,7 +234,7 @@ static void test_ids()
             tokens[0].type = TOKEN_CMD;
             tokens[0].cmd = count == 3 ? EVT_START : EVT_SET;
             tokens[1].type = TOKEN_DOMAIN;
-            tokens[1].domain = DOMAIN_LED;
+            tokens[1].domain = DOMAIN_MOTOR;
             tokens[2].type = TOKEN_NUMBER;
             tokens[2].number = id;
             tokens[3].type = count == 5 ? TOKEN_PARAM : TOKEN_NUMBER;
@@ -255,57 +256,6 @@ static void test_ids()
         }
     }
 
-    // El evaluador comprueba representabilidad; el módulo comprueba instancias.
-    check(led::LedHelper::isValid(0), "LED 0 existente");
-    check(led::LedHelper::isValid(1), "LED 1 existente");
-    check(!led::LedHelper::isValid(2), "LED 2 inexistente");
-    check(!led::LedHelper::isValid(255), "LED 255 inexistente");
-}
-
-static void test_led_limits()
-{
-    led::led_init();
-    for (uint8_t id : {uint8_t(0), uint8_t(1)})
-    {
-        check(led::setState(id, 1), "estado válido en cada LED");
-        check(led::setTime(id, 60000), "tiempo 60000 aceptado por el módulo");
-        check(led::getTime(id) == 60000, "tiempo 60000 conservado en el driver");
-        Event query = {};
-        query.type = EVT_GET;
-        query.domain = DOMAIN_LED;
-        query.id = id;
-        query.param = PARAM_TIME;
-        machine_led_handle(query);
-        check(strstr(last_message, "time-> 60000") != nullptr, "GET muestra el tiempo completo");
-        check(led::setDuty(id, 50), "duty válido en cada LED");
-        check(led::getDuty(id) == 50, "duty conservado");
-
-        const unsigned before = gpio_writes;
-        check(!led::setDuty(id, -1), "duty negativo rechazado");
-        check(!led::setDuty(id, 101), "duty mayor de 100 rechazado");
-        check(!led::setDuty(id, 256), "duty 256 no se convierte en 0");
-        check(!led::setTime(id, -1), "tiempo negativo rechazado");
-        check(!led::setTime(id, 60001), "tiempo mayor de 60000 rechazado");
-        check(!led::setState(id, -256), "estado negativo no se convierte en OFF");
-        check(!led::setState(id, 256), "estado 256 no se convierte en OFF");
-        check(led::getTime(id) == 60000 && led::getDuty(id) == 50,
-              "valor inválido no modifica la configuración activa");
-        check(gpio_writes == before, "valor inválido no modifica GPIO");
-    }
-
-    const unsigned before = gpio_writes;
-    for (uint8_t id : {uint8_t(2), uint8_t(255)})
-    {
-        check(!led::setDuty(id, 50), "ID inválido en setDuty");
-        check(!led::setTime(id, 1000), "ID inválido en setTime");
-        check(!led::setState(id, 1), "ID inválido en setState");
-        check(led::getConfigTime(id) == -1, "ID inválido en getConfigTime");
-        check(!led::start(id), "ID inválido en start");
-        check(!led::stop(id), "ID inválido en stop");
-        check(led::getTime(id) == -1, "ID inválido en getTime");
-        check(led::getDuty(id) == -1, "ID inválido en getDuty");
-    }
-    check(gpio_writes == before, "ID inválido no modifica GPIO");
 }
 
 // Clasifica una palabra escrita en minúsculas.
@@ -387,73 +337,91 @@ static void test_single_word_commands()
 // desde encendido fijo (duty 100) y hacia apagado (duty 0).
 static void test_led_running_reapply()
 {
-    led::led_init();
-    led::stop(0);
-    check(led::setTime(0, 1000) && led::setDuty(0, 100), "LED configurado 1000 ms / 100 %");
-    check(led::getDuty(0) == 0, "configurar con el LED parado no lo enciende");
-    check(led::start(0) && led::getDuty(0) == 100 && led::getTime(0) == 0, "START con duty 100 = fijo");
-    check(led::setDuty(0, 50) && led::getDuty(0) == 50 && led::getTime(0) == 1000,
-          "en marcha, DUTY 50 pasa de fijo a parpadeo");
-    check(led::setTime(0, 400) && led::getTime(0) == 400 && led::getDuty(0) == 50,
-          "en marcha, TIME se aplica al momento");
-    check(led::setDuty(0, 0) && led::getDuty(0) == 0, "en marcha, DUTY 0 apaga");
-    check(led::setDuty(0, 30) && led::getDuty(0) == 0,
-          "tras apagarse por DUTY 0, un DUTY nuevo no lo enciende sin START");
-    check(led::start(0) && led::getDuty(0) == 30 && led::getTime(0) == 400, "START reanuda con lo configurado");
-    led::stop(0);
+    LedPWM led(PIN_LED_STATUS);
+    led.init();
+    led.run_led(0, 0);
+    led.set_time(1000);
+    led.set_duty(100);
+    check(led.get_duty() == 0, "configurar con el LED parado no lo enciende");
+    led.start_led();
+    check(led.get_duty() == 100 && led.get_time() == 0, "START con duty 100 = fijo");
+    led.set_duty(50);
+    check(led.get_duty() == 50 && led.get_time() == 1000, "en marcha, DUTY 50 pasa de fijo a parpadeo");
+    led.set_time(400);
+    check(led.get_time() == 400 && led.get_duty() == 50, "en marcha, TIME se aplica al momento");
+    led.set_duty(0);
+    check(led.get_duty() == 0, "en marcha, DUTY 0 apaga");
+    led.set_duty(30);
+    check(led.get_duty() == 0, "tras apagarse por DUTY 0, un DUTY nuevo no lo enciende sin START");
+    led.start_led();
+    check(led.get_duty() == 30 && led.get_time() == 400, "START reanuda con lo configurado");
+    led.run_led(0, 0);
 }
 
-static void test_led_domain_config()
+static void push_and_run(EventType type, DomainType domain); // más abajo, con la FSM
+
+static void test_status_led()
 {
-    led::led_init();
-    const DomainOps *ops = domain_led_ops();
-    check(ops && ops->handle && ops->get && ops->safe_stop, "LED registra handle, get y safe_stop");
+    const StatusLedPattern idle = status_led_pattern(MS_IDLE);
+    const StatusLedPattern run = status_led_pattern(MS_RUNNING);
+    const StatusLedPattern fault = status_led_pattern(MS_FAULT);
+    const StatusLedPattern estop = status_led_pattern(MS_ESTOP);
+    check(idle.period_ms == 1000 && idle.duty == 10 && run.duty == 100 && fault.period_ms == 400 &&
+              fault.duty == 50 && estop.period_ms == 150 && estop.duty == 50,
+          "patrones: latido, fijo, rápido y muy rápido");
 
-    // Arranque: la configuración persistente se aplica a cada LED.
-    fake_config.led[0].time_ms = 1500;
-    fake_config.led[0].duty = 30;
-    fake_config.led[1].time_ms = 800;
-    fake_config.led[1].duty = 70;
-    domain_led_init();
-    int32_t value = 0;
-    check(ops->get(0, PARAM_TIME, &value) && value == 1500, "tiempo inicial desde la configuración");
-    check(ops->get(1, PARAM_DUTY, &value) && value == 70, "duty inicial desde la configuración");
-    check(!ops->get(0, PARAM_SPEED, &value), "parámetro no soportado por get");
-    check(!ops->get(2, PARAM_TIME, &value), "ID inexistente en get");
+    eventQueue_init();
+    machine_init();
+    fake_now = 100000;
+    status_led_init();
+    check(pin_level[PIN_LED_STATUS] == 0, "IDLE: empieza apagado");
+    fake_now += 900;
+    status_led_update();
+    check(pin_level[PIN_LED_STATUS] == 1, "IDLE: destello tras 900 ms");
+    fake_now += 100;
+    status_led_update();
+    check(pin_level[PIN_LED_STATUS] == 0, "IDLE: el destello dura 100 ms");
 
-    // SAVE LED <id> TIME <ms>: cambia el tiempo y lo guarda.
-    config_saves = 0;
-    Event save = {};
-    save.type = EVT_SAVE;
-    save.domain = DOMAIN_LED;
-    save.id = 1;
-    save.param = PARAM_TIME;
-    save.value = 2500;
-    machine_led_handle(save);
-    check(fake_config.led[1].time_ms == 2500 && fake_config.led[1].duty == 70,
-          "SAVE LED TIME guarda tiempo y conserva duty");
-    check(config_saves == 1, "SAVE LED TIME escribe la configuración una vez");
+    push_and_run(EVT_START, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_RUNNING && pin_level[PIN_LED_STATUS] == 1, "RUNNING: encendido fijo");
+    fake_now += 5000;
+    status_led_update();
+    check(pin_level[PIN_LED_STATUS] == 1, "RUNNING: sigue encendido");
 
-    // SAVE LED <id>: guarda los valores configurados aunque el LED esté apagado.
-    led::setDuty(0, 45);
-    save.id = 0;
-    save.param = PARAM_UNKNOW;
-    save.value = 0;
-    machine_led_handle(save);
-    check(fake_config.led[0].duty == 45 && fake_config.led[0].time_ms == 1500,
-          "SAVE LED guarda los valores configurados");
+    machine_raise_fault(FAULT_HW);
+    check(machine_get_state() == MS_FAULT, "FAULT");
+    unsigned toggles = 0;
+    uint8_t last = pin_level[PIN_LED_STATUS];
+    for (int i = 0; i < 100; i++) // 1 s en pasos de 10 ms
+    {
+        fake_now += 10;
+        status_led_update();
+        if (pin_level[PIN_LED_STATUS] != last)
+        {
+            ++toggles;
+            last = pin_level[PIN_LED_STATUS];
+        }
+    }
+    check(toggles >= 4 && toggles <= 6, "FAULT: parpadeo de 400 ms");
 
-    save.value = 70000;
-    save.param = PARAM_TIME;
-    const unsigned before = config_saves;
-    machine_led_handle(save);
-    check(config_saves == before, "SAVE con tiempo fuera de rango no guarda");
+    machine_set_estop(true);
+    toggles = 0;
+    for (int i = 0; i < 100; i++)
+    {
+        fake_now += 10;
+        status_led_update();
+        if (pin_level[PIN_LED_STATUS] != last)
+        {
+            ++toggles;
+            last = pin_level[PIN_LED_STATUS];
+        }
+    }
+    check(machine_get_state() == MS_ESTOP && toggles >= 12 && toggles <= 14, "E-STOP: parpadeo de 150 ms");
 
-    // Paro seguro: todos los LEDs apagados.
-    led::start(0);
-    led::start(1);
-    ops->safe_stop();
-    check(led::getDuty(0) == 0 && led::getDuty(1) == 0, "safe_stop apaga todos los LEDs");
+    machine_set_estop(false);
+    push_and_run(EVT_RESET, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_IDLE && pin_level[PIN_LED_STATUS] == 0, "RESET: vuelve al latido");
+    machine_init();
 }
 
 // Dominio de prueba para la FSM: cuenta eventos recibidos y paros seguros.
@@ -1624,12 +1592,6 @@ int main(int argc, char **argv)
         test_numbers();
     if (strcmp(group, "all") == 0 || strcmp(group, "ids") == 0)
         test_ids();
-    if (strcmp(group, "all") == 0 || strcmp(group, "led") == 0)
-    {
-        test_led_limits();
-        test_led_running_reapply();
-        test_led_domain_config();
-    }
     if (strcmp(group, "all") == 0 || strcmp(group, "ids") == 0)
     {
         test_keywords();
@@ -1638,6 +1600,11 @@ int main(int argc, char **argv)
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "fsm") == 0)
         test_fsm();
+    if (strcmp(group, "all") == 0 || strcmp(group, "led") == 0)
+    {
+        test_led_running_reapply();
+        test_status_led();
+    }
     if (strcmp(group, "all") == 0 || strcmp(group, "clock") == 0)
         test_datetime();
     if (strcmp(group, "all") == 0 || strcmp(group, "output") == 0)

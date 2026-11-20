@@ -5,8 +5,8 @@
 #include "config/machine_config.h"
 
 // Configuración persistente por secciones (una clave de NVS por sección):
-//   cust   textos CUSTOM          led    LEDs
-//   out    actuadores             sens   umbrales de sensores
+//   cust   textos CUSTOM          out    actuadores
+//   sens   umbrales de sensores
 //   motor  motores                cons   consola
 //   splash pantalla inicial
 //

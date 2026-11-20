@@ -67,7 +67,7 @@ static SectionStatus status_of(const char *key)
     return SECTION_DEFAULTS;
 }
 
-static const char *const KEYS[] = {"cust", "led", "out", "sens", "motor", "cons", "splash"};
+static const char *const KEYS[] = {"cust", "out", "sens", "motor", "cons", "splash"};
 
 static unsigned total_writes()
 {
@@ -82,7 +82,7 @@ static void test_first_boot_and_reload()
     fake_storage_reset();
     check(persistence_init(), "NVS vacía: arranque correcto");
     const MachineConfig *cfg = machine_config_get();
-    check(strcmp(cfg->customer[0], "--") == 0 && cfg->led[0].duty == 50 && cfg->out[1].time_ms == 1000 &&
+    check(strcmp(cfg->customer[0], "--") == 0 && cfg->out[0].duty == 50 && cfg->out[1].time_ms == 1000 &&
               cfg->sensor[2].high == SENSOR_TABLE[2].default_high && cfg->motor[1].speed == 800,
           "valores por defecto en todas las secciones");
     bool all_written = true;
@@ -109,13 +109,13 @@ static void test_save_only_changed()
     machine_config_mark_dirty();
     check(machine_config_save() && total_writes() == before, "marcado pero sin cambios reales: no se escribe");
 
-    machine_config_edit()->led[0].duty = 70;
+    machine_config_edit()->out[0].duty = 70;
     machine_config_mark_dirty();
     check(machine_config_save(), "guardar un LED");
-    check(fake_storage_writes("led") == 2 && total_writes() == before + 1, "solo se reescribe la sección led");
+    check(fake_storage_writes("out") == 2 && total_writes() == before + 1, "solo se reescribe la sección out");
 
     persistence_init();
-    check(machine_config_get()->led[0].duty == 70 && status_of("led") == SECTION_LOADED,
+    check(machine_config_get()->out[0].duty == 70 && status_of("out") == SECTION_LOADED,
           "el cambio sobrevive al reinicio");
 }
 
@@ -123,7 +123,7 @@ static void test_isolated_damage()
 {
     fake_storage_reset();
     persistence_init();
-    machine_config_edit()->led[1].time_ms = 4321;
+    machine_config_edit()->out[1].time_ms = 4321;
     machine_config_edit()->motor[0].speed = 2500;
     utils_strcopy_safe(machine_config_edit()->customer[3], "Linea A", sizeof(MachineConfig::customer[3]));
     machine_config_mark_dirty();
@@ -137,8 +137,8 @@ static void test_isolated_damage()
     const MachineConfig *cfg = machine_config_get();
     check(status_of("motor") == SECTION_DEFAULTS && cfg->motor[0].speed == 800 && console_errors == 1,
           "sección motor dañada: solo ella vuelve a los valores por defecto");
-    check(cfg->led[1].time_ms == 4321 && strcmp(cfg->customer[3], "Linea A") == 0 &&
-              status_of("led") == SECTION_LOADED && status_of("cust") == SECTION_LOADED,
+    check(cfg->out[1].time_ms == 4321 && strcmp(cfg->customer[3], "Linea A") == 0 &&
+              status_of("out") == SECTION_LOADED && status_of("cust") == SECTION_LOADED,
           "las demás secciones se conservan");
     // 1 al arrancar + 1 al guardar la velocidad + 1 al repararla
     check(fake_storage_writes("motor") == 3, "la sección dañada se reescribe");
@@ -196,7 +196,7 @@ static void put_legacy(const char *key, uint32_t counter, const char *text, bool
     MachineConfig defaults;
     machine_config_set_defaults(&defaults);
     memcpy(slot.config.customer, defaults.customer, sizeof(slot.config.customer));
-    memcpy(slot.config.led, defaults.led, sizeof(slot.config.led));
+    // slot.config.led: LEDs eliminados, se ignoran al importar
     memcpy(slot.config.out, defaults.out, sizeof(slot.config.out));
     memcpy(slot.config.sensor, defaults.sensor, sizeof(slot.config.sensor));
     memcpy(slot.config.motor, defaults.motor, sizeof(slot.config.motor));
@@ -292,8 +292,17 @@ static void test_factory_reset()
     reset_console_capture();
     check(!persistence_reset("nope") && console_error_count() == 1, "sección desconocida");
     fake_storage_fail_writes(true);
-    check(!persistence_reset("led"), "escritura fallida: devuelve false");
+    check(!persistence_reset("out"), "escritura fallida: devuelve false");
     fake_storage_fail_writes(false);
+}
+
+static void test_obsolete_keys()
+{
+    fake_storage_reset();
+    const char old_section[] = "datos de la seccion led antigua";
+    fake_storage_put("led", old_section, sizeof(old_section));
+    persistence_init();
+    check(!fake_storage_has("led"), "la clave de una sección eliminada se borra al arrancar");
 }
 
 static void test_storage_failures()
@@ -302,18 +311,18 @@ static void test_storage_failures()
     fake_storage_set_available(false);
     check(!persistence_init(), "sin NVS: persistence_init devuelve false");
     check(machine_config_get()->motor[0].speed == 800, "sin NVS: valores por defecto en RAM");
-    machine_config_edit()->led[0].duty = 10;
+    machine_config_edit()->out[0].duty = 10;
     machine_config_mark_dirty();
     check(!machine_config_save(), "sin NVS: guardar falla");
 
     fake_storage_reset();
     persistence_init();
     fake_storage_fail_writes(true);
-    machine_config_edit()->led[0].duty = 20;
+    machine_config_edit()->out[0].duty = 20;
     machine_config_mark_dirty();
     check(!machine_config_save(), "escritura fallida: guardar devuelve false");
     fake_storage_fail_writes(false);
-    check(machine_config_save() && fake_storage_writes("led") == 2,
+    check(machine_config_save() && fake_storage_writes("out") == 2,
           "el cambio queda pendiente y se guarda en el siguiente intento");
 }
 
@@ -325,6 +334,7 @@ int main(int, char **)
     test_version_and_resize();
     test_legacy_import();
     test_factory_reset();
+    test_obsolete_keys();
     test_storage_failures();
     printf("%u comprobaciones, %u fallos (persistence)\n", checks, failures);
     return failures || checks == 0 ? 1 : 0;

@@ -5,7 +5,7 @@
 // Restablecimiento de fábrica (comando FACTORY, solo por consola).
 //
 //   FACTORY            toda la configuración guardada vuelve a sus valores por defecto
-//   FACTORY <DOMAIN>   solo la de un dominio: CUSTOM, LED, OUT, SENSOR, MOTOR,
+//   FACTORY <DOMAIN>   solo la de un dominio: CUSTOM, OUT, SENSOR, MOTOR,
 //                      CONSOLE o SPLASH
 //
 // Hay que repetir el mismo comando antes de FACTORY_CONFIRM_MS para confirmar.

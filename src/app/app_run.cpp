@@ -7,7 +7,7 @@
 #include "input/serial/serial_if.h"
 #include "modules/clock/clock.h"
 #include "modules/console/console.h"
-#include "modules/led/led_module.h"
+#include "modules/led/status_led.h"
 #include "modules/motor/motor.h"
 #include "modules/output/output.h"
 #include "modules/safety/estop.h"
@@ -37,7 +37,7 @@ void app_run()
     // Salidas.
     ui_update();
     buzzer_tick();
-    led::led_update();
+    status_led_update();
     output_update();
     Console_Update();
 }

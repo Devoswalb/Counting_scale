@@ -1,4 +1,7 @@
 #include "menu_table.h"
+#include "config/actuators.h"
+#include "config/motors.h"
+#include "config/sensors.h"
 
 #define TOK_CMD(x)                \
     {                             \
@@ -23,7 +26,6 @@ const char unit_ms[] PROGMEM = "ms";
 const char unit_percent[] PROGMEM = "%";
 
 const char label_motor[] PROGMEM = "Motor";
-const char label_led[] PROGMEM = "Led State";
 const char label_system[] PROGMEM = "System";
 const char label_speed[] PROGMEM = "Speed";
 const char label_stop[] PROGMEM = "Stop";
@@ -34,11 +36,6 @@ const char label_home[] PROGMEM = "Home";
 const char unit_hz[] PROGMEM = "Hz";
 const char label_back[] PROGMEM = "< Back";
 const char label_reset[] PROGMEM = "Reset";
-const char label_led_state1[] PROGMEM = "Estado 1";
-const char label_led_state2[] PROGMEM = "Estado 2";
-const char label_led_state0[] PROGMEM = "Led OFF";
-const char label_led_time[] PROGMEM = "Time";
-const char label_led_duty[] PROGMEM = "Duty";
 const char label_clock[] PROGMEM = "Clock";
 const char label_outputs[] PROGMEM = "Outputs";
 const char label_relay_on[] PROGMEM = "Relay1 ON";
@@ -61,31 +58,54 @@ const char label_day[] PROGMEM = "Day";
 const char label_hour[] PROGMEM = "Hour";
 const char label_minute[] PROGMEM = "Minute";
 const char label_second[] PROGMEM = "Second";
+const char label_motor0[] PROGMEM = "Motor 0";
+const char label_motor1[] PROGMEM = "Motor 1";
+const char label_accel[] PROGMEM = "Accel";
+const char label_stop_all[] PROGMEM = "Stop all";
+const char label_relay_time[] PROGMEM = "R1 time";
+const char label_relay_duty[] PROGMEM = "R1 duty";
+const char label_relay_blink_on[] PROGMEM = "R1 blink ON";
+const char label_relay_blink_off[] PROGMEM = "R1 blink OFF";
+const char label_pwm_on[] PROGMEM = "PWM1 ON";
+const char label_home1[] PROGMEM = "HOME1";
+const char label_home2[] PROGMEM = "HOME2";
 
+// La tabla nombra instancias por número: comprobar que existen.
+static_assert(MOTOR_COUNT == 2, "menu_table: el menú Motor tiene un submenú por motor (Motor 0 y Motor 1)");
+static_assert(ACTUATOR_COUNT >= 2, "menu_table: Outputs usa OUT 0 (RELAY1) y OUT 1 (PWM1)");
+static_assert(SENSOR_COUNT > SENSOR_ID_HOME2, "menu_table: Sensors muestra los sensores 0..3, HOME1 y HOME2");
+
+// Submenú de un motor: los mismos ítems, cambia la instancia `n`.
+// Usa los ids first_id .. first_id + 7.
+#define MOTOR_MENU(menu_id, first_id, n)                                                                                                                      \
+    {(first_id) + 0, menu_id, MENU_ITEM_PARAM, label_speed, unit_hz, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_SPEED), TOK_NUM(0)}}, \
+    {(first_id) + 1, menu_id, MENU_ITEM_PARAM, label_accel, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_ACCEL), TOK_NUM(0)}}, \
+    {(first_id) + 2, menu_id, MENU_ITEM_VALUE, label_motor_pos, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_POS), TOK_NUM(0)}}, \
+    {(first_id) + 3, menu_id, MENU_ITEM_COMMAND, label_move_fwd, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_MOVE), TOK_NUM(200)}}, \
+    {(first_id) + 4, menu_id, MENU_ITEM_COMMAND, label_move_back, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_MOVE), TOK_NUM(-200)}}, \
+    {(first_id) + 5, menu_id, MENU_ITEM_COMMAND, label_home, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_HOME), TOK_NUM(-1)}}, \
+    {(first_id) + 6, menu_id, MENU_ITEM_COMMAND, label_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n)}}, \
+    {(first_id) + 7, menu_id, MENU_ITEM_BACK, label_back}
+
+// id: único en la tabla. parent: id del submenú que lo contiene (255 = raíz).
+// Los ids no tienen que ser consecutivos; el orden de las filas es el del menú.
 const MenuItem menu_table[] PROGMEM =
     {
         {0, 255, MENU_ITEM_SUBMENU, label_motor},
-        {1, 255, MENU_ITEM_SUBMENU, label_led},
         {2, 255, MENU_ITEM_SUBMENU, label_system},
 
-        // Motor: MOTOR 0 (config/motors.h)
-        {3, 0, MENU_ITEM_PARAM, label_speed, unit_hz, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_SPEED), TOK_NUM(0)}},
-        {37, 0, MENU_ITEM_VALUE, label_motor_pos, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_POS), TOK_NUM(0)}},
-        {38, 0, MENU_ITEM_COMMAND, label_move_fwd, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_MOVE), TOK_NUM(200)}},
-        {39, 0, MENU_ITEM_COMMAND, label_move_back, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_MOVE), TOK_NUM(-200)}},
-        {40, 0, MENU_ITEM_COMMAND, label_home, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(0), TOK_PARAM(PARAM_HOME), TOK_NUM(-1)}},
-        {4, 0, MENU_ITEM_COMMAND, label_stop, NO_UNIT, {TOK_CMD(EVT_STOP)}},
+        // Motores (config/motors.h): un submenú por motor
+        {41, 0, MENU_ITEM_SUBMENU, label_motor0},
+        {42, 0, MENU_ITEM_SUBMENU, label_motor1},
         {5, 0, MENU_ITEM_BACK, label_back},
+        MOTOR_MENU(41, 60, 0),
+        MOTOR_MENU(42, 70, 1),
 
+        // Sistema: parar todo (STOP global) y rearmar tras FAULT / E-STOP
+        {4, 2, MENU_ITEM_COMMAND, label_stop_all, NO_UNIT, {TOK_CMD(EVT_STOP)}},
         {6, 2, MENU_ITEM_COMMAND, label_reset, NO_UNIT, {TOK_CMD(EVT_RESET)}},
         {7, 2, MENU_ITEM_BACK, label_back},
 
-        {8, 1, MENU_ITEM_COMMAND, label_led_state1, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_LED), TOK_NUM(0),TOK_PARAM(PARAM_STATE),TOK_NUM(1)}},
-        {9, 1, MENU_ITEM_COMMAND, label_led_state2, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_LED), TOK_NUM(0),TOK_PARAM(PARAM_STATE),TOK_NUM(2)}},
-        {10, 1, MENU_ITEM_COMMAND, label_led_state0, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_LED), TOK_NUM(0),TOK_PARAM(PARAM_STATE),TOK_NUM(0)}},
-        {11, 1, MENU_ITEM_PARAM, label_led_time, unit_ms, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_LED), TOK_NUM(0),TOK_PARAM(PARAM_TIME),TOK_NUM(0)}},
-        {13, 1, MENU_ITEM_PARAM, label_led_duty, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_LED), TOK_NUM(0),TOK_PARAM(PARAM_DUTY),TOK_NUM(0)}},
-        {12, 1, MENU_ITEM_BACK, label_back},
 
         // Reloj: cada campo se aplica al confirmar (SET CLOCK 0 <campo> <valor>)
         {14, 255, MENU_ITEM_SUBMENU, label_clock},
@@ -102,7 +122,13 @@ const MenuItem menu_table[] PROGMEM =
         {23, 22, MENU_ITEM_COMMAND, label_relay_on, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_STATE), TOK_NUM(1)}},
         {24, 22, MENU_ITEM_COMMAND, label_relay_off, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {25, 22, MENU_ITEM_COMMAND, label_relay_pulse, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_PULSE), TOK_NUM(500)}},
+        // Parpadeo del relé: periodo y % encendido, se aplican con "R1 blink ON"
+        {43, 22, MENU_ITEM_PARAM, label_relay_time, unit_ms, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_TIME), TOK_NUM(0)}},
+        {44, 22, MENU_ITEM_PARAM, label_relay_duty, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_DUTY), TOK_NUM(0)}},
+        {45, 22, MENU_ITEM_COMMAND, label_relay_blink_on, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0)}},
+        {46, 22, MENU_ITEM_COMMAND, label_relay_blink_off, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0)}},
         {26, 22, MENU_ITEM_PARAM, label_pwm_level, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(1), TOK_PARAM(PARAM_DUTY), TOK_NUM(0)}},
+        {47, 22, MENU_ITEM_COMMAND, label_pwm_on, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(1)}},
         {27, 22, MENU_ITEM_COMMAND, label_pwm_off, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(1)}},
         {28, 22, MENU_ITEM_BACK, label_back},
 
@@ -113,6 +139,8 @@ const MenuItem menu_table[] PROGMEM =
         {32, 29, MENU_ITEM_VALUE, label_sens2, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(1), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {33, 29, MENU_ITEM_VALUE, label_pot1, unit_percent, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(2), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
         {34, 29, MENU_ITEM_VALUE, label_an2, unit_mv, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(3), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
+        {48, 29, MENU_ITEM_VALUE, label_home1, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(SENSOR_ID_HOME1), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
+        {49, 29, MENU_ITEM_VALUE, label_home2, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(SENSOR_ID_HOME2), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {35, 29, MENU_ITEM_COMMAND, label_reset_count1, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
         {36, 29, MENU_ITEM_BACK, label_back},
 };

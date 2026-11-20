@@ -13,7 +13,6 @@
 #include "modules/console/console.h"
 #include "core/model/event_types.h"
 #include "modules/console/console.h"
-#include "modules/led/led_module.h"
 #include "core/model/domain_types.h"
 #include "core/model/event_types.h"
 
@@ -22,27 +21,6 @@
 
 static const DomainCapabilities domain_table[] =
     {
-        // DOMMAIN LED ***
-        {.domain = DOMAIN_LED,
-         .supported_params_mask =
-             BIT32(PARAM_STATE) |
-             BIT32(PARAM_DUTY) |
-             BIT32(PARAM_TIME),
-         .supported_cmds_mask =
-             BIT32(EVT_START) |
-             BIT32(EVT_STOP) |
-             BIT32(EVT_SET) |
-             BIT32(EVT_GET) |
-             BIT32(EVT_SAVE),
-         .param_ranges =
-             {
-                 [PARAM_UNKNOW] = PARAM_UNUSED,
-                 [PARAM_STATE] = {.min = 0, .max = 2,.max_step = 0, .has_range = true},
-                 [PARAM_SPEED] = PARAM_UNUSED,
-                 [PARAM_DUTY] = {.min = 0, .max = led::MAX_DUTY_PERCENT, .max_step = 5,.has_range = true},
-                 [PARAM_TIME] = {.min = 0, .max = led::MAX_TIME_MS, .max_step = 400, .has_range = true}},
-
-         .id_range = {.min = 0, .max = static_cast<uint8_t>(led::LedId::COUNT) - 1, .has_range = true}},
         // DOMMAIN MOTOR ***
         {.domain = DOMAIN_MOTOR,
          .supported_params_mask =

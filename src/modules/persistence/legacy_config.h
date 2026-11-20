@@ -28,7 +28,7 @@ typedef struct
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS];
-    OutputConfig led[CONFIG_LED_COUNT];
+    OutputConfig led[2]; // LEDs: eliminados, se ignoran al importar
     OutputConfig out[CONFIG_OUTPUT_COUNT];
     SensorConfig sensor[CONFIG_SENSOR_COUNT];
     MotorConfig motor[CONFIG_MOTOR_COUNT];

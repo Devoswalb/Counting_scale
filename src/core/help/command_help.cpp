@@ -20,15 +20,6 @@ static const EventType LISTED_CMDS[] = {EVT_START, EVT_STOP, EVT_SET, EVT_GET, E
 // Textos por dominio (el resto sale de la tabla de capacidades)
 //------------------------------------------------------------
 
-static const char *const LED_EXAMPLES[] = {
-    "SET LED 0 TIME 500     blink period ms",
-    "SET LED 0 DUTY 50      on time %",
-    "START LED 0 / STOP LED 0",
-    "SET LED 0 STATE 2      0=off 1=warning 2=error",
-    "SAVE LED 0             store TIME and DUTY",
-    nullptr,
-};
-
 static const char *const MOTOR_EXAMPLES[] = {
     "SET MOTOR 0 SPEED 800  steps/s",
     "SET MOTOR 0 ACCEL 2000 steps/s2",
@@ -106,7 +97,6 @@ static const DomainHelp DOMAIN_HELP[] = {
     {DOMAIN_MOTOR, "stepper motors (A4988)", BIT32(PARAM_STATE), MOTOR_EXAMPLES},
     {DOMAIN_SENSOR, "inputs", BIT32(PARAM_STATE) | BIT32(PARAM_VALUE), SENSOR_EXAMPLES},
     {DOMAIN_OUTPUT, "actuators", 0, OUTPUT_EXAMPLES},
-    {DOMAIN_LED, "LEDs (test)", 0, LED_EXAMPLES},
     {DOMAIN_CLOCK, "real-time clock", 0, CLOCK_EXAMPLES},
     {DOMAIN_CUSTOM, "text slots", 0, CUSTOM_EXAMPLES},
     {DOMAIN_CONSOLE, "console messages", 0, CONSOLE_EXAMPLES},

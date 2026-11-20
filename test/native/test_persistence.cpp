@@ -261,6 +261,41 @@ static void test_legacy_import()
           "el siguiente arranque completa la migración");
 }
 
+static void test_factory_reset()
+{
+    fake_storage_reset();
+    persistence_init();
+    machine_config_edit()->motor[0].speed = 2500;
+    machine_config_edit()->console.level = 0;
+    machine_config_mark_dirty();
+    machine_config_save();
+    const unsigned motor_writes = fake_storage_writes("motor");
+    const unsigned cons_writes = fake_storage_writes("cons");
+
+    check(persistence_reset("motor"), "reset de una sección");
+    check(machine_config_get()->motor[0].speed == 800 && machine_config_get()->console.level == 0 &&
+              fake_storage_writes("motor") == motor_writes + 1 && fake_storage_writes("cons") == cons_writes,
+          "solo esa sección vuelve a los valores por defecto y se escribe");
+    persistence_init();
+    check(machine_config_get()->motor[0].speed == 800 && machine_config_get()->console.level == 0,
+          "el reset queda guardado");
+
+    check(persistence_reset(nullptr), "reset de todas las secciones");
+    persistence_init();
+    check(machine_config_get()->console.level == CONSOLE_DEFAULT_LEVEL, "todas vuelven a los valores por defecto");
+
+    // Se escribe aunque ya tenga los valores por defecto (repara la NVS)
+    const unsigned splash_writes = fake_storage_writes("splash");
+    persistence_reset("splash");
+    check(fake_storage_writes("splash") == splash_writes + 1, "se escribe aunque no haya cambios");
+
+    reset_console_capture();
+    check(!persistence_reset("nope") && console_error_count() == 1, "sección desconocida");
+    fake_storage_fail_writes(true);
+    check(!persistence_reset("led"), "escritura fallida: devuelve false");
+    fake_storage_fail_writes(false);
+}
+
 static void test_storage_failures()
 {
     fake_storage_reset();
@@ -289,6 +324,7 @@ int main(int, char **)
     test_isolated_damage();
     test_version_and_resize();
     test_legacy_import();
+    test_factory_reset();
     test_storage_failures();
     printf("%u comprobaciones, %u fallos (persistence)\n", checks, failures);
     return failures || checks == 0 ? 1 : 0;

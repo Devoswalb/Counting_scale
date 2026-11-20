@@ -12,6 +12,7 @@
 static const DomainOps *domain_ops[DOMAIN_COUNT];
 static MachineStateListener listeners[MAX_STATE_LISTENERS];
 static uint8_t listener_count = 0;
+static FactoryHandler factory_handler = nullptr;
 
 static MachineState state = MS_IDLE;
 static FaultCode fault = FAULT_NONE;
@@ -185,6 +186,19 @@ static void machine_handle_event(const Event &evt)
         return;
     }
 
+    // Restablecer la configuración no mueve nada, pero no se hace con el
+    // proceso en marcha. En FAULT puede ser justo lo que repara el arranque.
+    if (evt.type == EVT_FACTORY)
+    {
+        if (state == MS_RUNNING)
+            Console_Print(MSG_ERR, "FACTORY not allowed in RUNNING: send STOP");
+        else if (factory_handler)
+            factory_handler(evt.domain);
+        else
+            Console_Print(MSG_ERR, "FACTORY not available");
+        return;
+    }
+
     if ((state == MS_FAULT || state == MS_ESTOP) && !is_allowed_in_safe_state(evt))
     {
         Console_Print(MSG_ERR, "Blocked in %s: send RESET", STATE_NAMES[state]);
@@ -234,6 +248,16 @@ void machine_register_domain(DomainType domain, const DomainOps *ops)
         domain_ops[domain] = ops;
     else
         Console_Print(MSG_ERR, "Invalid domain registration %d", domain);
+}
+
+void machine_safe_stop_all(void)
+{
+    all_domains_safe_stop();
+}
+
+void machine_set_factory_handler(FactoryHandler handler)
+{
+    factory_handler = handler;
 }
 
 bool machine_add_state_listener(MachineStateListener listener)

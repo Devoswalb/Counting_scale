@@ -12,6 +12,7 @@ const char* const EventType_str[] =
     "EVT_RESET",
     "EVT_SAVE",
     "EVT_HELP",
+    "EVT_FACTORY",
     "EVT_KEY_PRESS",
     //Eventos de error
     "EV_PARSE_UNKNOWN",

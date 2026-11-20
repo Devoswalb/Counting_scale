@@ -6,6 +6,7 @@
 #include "domains/domain_clock.h"
 #include "domains/domain_console.h"
 #include "domains/domain_custom.h"
+#include "domains/domain_factory.h"
 #include "domains/domain_led.h"
 #include "domains/domain_motor.h"
 #include "domains/domain_output.h"
@@ -67,6 +68,7 @@ void app_init()
     machine_register_domain(DOMAIN_MOTOR, domain_motor_ops());
     machine_register_domain(DOMAIN_CONSOLE, domain_console_ops());
     machine_register_domain(DOMAIN_SPLASH, domain_splash_ops());
+    machine_set_factory_handler(domain_factory_request);
     machine_register_domain(DOMAIN_MENU, ui_ops());
 
     // 5. Interfaz y entradas.

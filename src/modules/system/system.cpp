@@ -56,6 +56,12 @@ void system_init(void)
     }
 }
 
+void system_restart(void)
+{
+    Serial.flush(); // que el último mensaje llegue antes de reiniciar
+    ESP.restart();
+}
+
 void system_enable_watchdog(void)
 {
     enableLoopWDT(); // el núcleo lo alimenta en cada vuelta de loop()

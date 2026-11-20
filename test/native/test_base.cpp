@@ -29,6 +29,7 @@
 #include "support/fake_stepper.h"
 #include "core/help/command_help.h"
 #include "domains/domain_custom.h"
+#include "domains/domain_factory.h"
 #include "domains/domain_splash.h"
 #include "modules/ui/splash.h"
 #include "core/model/bitmask.h"
@@ -73,6 +74,19 @@ void Console_Print(MessageType type, const char *format, ...)
     console_log += last_message;
     console_log += '\n';
 }
+
+// Dobles del restablecimiento de fábrica: registran la petición sin NVS ni reinicio.
+static unsigned factory_resets = 0;
+static std::string factory_key;
+static bool factory_write_ok = true;
+static unsigned restarts = 0;
+bool persistence_reset(const char *key)
+{
+    ++factory_resets;
+    factory_key = key ? key : "(all)";
+    return factory_write_ok;
+}
+void system_restart() { ++restarts; }
 
 // Doble de la tabla de capacidades: domain_capabilities.cpp usa inicializadores
 // designados que MSVC no compila. Dos dominios bastan para probar la ayuda.
@@ -1343,6 +1357,87 @@ static void test_splash_domain()
           "configuración guardada inválida: valores por defecto");
 }
 
+static void test_factory()
+{
+    // Lenguaje: FACTORY y FACTORY <DOMAIN>
+    char raw[2][32] = {"factory", "motor"};
+    Token tokens[2] = {};
+    Event event = {};
+    check(classify_tokens(raw, 2, tokens) == 0 && tokens[0].cmd == EVT_FACTORY &&
+              evaluate_command(tokens, 1, &event) && event.type == EVT_FACTORY && event.domain == DOMAIN_SYSTEM,
+          "FACTORY: comando global");
+    check(evaluate_command(tokens, 2, &event) && event.type == EVT_FACTORY && event.domain == DOMAIN_MOTOR,
+          "FACTORY MOTOR: dominio sin id");
+
+    eventQueue_init();
+    machine_init();
+    machine_register_domain(DOMAIN_MOTOR, &FAKE_OPS);
+    machine_set_factory_handler(domain_factory_request);
+    factory_resets = restarts = fsm_safe_stops = 0;
+    factory_write_ok = true;
+    fake_now = 50000;
+
+    // Hay que repetirlo para confirmar
+    reset_console_capture();
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    check(factory_resets == 0 && restarts == 0 && fsm_safe_stops == 0 && logged("Repeat within 10 s"),
+          "FACTORY pide confirmación y no borra nada");
+    fake_now += FACTORY_CONFIRM_MS;
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    // fsm_safe_stops cuenta cada dominio registrado con FAKE_OPS (puede haber varios)
+    check(factory_resets == 1 && factory_key == "(all)" && fsm_safe_stops > 0 && restarts == 1 &&
+              logged("FACTORY ALL: defaults restored, restarting"),
+          "FACTORY repetido a tiempo: paro seguro, valores por defecto y reinicio");
+
+    // Fuera de plazo: vuelve a pedir confirmación
+    factory_resets = restarts = 0;
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    fake_now += FACTORY_CONFIRM_MS + 1;
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    check(factory_resets == 0 && restarts == 0, "confirmación fuera de plazo: no se ejecuta");
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    check(factory_resets == 1, "la segunda petición rearma el plazo");
+
+    // Un dominio: su sección; otro dominio no confirma el anterior
+    factory_resets = restarts = 0;
+    push_and_run(EVT_FACTORY, DOMAIN_MOTOR);
+    push_and_run(EVT_FACTORY, DOMAIN_SPLASH);
+    check(factory_resets == 0, "confirmar con otro dominio no ejecuta el primero");
+    push_and_run(EVT_FACTORY, DOMAIN_SPLASH);
+    check(factory_resets == 1 && factory_key == "splash" && restarts == 1, "FACTORY SPLASH: solo su sección");
+
+    // Dominios sin configuración guardada
+    reset_console_capture();
+    push_and_run(EVT_FACTORY, DOMAIN_CLOCK);
+    check(console_error_count() == 1 && logged("CLOCK has no stored config"), "FACTORY CLOCK rechazado");
+
+    // Fallo de escritura: no reinicia
+    factory_resets = restarts = 0;
+    factory_write_ok = false;
+    reset_console_capture();
+    push_and_run(EVT_FACTORY, DOMAIN_MOTOR);
+    push_and_run(EVT_FACTORY, DOMAIN_MOTOR);
+    check(factory_resets == 1 && factory_key == "motor" && restarts == 0 && console_error_count() == 1,
+          "escritura fallida: aviso y sin reinicio");
+    factory_write_ok = true;
+
+    // Estados: rechazado en RUNNING, admitido en FAULT
+    factory_resets = 0;
+    push_and_run(EVT_START, DOMAIN_SYSTEM);
+    reset_console_capture();
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_RUNNING && factory_resets == 0 && console_error_count() == 2,
+          "FACTORY rechazado en RUNNING");
+    machine_raise_fault(FAULT_STORAGE);
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    push_and_run(EVT_FACTORY, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_FAULT && factory_resets == 1, "FACTORY admitido en FAULT");
+
+    machine_set_factory_handler(nullptr);
+    machine_init();
+}
+
 static void test_custom_length()
 {
     Event evt = {};
@@ -1409,6 +1504,8 @@ int main(int argc, char **argv)
         test_splash_domain();
         test_custom_length();
     }
+    if (strcmp(group, "all") == 0 || strcmp(group, "fsm") == 0)
+        test_factory();
     printf("%u comprobaciones, %u fallos (%s)\n", checks, failures, group);
     return failures || checks == 0 ? 1 : 0;
 }

@@ -40,6 +40,7 @@ SOURCES = [
     ROOT / "src/config/machine_config.cpp",
     ROOT / "src/modules/ui/splash.cpp",
     ROOT / "src/domains/domain_splash.cpp",
+    ROOT / "src/domains/domain_factory.cpp",
 ]
 
 # La persistencia real va en un ejecutable aparte: test_base simula

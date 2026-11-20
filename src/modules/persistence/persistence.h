@@ -8,6 +8,7 @@
 //   cust   textos CUSTOM          led    LEDs
 //   out    actuadores             sens   umbrales de sensores
 //   motor  motores                cons   consola
+//   splash pantalla inicial
 //
 // Cada sección guarda cabecera (magic, versión, tamaño) + datos + CRC32.
 // - Sección ausente, dañada o de otra versión: solo ella vuelve a los valores
@@ -27,6 +28,11 @@ const MachineConfig *machine_config_get(void);
 MachineConfig *machine_config_edit(void);
 void machine_config_mark_dirty(void);
 bool machine_config_save(void); // escribe solo las secciones modificadas
+
+// Restablecimiento de fábrica: la sección `key` (o todas con nullptr) vuelve
+// a sus valores por defecto, en RAM y en la NVS. Devuelve false si la clave
+// no existe o la escritura falla.
+bool persistence_reset(const char *key);
 
 // Diagnóstico
 typedef enum

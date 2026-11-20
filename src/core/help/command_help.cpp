@@ -166,6 +166,7 @@ static void print_overview(void)
     Console_Print(MSG_OUT, "  START | STOP machine run / stop everything");
     Console_Print(MSG_OUT, "  RESET        rearm after FAULT or E-STOP");
     Console_Print(MSG_OUT, "  HELP [DOMAIN] this help / details of one domain");
+    Console_Print(MSG_OUT, "  FACTORY [DOMAIN] defaults + restart (repeat to confirm)");
 
     for (size_t i = 0; i < ARRAY_SIZE(DOMAIN_HELP); i++)
     {

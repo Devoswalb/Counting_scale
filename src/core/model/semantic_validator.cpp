@@ -17,8 +17,9 @@ Response validate_semantics(Event *ev)
     if (!caps)
         return {RESP_ERR_COMMAND, "Domain error"};
 
-    // HELP vale para cualquier dominio: no lleva parámetro ni actúa sobre nada.
-    if (ev->type == EVT_HELP)
+    // HELP y FACTORY valen para cualquier dominio y no llevan parámetro; qué
+    // dominios tienen configuración que restablecer lo decide domain_factory.
+    if (ev->type == EVT_HELP || ev->type == EVT_FACTORY)
         return {RESP_OK, ""};
 
     // 1️⃣ Validar comando permitido

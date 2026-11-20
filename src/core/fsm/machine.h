@@ -58,3 +58,11 @@ const char *machine_fault_name(FaultCode fault);
 // Entradas de seguridad para los módulos.
 void machine_raise_fault(FaultCode fault);
 void machine_set_estop(bool active);
+
+// Lleva todos los dominios registrados a estado seguro, sin cambiar el estado.
+void machine_safe_stop_all(void);
+
+// Comando FACTORY: la FSM lo rechaza en RUNNING y, en los demás estados
+// (también FAULT y E-STOP), lo pasa a este manejador (lo registra app_init).
+typedef void (*FactoryHandler)(DomainType domain); // DOMAIN_SYSTEM = todo
+void machine_set_factory_handler(FactoryHandler handler);

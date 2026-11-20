@@ -276,6 +276,29 @@ bool machine_config_save(void)
     return ok;
 }
 
+bool persistence_reset(const char *key)
+{
+    bool found = false;
+    bool ok = true;
+    for (size_t i = 0; i < SECTION_COUNT; i++)
+    {
+        if (key && strcmp(SECTIONS[i].key, key) != 0)
+            continue;
+        found = true;
+        SECTIONS[i].defaults(&current_config);
+        status[i] = SECTION_DEFAULTS;
+        if (!write_section(i)) // se escribe aunque coincida con lo guardado
+            ok = false;
+    }
+    if (!found)
+    {
+        Console_Print(MSG_ERR, "Config: unknown section %s", key);
+        return false;
+    }
+    Console_Print(MSG_LOG, "Config %s: factory defaults", key ? key : "all");
+    return ok;
+}
+
 size_t persistence_section_count(void)
 {
     return SECTION_COUNT;

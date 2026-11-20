@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include "core/event/event_queue.h"
+#include "core/help/command_help.h"
 #include "core/model/names.h"
 #include "modules/console/console.h"
 
@@ -176,6 +177,13 @@ static bool print_generic_get(const Event &evt)
 
 static void machine_handle_event(const Event &evt)
 {
+    // La ayuda solo imprime: se acepta en cualquier estado, también en FAULT y E-STOP.
+    if (evt.type == EVT_HELP)
+    {
+        command_help_print(evt.domain);
+        return;
+    }
+
     if ((state == MS_FAULT || state == MS_ESTOP) && !is_allowed_in_safe_state(evt))
     {
         Console_Print(MSG_ERR, "Blocked in %s: send RESET", STATE_NAMES[state]);

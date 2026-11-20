@@ -17,6 +17,10 @@ Response validate_semantics(Event *ev)
     if (!caps)
         return {RESP_ERR_COMMAND, "Domain error"};
 
+    // HELP vale para cualquier dominio: no lleva parámetro ni actúa sobre nada.
+    if (ev->type == EVT_HELP)
+        return {RESP_OK, ""};
+
     // 1️⃣ Validar comando permitido
     if (!(caps->supported_cmds_mask & BIT32(ev->type)))
         return {RESP_ERR_COMMAND, "Command error sem"};

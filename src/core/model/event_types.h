@@ -16,6 +16,7 @@ typedef enum
     EVT_ERROR,
     EVT_RESET,
     EVT_SAVE,
+    EVT_HELP,      // ayuda del lenguaje de comandos (no cambia nada)
     EVT_KEY_PRESS,
     //Eventos de error
     EV_PARSE_UNKNOWN,

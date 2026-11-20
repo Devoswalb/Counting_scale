@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <initializer_list>
+#include <string>
 
 #include <Arduino.h>
 #include "support/test_checks.h"
@@ -26,11 +27,15 @@
 #include "domains/domain_motor.h"
 #include "modules/motor/motor.h"
 #include "support/fake_stepper.h"
+#include "core/help/command_help.h"
+#include "core/model/bitmask.h"
+#include "core/model/domain_capabilities.h"
 
 static unsigned checks = 0;
 static unsigned failures = 0;
 static unsigned gpio_writes = 0;
 static char last_message[160];
+static std::string console_log; // todo lo impreso desde reset_console_capture
 static unsigned console_errors = 0;
 
 // Dobles de hardware: nivel de cada pin, duty PWM por pin y reloj manual.
@@ -62,6 +67,37 @@ void Console_Print(MessageType type, const char *format, ...)
     va_start(args, format);
     vsnprintf(last_message, sizeof(last_message), format, args);
     va_end(args);
+    console_log += last_message;
+    console_log += '\n';
+}
+
+// Doble de la tabla de capacidades: domain_capabilities.cpp usa inicializadores
+// designados que MSVC no compila. Dos dominios bastan para probar la ayuda.
+static DomainCapabilities fake_caps[2];
+const DomainCapabilities *get_domain_capabilities(DomainType domain)
+{
+    for (const DomainCapabilities &caps : fake_caps)
+        if (caps.domain == domain)
+            return &caps;
+    return nullptr;
+}
+static void init_fake_caps()
+{
+    fake_caps[0] = {};
+    fake_caps[0].domain = DOMAIN_MOTOR;
+    fake_caps[0].supported_params_mask = BIT32(PARAM_STATE) | BIT32(PARAM_SPEED);
+    fake_caps[0].supported_cmds_mask = BIT32(EVT_START) | BIT32(EVT_STOP) | BIT32(EVT_SET) |
+                                       BIT32(EVT_GET) | BIT32(EVT_SAVE);
+    fake_caps[0].param_ranges[PARAM_STATE] = {0, 3, 0, true};
+    fake_caps[0].param_ranges[PARAM_SPEED] = {1, 50000, 100, true};
+    fake_caps[0].id_range = {0, 1, true};
+
+    fake_caps[1] = {};
+    fake_caps[1].domain = DOMAIN_CLOCK;
+    fake_caps[1].supported_params_mask = BIT32(PARAM_HOUR);
+    fake_caps[1].supported_cmds_mask = BIT32(EVT_SET) | BIT32(EVT_GET);
+    fake_caps[1].param_ranges[PARAM_HOUR] = {0, 23, 1, true};
+    fake_caps[1].id_range = {0, 0, true};
 }
 
 // Doble de la configuración persistente: en RAM, cuenta los guardados.
@@ -79,6 +115,7 @@ bool machine_config_save()
 void reset_console_capture()
 {
     last_message[0] = '\0';
+    console_log.clear();
     console_errors = 0;
 }
 
@@ -250,7 +287,7 @@ static void test_led_limits()
 
 static void test_single_word_commands()
 {
-    for (EventType cmd : {EVT_START, EVT_STOP, EVT_RESET, EVT_GET})
+    for (EventType cmd : {EVT_START, EVT_STOP, EVT_RESET, EVT_GET, EVT_HELP})
     {
         Token token = {};
         token.type = TOKEN_CMD;
@@ -1113,6 +1150,67 @@ static void test_motor_domain()
     check(console_error_count() == 1, "STATE es de solo lectura");
 }
 
+static bool logged(const char *text)
+{
+    return console_log.find(text) != std::string::npos;
+}
+
+static void test_help()
+{
+    init_fake_caps();
+
+    // Lenguaje: HELP y HELP <DOMAIN>
+    char raw[2][32] = {"help", "motor"};
+    Token tokens[2] = {};
+    check(classify_tokens(raw, 2, tokens) == 0 && tokens[0].type == TOKEN_CMD &&
+              tokens[0].cmd == EVT_HELP && tokens[1].type == TOKEN_DOMAIN,
+          "HELP reconocido sin distinguir mayúsculas");
+    Event event = {};
+    check(evaluate_command(tokens, 2, &event) && event.type == EVT_HELP &&
+              event.domain == DOMAIN_MOTOR && event.id == 0,
+          "HELP MOTOR: dominio sin id");
+    tokens[0].cmd = EVT_GET;
+    check(!evaluate_command(tokens, 2, &event), "solo HELP admite dominio sin id");
+    tokens[0].cmd = EVT_HELP;
+    tokens[1] = {};
+    tokens[1].type = TOKEN_NUMBER;
+    check(!evaluate_command(tokens, 2, &event), "HELP seguido de un número: error de sintaxis");
+
+    // Resumen general: comandos e ids desde la tabla de capacidades
+    reset_console_capture();
+    command_help_print(DOMAIN_SYSTEM);
+    check(logged("Syntax: CMD DOMAIN id [PARAM] [value]") && logged("RESET") && logged("HELP [DOMAIN]"),
+          "HELP: sintaxis y comandos globales");
+    check(logged("  MOTOR   0..1   START STOP SET GET SAVE  stepper motors"),
+          "HELP: ids y comandos de MOTOR");
+    check(logged("  CLOCK   0      SET GET "), "HELP: CLOCK con un único id y sus comandos");
+    check(!logged("SENSOR") && console_error_count() == 0, "HELP: dominios sin capacidades se omiten");
+
+    // Detalle de un dominio
+    reset_console_capture();
+    command_help_print(DOMAIN_MOTOR);
+    check(logged("MOTOR 0..1: stepper motors") && logged("  commands: START STOP SET GET SAVE"),
+          "HELP MOTOR: cabecera y comandos");
+    check(logged("    STATE   0..3 (read-only)") && logged("    SPEED   1..50000\n"),
+          "HELP MOTOR: rangos y parámetros de solo lectura");
+    check(!logged("    ACCEL   "), "HELP MOTOR: solo los parámetros de la tabla");
+    check(logged("  examples:") && logged("SET MOTOR 0 MOVE 200"), "HELP MOTOR: ejemplos");
+
+    reset_console_capture();
+    command_help_print(DOMAIN_MENU);
+    check(console_error_count() == 1 && logged("No help for MENU"), "HELP de un dominio sin ayuda");
+
+    // La ayuda se atiende también en FAULT y no cambia el estado
+    eventQueue_init();
+    machine_init();
+    machine_raise_fault(FAULT_HW);
+    reset_console_capture();
+    push_and_run(EVT_HELP, DOMAIN_SYSTEM);
+    check(machine_get_state() == MS_FAULT && !logged("Blocked") && logged("Syntax:"),
+          "HELP permitido en FAULT");
+    machine_init();
+}
+
 int main(int argc, char **argv)
 {
     const char *group = argc > 1 ? argv[1] : "all";
@@ -1127,7 +1225,10 @@ int main(int argc, char **argv)
         test_led_domain_config();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "ids") == 0)
+    {
         test_single_word_commands();
+        test_help();
+    }
     if (strcmp(group, "all") == 0 || strcmp(group, "fsm") == 0)
         test_fsm();
     if (strcmp(group, "all") == 0 || strcmp(group, "clock") == 0)

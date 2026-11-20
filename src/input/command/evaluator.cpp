@@ -32,8 +32,14 @@ bool evaluate_command(Token *tokens, int token_count, Event *out)
 
     switch (token_count)
     {
-    case 1: // START | STOP | RESET | GET  -> comandos globales
+    case 1: // START | STOP | RESET | GET | HELP  -> comandos globales
         out->domain = DOMAIN_SYSTEM;
+        return true;
+
+    case 2: // HELP MOTOR: el único comando que lleva dominio sin id
+        if (out->type != EVT_HELP || tokens[1].type != TOKEN_DOMAIN)
+            return false;
+        out->domain = tokens[1].domain;
         return true;
 
     case 3: // START LED 0

@@ -21,6 +21,7 @@ SOURCES = [
     ROOT / "src/input/serial/serial_if.cpp",
     ROOT / "src/core/event/event_queue.cpp",
     ROOT / "src/core/fsm/machine.cpp",
+    ROOT / "src/core/help/command_help.cpp",
     ROOT / "src/core/model/names.cpp",
     ROOT / "src/core/model/event_types.cpp",
     ROOT / "src/domains/domain_led.cpp",

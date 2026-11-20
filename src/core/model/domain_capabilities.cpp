@@ -25,14 +25,14 @@ static const DomainCapabilities domain_table[] =
         // DOMMAIN MOTOR ***
         {.domain = DOMAIN_MOTOR,
          .supported_params_mask =
-             BIT32(PARAM_STATE) |
-             BIT32(PARAM_SPEED) |
-             BIT32(PARAM_ACCEL) |
-             BIT32(PARAM_POS) |
-             BIT32(PARAM_MOVE) |
-             BIT32(PARAM_RUN) |
-             BIT32(PARAM_HOME) |
-             BIT32(PARAM_ORIGIN),
+             BIT64(PARAM_STATE) |
+             BIT64(PARAM_SPEED) |
+             BIT64(PARAM_ACCEL) |
+             BIT64(PARAM_POS) |
+             BIT64(PARAM_MOVE) |
+             BIT64(PARAM_RUN) |
+             BIT64(PARAM_HOME) |
+             BIT64(PARAM_ORIGIN),
          .supported_cmds_mask =
              BIT32(EVT_START) |
              BIT32(EVT_STOP) |
@@ -67,11 +67,11 @@ static const DomainCapabilities domain_table[] =
         // DOMMAIN SENSOR ***
         {.domain = DOMAIN_SENSOR,
          .supported_params_mask =
-             BIT32(PARAM_STATE) |
-             BIT32(PARAM_VALUE) |
-             BIT32(PARAM_COUNTER) |
-             BIT32(PARAM_LOW) |
-             BIT32(PARAM_HIGH),
+             BIT64(PARAM_STATE) |
+             BIT64(PARAM_VALUE) |
+             BIT64(PARAM_COUNTER) |
+             BIT64(PARAM_LOW) |
+             BIT64(PARAM_HIGH),
          .supported_cmds_mask =
              BIT32(EVT_GET) |
              BIT32(EVT_SET) |
@@ -130,12 +130,12 @@ static const DomainCapabilities domain_table[] =
          {
             .domain = DOMAIN_CLOCK,
             .supported_params_mask =
-            BIT32(PARAM_YEAR) |
-            BIT32(PARAM_MONTH) |
-            BIT32(PARAM_DAY) |
-            BIT32(PARAM_HOUR) |
-            BIT32(PARAM_MINUTE) |
-            BIT32(PARAM_SECOND),
+            BIT64(PARAM_YEAR) |
+            BIT64(PARAM_MONTH) |
+            BIT64(PARAM_DAY) |
+            BIT64(PARAM_HOUR) |
+            BIT64(PARAM_MINUTE) |
+            BIT64(PARAM_SECOND),
             .supported_cmds_mask =
             BIT32(EVT_SET) |
             BIT32(EVT_GET),
@@ -158,10 +158,10 @@ static const DomainCapabilities domain_table[] =
          {
             .domain = DOMAIN_OUTPUT,
             .supported_params_mask =
-            BIT32(PARAM_STATE) |
-            BIT32(PARAM_DUTY) |
-            BIT32(PARAM_TIME) |
-            BIT32(PARAM_PULSE),
+            BIT64(PARAM_STATE) |
+            BIT64(PARAM_DUTY) |
+            BIT64(PARAM_TIME) |
+            BIT64(PARAM_PULSE),
             .supported_cmds_mask =
             BIT32(EVT_SET) |
             BIT32(EVT_GET) |
@@ -186,7 +186,7 @@ static const DomainCapabilities domain_table[] =
          },
          {
             .domain = DOMAIN_CONSOLE,
-            .supported_params_mask = BIT32(PARAM_LEVEL),
+            .supported_params_mask = BIT64(PARAM_LEVEL),
             .supported_cmds_mask =
             BIT32(EVT_SET) |
             BIT32(EVT_GET) |
@@ -222,9 +222,9 @@ static const DomainCapabilities domain_table[] =
             // Pantalla inicial: LINE1/LINE2 son textos (sin rango; los valida el dominio).
             .domain = DOMAIN_SPLASH,
             .supported_params_mask =
-            BIT32(PARAM_TIME) |
-            BIT32(PARAM_LINE1) |
-            BIT32(PARAM_LINE2),
+            BIT64(PARAM_TIME) |
+            BIT64(PARAM_LINE1) |
+            BIT64(PARAM_LINE2),
             .supported_cmds_mask =
             BIT32(EVT_SET) |
             BIT32(EVT_GET),
@@ -241,12 +241,12 @@ static const DomainCapabilities domain_table[] =
             // Recetas: STATE (en marcha) es de solo lectura; ADD lleva texto.
             .domain = DOMAIN_RECIPE,
             .supported_params_mask =
-            BIT32(PARAM_STATE) |
-            BIT32(PARAM_ADD) |
-            BIT32(PARAM_STEP) |
-            BIT32(PARAM_INSERT) |
-            BIT32(PARAM_DELETE) |
-            BIT32(PARAM_CYCLES),
+            BIT64(PARAM_STATE) |
+            BIT64(PARAM_ADD) |
+            BIT64(PARAM_STEP) |
+            BIT64(PARAM_INSERT) |
+            BIT64(PARAM_DELETE) |
+            BIT64(PARAM_CYCLES),
             .supported_cmds_mask =
             BIT32(EVT_SET) |
             BIT32(EVT_GET) |
@@ -286,6 +286,25 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_DELETE] = {.min = 0, .max = CONFIG_RECIPE_STEPS, .max_step = 1, .has_range = true},
                 [PARAM_CYCLES] = {.min = 0, .max = 65535, .max_step = 10, .has_range = true}},
             .id_range = {.min = 0, .max = CONFIG_RECIPE_COUNT - 1, .has_range = true}
+         },
+         {
+            // WiFi: SSID y PASS son textos (los valida el dominio); STATE, solo lectura.
+            .domain = DOMAIN_WIFI,
+            .supported_params_mask =
+            BIT64(PARAM_STATE) |
+            BIT64(PARAM_SSID) |
+            BIT64(PARAM_PASS),
+            .supported_cmds_mask =
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET) |
+            BIT32(EVT_SAVE) |
+            BIT32(EVT_START) |
+            BIT32(EVT_STOP),
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = {.min = 0, .max = 3, .max_step = 0, .has_range = true}},
+            .id_range = {.min = 0, .max = 0, .has_range = true}
          },
 };
 
@@ -333,7 +352,7 @@ bool validate_domain_capabilities_table(void)
         }
 
         if (caps->supported_params_mask &
-            ~(BIT32(PARAM_COUNT) - 1))
+            ~(BIT64(PARAM_COUNT) - 1))
         {
             Console_Print(MSG_ERR, "Invalid param command mask");
 
@@ -358,7 +377,7 @@ bool validate_domain_capabilities_table(void)
         for (uint8_t p = 0; p < PARAM_COUNT; p++)
         {
             bool param_supported =
-                (caps->supported_params_mask & BIT32(p)) != 0;
+                (caps->supported_params_mask & BIT64(p)) != 0;
 
             ParamRange range = caps->param_ranges[p];
 

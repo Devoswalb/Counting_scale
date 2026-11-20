@@ -39,8 +39,11 @@ typedef enum
     PARAM_INSERT,    // insertar antes del paso n (n + texto)
     PARAM_DELETE,    // borrar el paso n (0 = todos)
     PARAM_CYCLES,    // ciclos por ejecución (0 = sin fin)
+    // WiFi
+    PARAM_SSID,      // nombre de la red (texto)
+    PARAM_PASS,      // clave de la red (texto)
     PARAM_COUNT
 } ParamType;
 
-// Las máscaras de capacidades son de 32 bits.
-static_assert(PARAM_COUNT <= 32, "Demasiados parámetros para BIT32");
+// Las máscaras de parámetros son de 64 bits (core/model/bitmask.h).
+static_assert(PARAM_COUNT < 64, "Demasiados parámetros para BIT64");

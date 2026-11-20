@@ -15,7 +15,7 @@ reloj, actuadores, sensores y motores), `test_persistence` (configuración por
 secciones sobre una NVS simulada en memoria) y `test_console` (niveles de la
 consola, prompt y dominio CONSOLE). Pueden ejecutarse grupos concretos con
 `--group numbers`, `ids`, `led` (LED de estado), `input`, `fsm`, `clock`, `output`, `sensor`,
-`motor`, `ui` (pantalla inicial), `recipe`, `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
+`motor`, `ui` (pantalla inicial), `recipe`, `wifi`, `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
 pruebas, sin mantener copias de su implementación.
 
 Cobertura actual:
@@ -46,6 +46,9 @@ Cobertura actual:
   formato v5, reset de fábrica y claves obsoletas.
 - Consola: niveles, prefijos, recorte, prompt, cuenta de mensajes y dominio
   CONSOLE.
+- WiFi: conexión, reintentos, pérdida de red, dominio WIFI (validación, la
+  clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
+  web se sustituyen por dobles.
 
 GPIO, reloj, puerto serie, motores (FastAccelStepper) y NVS se sustituyen por
 dobles en `native/`; el resto es el código de producción. Quedan fuera:

@@ -99,24 +99,35 @@ static const char *const RECIPE_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const WIFI_EXAMPLES[] = {
+    "SET WIFI 0 SSID \"Planta\"",
+    "SET WIFI 0 PASS \"clave\"   \"\" = open",
+    "START WIFI 0             connect",
+    "SAVE WIFI 0              keep after reboot",
+    "GET WIFI 0               IP, signal, dashboard",
+    "STOP WIFI 0              disconnect",
+    nullptr,
+};
+
 typedef struct
 {
     DomainType domain;
     const char *summary;
-    uint32_t read_only_params; // parámetros que solo admiten GET
+    uint64_t read_only_params; // parámetros que solo admiten GET (BIT64)
     const char *const *examples;
 } DomainHelp;
 
 // Orden en que aparecen en HELP. MENU (teclas del encoder) y SYSTEM no se listan.
 static const DomainHelp DOMAIN_HELP[] = {
-    {DOMAIN_MOTOR, "stepper motors (A4988)", BIT32(PARAM_STATE), MOTOR_EXAMPLES},
-    {DOMAIN_SENSOR, "inputs", BIT32(PARAM_STATE) | BIT32(PARAM_VALUE), SENSOR_EXAMPLES},
+    {DOMAIN_MOTOR, "stepper motors (A4988)", BIT64(PARAM_STATE), MOTOR_EXAMPLES},
+    {DOMAIN_SENSOR, "inputs", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE), SENSOR_EXAMPLES},
     {DOMAIN_OUTPUT, "actuators", 0, OUTPUT_EXAMPLES},
     {DOMAIN_CLOCK, "real-time clock", 0, CLOCK_EXAMPLES},
     {DOMAIN_CUSTOM, "text slots", 0, CUSTOM_EXAMPLES},
     {DOMAIN_CONSOLE, "console messages", 0, CONSOLE_EXAMPLES},
     {DOMAIN_SPLASH, "boot screen (LCD)", 0, SPLASH_EXAMPLES},
-    {DOMAIN_RECIPE, "step sequences", BIT32(PARAM_STATE), RECIPE_EXAMPLES},
+    {DOMAIN_RECIPE, "step sequences", BIT64(PARAM_STATE), RECIPE_EXAMPLES},
+    {DOMAIN_WIFI, "network + web dashboard", BIT64(PARAM_STATE), WIFI_EXAMPLES},
 };
 
 //------------------------------------------------------------
@@ -201,7 +212,7 @@ static void print_domain(DomainType domain)
     bool header = false;
     for (uint8_t p = PARAM_UNKNOW + 1; p < PARAM_COUNT; p++)
     {
-        if (!(caps->supported_params_mask & BIT32(p)))
+        if (!(caps->supported_params_mask & BIT64(p)))
             continue;
         if (!header)
         {
@@ -209,7 +220,7 @@ static void print_domain(DomainType domain)
             header = true;
         }
         const ParamRange &r = caps->param_ranges[p];
-        const char *access = (h->read_only_params & BIT32(p)) ? " (read-only)" : "";
+        const char *access = (h->read_only_params & BIT64(p)) ? " (read-only)" : "";
         if (r.has_range)
             Console_Print(MSG_OUT, "    %-7s %ld..%ld%s", param_toString(static_cast<ParamType>(p)),
                           static_cast<long>(r.min), static_cast<long>(r.max), access);

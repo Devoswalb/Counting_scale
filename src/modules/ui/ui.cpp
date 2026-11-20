@@ -10,6 +10,7 @@
 #include "modules/clock/clock.h"
 #include "modules/display/display.h"
 #include "config/machine_config.h"
+#include "modules/net/net.h"
 
 #define UI_TIMEOUT_MS 5000     // vuelta al dashboard sin actividad
 #define UI_MIN_RENDER_MS 100   // intervalo mínimo entre redibujados
@@ -106,7 +107,11 @@ static void dashboard_render(MenuView *view)
         snprintf(view->lines[2], MENU_LINE_LEN, "Liberar + RESET");
     else if (!recipe_status(view->lines[2]))
         snprintf(view->lines[2], MENU_LINE_LEN, " ");
-    snprintf(view->lines[3], MENU_LINE_LEN, "OK: menu");
+    char ip[16];
+    if (net_state() == NET_CONNECTED && net_ip(ip, sizeof(ip)))
+        snprintf(view->lines[3], MENU_LINE_LEN, "IP %s", ip);
+    else
+        snprintf(view->lines[3], MENU_LINE_LEN, "OK: menu");
 }
 
 static void on_state_change(MachineState previous, MachineState current)

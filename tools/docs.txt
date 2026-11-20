@@ -9,8 +9,9 @@ domains    → traducen eventos a llamadas de módulo; uno por dominio del lengu
 input      → generan eventos: consola serie (parser), encoder, teclado y el
              ejecutor de recetas (input/recipe)
 modules    → funcionalidades: motor, sensor, output, clock, ui, console,
-             persistence, status_led, safety (E-STOP), system
-drivers    → hardware: stepper, salidas, RTC, LCD, LED, buzzer, NVS
+             persistence, status_led, safety (E-STOP), system, net (WiFi y
+             dashboard web informativo)
+drivers    → hardware: stepper, salidas, RTC, LCD, LED, buzzer, NVS, WiFi
 platform   → base: bus I2C y transporte serie
 lib        → utilidades genéricas: crc32, fecha y hora, aceleración del encoder
 

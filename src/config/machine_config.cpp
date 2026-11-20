@@ -63,6 +63,11 @@ void config_defaults_recipe(MachineConfig *cfg, uint8_t index)
     cfg->recipe[index].cycles = 1;
 }
 
+void config_defaults_wifi(MachineConfig *cfg)
+{
+    memset(&cfg->wifi, 0, sizeof(cfg->wifi)); // sin red, sin conexión al arrancar
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -74,4 +79,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_splash(cfg);
     for (uint8_t i = 0; i < CONFIG_RECIPE_COUNT; i++)
         config_defaults_recipe(cfg, i);
+    config_defaults_wifi(cfg);
 }

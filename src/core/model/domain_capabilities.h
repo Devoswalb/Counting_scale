@@ -21,7 +21,7 @@ typedef struct {
 typedef struct
 {
     DomainType domain;
-    uint32_t supported_params_mask;
+    uint64_t supported_params_mask; // BIT64(PARAM_...)
     uint32_t supported_cmds_mask;
     ParamRange param_ranges[PARAM_COUNT];
     InstanceRange id_range;

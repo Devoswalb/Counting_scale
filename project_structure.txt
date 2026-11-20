@@ -58,7 +58,9 @@ src/
 │   ├── domain_sensor.cpp
 │   ├── domain_sensor.h
 │   ├── domain_splash.cpp
-│   └── domain_splash.h
+│   ├── domain_splash.h
+│   ├── domain_wifi.cpp
+│   └── domain_wifi.h
 ├── drivers/
 │   ├── buzzer/
 │   │   ├── buzzer.cpp
@@ -80,9 +82,12 @@ src/
 │   ├── stepper/
 │   │   ├── stepper_driver.cpp
 │   │   └── stepper_driver.h
-│   └── storage/
-│       ├── storage_driver.cpp
-│       └── storage_driver.h
+│   ├── storage/
+│   │   ├── storage_driver.cpp
+│   │   └── storage_driver.h
+│   └── wifi/
+│       ├── wifi_driver.cpp
+│       └── wifi_driver.h
 ├── input/
 │   ├── command/
 │   │   ├── clasifer.cpp
@@ -135,6 +140,13 @@ src/
 │   ├── motor/
 │   │   ├── motor.cpp
 │   │   └── motor.h
+│   ├── net/
+│   │   ├── net.cpp
+│   │   ├── net.h
+│   │   ├── status_report.cpp
+│   │   ├── status_report.h
+│   │   ├── web_dashboard.cpp
+│   │   └── web_dashboard.h
 │   ├── output/
 │   │   ├── output.cpp
 │   │   └── output.h

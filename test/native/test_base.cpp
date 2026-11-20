@@ -32,6 +32,10 @@
 #include "domains/domain_custom.h"
 #include "domains/domain_recipe.h"
 #include "input/recipe/recipe_runner.h"
+#include "domains/domain_wifi.h"
+#include "modules/net/net.h"
+#include "modules/net/status_report.h"
+#include "support/fake_wifi.h"
 #include "domains/domain_factory.h"
 #include "domains/domain_splash.h"
 #include "modules/ui/splash.h"
@@ -111,7 +115,7 @@ static void init_fake_caps()
 {
     fake_caps[0] = {};
     fake_caps[0].domain = DOMAIN_MOTOR;
-    fake_caps[0].supported_params_mask = BIT32(PARAM_STATE) | BIT32(PARAM_SPEED);
+    fake_caps[0].supported_params_mask = BIT64(PARAM_STATE) | BIT64(PARAM_SPEED);
     fake_caps[0].supported_cmds_mask = BIT32(EVT_START) | BIT32(EVT_STOP) | BIT32(EVT_SET) |
                                        BIT32(EVT_GET) | BIT32(EVT_SAVE);
     fake_caps[0].param_ranges[PARAM_STATE] = {0, 3, 0, true};
@@ -120,14 +124,14 @@ static void init_fake_caps()
 
     fake_caps[1] = {};
     fake_caps[1].domain = DOMAIN_CLOCK;
-    fake_caps[1].supported_params_mask = BIT32(PARAM_HOUR);
+    fake_caps[1].supported_params_mask = BIT64(PARAM_HOUR);
     fake_caps[1].supported_cmds_mask = BIT32(EVT_SET) | BIT32(EVT_GET);
     fake_caps[1].param_ranges[PARAM_HOUR] = {0, 23, 1, true};
     fake_caps[1].id_range = {0, 0, true};
 
     fake_caps[2] = {};
     fake_caps[2].domain = DOMAIN_SENSOR;
-    fake_caps[2].supported_params_mask = BIT32(PARAM_STATE);
+    fake_caps[2].supported_params_mask = BIT64(PARAM_STATE);
     fake_caps[2].supported_cmds_mask = BIT32(EVT_GET);
     fake_caps[2].param_ranges[PARAM_STATE] = {0, 1, 0, true};
     fake_caps[2].id_range = {0, 5, true};
@@ -1825,6 +1829,161 @@ static void test_recipe_run()
     output_all_off();
 }
 
+// --- WiFi ---------------------------------------------------------------------
+
+static void test_net()
+{
+    fake_wifi_reset();
+    net_init();
+    fake_now = 50000;
+    check(!net_start("", "x") && net_state() == NET_OFF, "sin SSID no conecta");
+    check(net_start("Planta", "secreta123") && net_state() == NET_CONNECTING && fake_wifi_begins() == 1 &&
+              fake_wifi_ssid() == "Planta" && fake_wifi_pass() == "secreta123",
+          "net_start pide la conexión y vuelve enseguida");
+    net_update();
+    check(net_state() == NET_CONNECTING && fake_web_starts() == 0, "conectando: sin dashboard");
+
+    reset_console_capture();
+    fake_wifi_set_status(WIFI_DRV_CONNECTED);
+    net_update();
+    char ip[16];
+    check(net_state() == NET_CONNECTED && fake_web_starts() == 1 && net_ip(ip, sizeof(ip)) &&
+              strcmp(ip, "10.0.0.5") == 0 && logged("WIFI connected: dashboard http://10.0.0.5/"),
+          "conectada: arranca el dashboard e informa de la dirección");
+    net_update();
+    check(fake_web_updates() == 1, "conectada: se atienden las peticiones web");
+
+    fake_wifi_set_status(WIFI_DRV_CONNECTING); // pérdida de la red
+    net_update();
+    check(net_state() == NET_CONNECTING && fake_web_stops() == 1, "red perdida: dashboard parado, reconectando");
+    fake_now += NET_CONNECT_TIMEOUT_MS;
+    reset_console_capture();
+    net_update();
+    check(net_state() == NET_RETRY && fake_wifi_stops() == 1 && console_error_count() == 1 && logged("timeout"),
+          "sin conexión en el tiempo máximo: espera para reintentar");
+    fake_now += NET_RETRY_MS - 1;
+    net_update();
+    check(net_state() == NET_RETRY && fake_wifi_begins() == 1, "aún no reintenta");
+    fake_now += 1;
+    net_update();
+    check(net_state() == NET_CONNECTING && fake_wifi_begins() == 2, "reintento tras NET_RETRY_MS");
+
+    reset_console_capture();
+    fake_wifi_set_status(WIFI_DRV_FAILED);
+    net_update();
+    check(net_state() == NET_RETRY && logged("network not found or wrong password"), "red no encontrada o clave mala");
+
+    net_stop();
+    check(net_state() == NET_OFF && fake_wifi_stops() == 3, "STOP apaga la WiFi");
+}
+
+static Event wifi_event(EventType type, ParamType param = PARAM_UNKNOW, const char *text = "")
+{
+    Event evt = {};
+    evt.type = type;
+    evt.domain = DOMAIN_WIFI;
+    evt.param = param;
+    snprintf(evt.val_string, sizeof(evt.val_string), "%s", text);
+    return evt;
+}
+
+static void test_wifi_domain()
+{
+    fake_wifi_reset();
+    fake_config.wifi = {};
+    config_saves = 0;
+    domain_wifi_init();
+    check(net_state() == NET_OFF && fake_wifi_begins() == 0, "sin red guardada no conecta al arrancar");
+
+    reset_console_capture();
+    machine_wifi_handle(wifi_event(EVT_START));
+    check(console_error_count() == 1 && net_state() == NET_OFF, "START sin SSID: error");
+
+    reset_console_capture();
+    machine_wifi_handle(wifi_event(EVT_SET, PARAM_SSID, ""));
+    machine_wifi_handle(wifi_event(EVT_SET, PARAM_SSID, "123456789012345678901234567890123"));
+    machine_wifi_handle(wifi_event(EVT_SET, PARAM_SSID, "Ca\xC3\xB1o"));
+    machine_wifi_handle(wifi_event(EVT_SET, PARAM_PASS, "corta"));
+    machine_wifi_handle(wifi_event(EVT_SET, PARAM_STATE, "1"));
+    check(console_error_count() == 5 && fake_config.wifi.ssid[0] == '\0', "valores inválidos rechazados");
+
+    machine_wifi_handle(wifi_event(EVT_SET, PARAM_SSID, "Planta"));
+    machine_wifi_handle(wifi_event(EVT_SET, PARAM_PASS, "secreta123"));
+    check(strcmp(fake_config.wifi.ssid, "Planta") == 0 && strcmp(fake_config.wifi.pass, "secreta123") == 0,
+          "SSID y clave guardados en la configuración");
+
+    machine_wifi_handle(wifi_event(EVT_START));
+    check(net_state() == NET_CONNECTING && fake_wifi_ssid() == "Planta" && fake_config.wifi.autostart == 1,
+          "START conecta y marca conectar al arrancar");
+    reset_console_capture();
+    machine_wifi_handle(wifi_event(EVT_GET));
+    check(logged("WIFI STATE=CONNECTING SSID=\"Planta\" PASS=set AUTO=1 UNSAVED") && !logged("secreta123"),
+          "GET informa sin mostrar la clave");
+    machine_wifi_handle(wifi_event(EVT_SAVE));
+    check(config_saves == 1, "SAVE guarda");
+
+    fake_wifi_set_status(WIFI_DRV_CONNECTED);
+    net_update();
+    reset_console_capture();
+    machine_wifi_handle(wifi_event(EVT_GET));
+    check(logged("WIFI IP=10.0.0.5 RSSI=-61") && logged("WIFI dashboard http://10.0.0.5/"), "GET con conexión");
+    int32_t value = -1;
+    check(domain_wifi_ops()->get(0, PARAM_STATE, &value) && value == NET_CONNECTED, "GET WIFI 0 STATE");
+
+    machine_wifi_handle(wifi_event(EVT_SET, PARAM_PASS, ""));
+    check(fake_config.wifi.pass[0] == '\0', "clave vacía: red abierta");
+    machine_wifi_handle(wifi_event(EVT_STOP));
+    check(net_state() == NET_OFF && fake_config.wifi.autostart == 0, "STOP desconecta y desmarca el arranque");
+
+    fake_wifi_reset();
+    fake_config.wifi.autostart = 1;
+    domain_wifi_init();
+    check(net_state() == NET_CONNECTING && fake_wifi_begins() == 1, "con red guardada conecta al arrancar");
+    net_stop();
+}
+
+static bool json_balanced(const char *s)
+{
+    int depth = 0;
+    bool in_string = false;
+    for (; *s; s++)
+    {
+        if (*s == '"')
+            in_string = !in_string;
+        else if (!in_string && (*s == '{' || *s == '['))
+            depth++;
+        else if (!in_string && (*s == '}' || *s == ']'))
+            depth--;
+        if (depth < 0)
+            return false;
+    }
+    return depth == 0 && !in_string;
+}
+
+static void test_status_report()
+{
+    eventQueue_init();
+    machine_init();
+    output_init();
+    machine_register_domain(DOMAIN_OUTPUT, domain_output_ops());
+    machine_register_domain(DOMAIN_RECIPE, domain_recipe_ops());
+    static char json[STATUS_REPORT_MAX];
+    const size_t len = status_report_json(json, sizeof(json));
+    const std::string s(json);
+    check(len > 0 && len == s.size() && json_balanced(json), "JSON completo y bien anidado");
+    check(s.find("\"state\":\"IDLE\"") != std::string::npos && s.find("\"fault\":\"NONE\"") != std::string::npos &&
+              s.find("\"recipe\":null") != std::string::npos,
+          "estado general");
+    check(s.find("{\"id\":0,\"name\":\"MOTOR1\"") != std::string::npos &&
+              s.find("{\"id\":1,\"name\":\"SENS2\"") != std::string::npos &&
+              s.find("{\"id\":0,\"name\":\"RELAY1\",\"pwm\":false") != std::string::npos &&
+              s.find("{\"id\":1,\"name\":\"PWM1\",\"pwm\":true") != std::string::npos,
+          "motores, sensores y salidas con sus nombres de config/");
+
+    char small[64];
+    check(status_report_json(small, sizeof(small)) == 0 && small[0] == '\0', "buffer pequeño: 0 y cadena vacía");
+}
+
 static void test_custom_length()
 {
     Event evt = {};
@@ -1862,6 +2021,12 @@ int main(int argc, char **argv)
         test_recipe_parse();
         test_recipe_edit();
         test_recipe_run();
+    }
+    if (strcmp(group, "all") == 0 || strcmp(group, "wifi") == 0)
+    {
+        test_net();
+        test_wifi_domain();
+        test_status_report();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "led") == 0)
     {

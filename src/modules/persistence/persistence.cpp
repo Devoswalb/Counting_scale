@@ -47,6 +47,7 @@ static const Section SECTIONS[] = {
     RECIPE_SECTION("rcp1", 1),
     RECIPE_SECTION("rcp2", 2),
     RECIPE_SECTION("rcp3", 3),
+    {"wifi", CONFIG_VER_WIFI, offsetof(MachineConfig, wifi), MEMBER_SIZE(MachineConfig, wifi), config_defaults_wifi},
 };
 
 constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);
@@ -64,7 +65,8 @@ static_assert(MEMBER_SIZE(MachineConfig, customer) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, motor) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, console) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, splash) <= SECTION_MAX_DATA &&
-                  sizeof(RecipeConfig) <= SECTION_MAX_DATA,
+                  sizeof(RecipeConfig) <= SECTION_MAX_DATA &&
+                  MEMBER_SIZE(MachineConfig, wifi) <= SECTION_MAX_DATA,
               "Una sección supera SECTION_MAX_DATA: ampliar el buffer");
 
 static MachineConfig current_config;

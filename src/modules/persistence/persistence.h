@@ -9,6 +9,7 @@
 //   sens   umbrales de sensores
 //   motor  motores                cons   consola
 //   splash pantalla inicial      rcp0..rcp3  recetas
+//   wifi   red WiFi
 //
 // Cada sección guarda cabecera (magic, versión, tamaño) + datos + CRC32.
 // - Sección ausente, dañada o de otra versión: solo ella vuelve a los valores

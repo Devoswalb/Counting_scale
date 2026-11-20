@@ -17,6 +17,7 @@
 #define CONFIG_VER_CONSOLE 1
 #define CONFIG_VER_SPLASH 1
 #define CONFIG_VER_RECIPE 1
+#define CONFIG_VER_WIFI 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -27,6 +28,8 @@
 #define CONFIG_RECIPE_COUNT 4
 #define CONFIG_RECIPE_STEPS 24
 #define CONFIG_RECIPE_STEP_LEN 41 // 40 caracteres + terminador
+#define CONFIG_WIFI_SSID_LEN 33   // 32 caracteres (estándar WiFi) + terminador
+#define CONFIG_WIFI_PASS_LEN 41   // 40 caracteres (límite de texto de un comando)
 
 typedef char custom_type[CONFIG_CUSTOM_LEN];
 
@@ -74,6 +77,14 @@ typedef struct
     char steps[CONFIG_RECIPE_STEPS][CONFIG_RECIPE_STEP_LEN];
 } RecipeConfig;
 
+// Red WiFi. La clave se guarda en la NVS sin cifrar.
+typedef struct
+{
+    char ssid[CONFIG_WIFI_SSID_LEN];
+    char pass[CONFIG_WIFI_PASS_LEN];
+    uint8_t autostart; // 1 = conectar al arrancar
+} WifiConfig;
+
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
@@ -83,6 +94,7 @@ typedef struct
     ConsoleConfig console;                     // nivel de mensajes
     SplashConfig splash;                       // pantalla inicial
     RecipeConfig recipe[CONFIG_RECIPE_COUNT];  // recetas (una sección de NVS cada una)
+    WifiConfig wifi;                           // red WiFi
 } MachineConfig;
 
 // Valores por defecto de toda la configuración o de una sección.
@@ -94,3 +106,4 @@ void config_defaults_motor(MachineConfig *cfg);
 void config_defaults_console(MachineConfig *cfg);
 void config_defaults_splash(MachineConfig *cfg);
 void config_defaults_recipe(MachineConfig *cfg, uint8_t index); // una receta vacía
+void config_defaults_wifi(MachineConfig *cfg);

@@ -18,7 +18,7 @@ static const struct
     {DOMAIN_CUSTOM, "cust"},   {DOMAIN_OUTPUT, "out"},   {DOMAIN_SENSOR, "sens"},
     {DOMAIN_MOTOR, "motor"},   {DOMAIN_CONSOLE, "cons"}, {DOMAIN_SPLASH, "splash"},
     {DOMAIN_RECIPE, "rcp0"},   {DOMAIN_RECIPE, "rcp1"},  {DOMAIN_RECIPE, "rcp2"},
-    {DOMAIN_RECIPE, "rcp3"},
+    {DOMAIN_RECIPE, "rcp3"},   {DOMAIN_WIFI, "wifi"},
 };
 
 static bool pending = false;

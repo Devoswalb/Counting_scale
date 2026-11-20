@@ -9,6 +9,7 @@
 #include "modules/console/console.h"
 #include "modules/led/status_led.h"
 #include "input/recipe/recipe_runner.h"
+#include "modules/net/net.h"
 #include "modules/motor/motor.h"
 #include "modules/output/output.h"
 #include "modules/safety/estop.h"
@@ -34,6 +35,7 @@ void app_run()
     machine_update();
 
     // Servicios.
+    net_update(); // WiFi y dashboard web
     clock_update();
 
     // Salidas.

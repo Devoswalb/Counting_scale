@@ -31,7 +31,7 @@ Response validate_semantics(Event *ev)
     {
         if (ev->param != 0) // 0 significa "no param" en tu diseño actual
         {
-            if (!(caps->supported_params_mask & BIT32(ev->param)))
+            if (!(caps->supported_params_mask & BIT64(ev->param)))
                 return {RESP_ERR_COMMAND, "Param error"};
         }
     }
@@ -39,7 +39,7 @@ Response validate_semantics(Event *ev)
     // validar rangos de parametro
     if (ev->param != PARAM_UNKNOW)
     {
-        if (!(caps->supported_params_mask & BIT32(ev->param)))
+        if (!(caps->supported_params_mask & BIT64(ev->param)))
             return {RESP_ERR_COMMAND, "Value out of range"};
 
         // Un GET no lleva valor (siempre 0): solo se comprueba el rango al escribir.

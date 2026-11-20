@@ -14,5 +14,6 @@ typedef enum
     DOMAIN_CONSOLE,  // nivel de mensajes de la consola
     DOMAIN_SPLASH,   // pantalla inicial de la LCD
     DOMAIN_RECIPE,   // secuencias de pasos programables
+    DOMAIN_WIFI,     // red WiFi y dashboard web
     DOMAIN_COUNT
 } DomainType;

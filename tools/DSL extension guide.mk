@@ -84,7 +84,7 @@ la consola lo muestre igual.
      Solo si usa una forma nueva. Las formas de 1, 3, 4 y 5 tokens ya existen.
 
   d. core/model/domain_capabilities.cpp
-     BIT32(EVT_TOGGLE) en los dominios que lo admitan.
+     BIT32(EVT_TOGGLE) en los dominios que lo admitan (comandos: 32 bits).
 
   e. Ejecución
      Comando de dominio: en el handle() de cada dominio.
@@ -97,14 +97,14 @@ la consola lo muestre igual.
 3) NUEVO PARAM (ejemplo: FLOW)
 
   a. core/model/param_types.h
-     PARAM_FLOW antes de PARAM_COUNT. PARAM_COUNT debe ser <= 32 (hoy 30;
-     un static_assert lo comprueba).
+     PARAM_FLOW antes de PARAM_COUNT. Las máscaras de parámetros son de 64 bits
+     (BIT64): PARAM_COUNT < 64, hoy 32; un static_assert lo comprueba.
 
   b. core/model/names.cpp
      "FLOW" en PARAM_NAMES, en la misma posición.
 
   c. core/model/domain_capabilities.cpp
-     En cada dominio que lo use: BIT32(PARAM_FLOW) en la máscara y su rango
+     En cada dominio que lo use: BIT64(PARAM_FLOW) en la máscara y su rango
      [PARAM_FLOW] = {.min, .max, .max_step, .has_range = true}.
      max_step = paso máximo del encoder al editarlo desde el menú.
      Un rango definido en un dominio que no lo admite hace fallar la

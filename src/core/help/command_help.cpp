@@ -13,14 +13,8 @@
 
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 
-// Palabras de los comandos, en el orden en que se listan.
-static const struct
-{
-    EventType type;
-    const char *word;
-} CMD_WORDS[] = {
-    {EVT_START, "START"}, {EVT_STOP, "STOP"}, {EVT_SET, "SET"}, {EVT_GET, "GET"}, {EVT_SAVE, "SAVE"},
-};
+// Comandos de dominio, en el orden en que se listan.
+static const EventType LISTED_CMDS[] = {EVT_START, EVT_STOP, EVT_SET, EVT_GET, EVT_SAVE};
 
 //------------------------------------------------------------
 // Textos por dominio (el resto sale de la tabla de capacidades)
@@ -136,11 +130,11 @@ static void format_cmds(const DomainCapabilities *caps, char *out, size_t size)
 {
     size_t used = 0;
     out[0] = '\0';
-    for (size_t i = 0; i < ARRAY_SIZE(CMD_WORDS); i++)
+    for (EventType cmd : LISTED_CMDS)
     {
-        if (!(caps->supported_cmds_mask & BIT32(CMD_WORDS[i].type)))
+        if (!(caps->supported_cmds_mask & BIT32(cmd)))
             continue;
-        const int n = snprintf(out + used, size - used, "%s%s", used ? " " : "", CMD_WORDS[i].word);
+        const int n = snprintf(out + used, size - used, "%s%s", used ? " " : "", command_toString(cmd));
         if (n < 0 || static_cast<size_t>(n) >= size - used)
             break;
         used += static_cast<size_t>(n);

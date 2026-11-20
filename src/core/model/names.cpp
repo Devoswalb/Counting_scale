@@ -24,3 +24,21 @@ const char *param_toString(ParamType param)
 {
     return param < PARAM_COUNT ? PARAM_NAMES[param] : "?";
 }
+
+// Eventos que se escriben como comando; los demás son internos.
+static const struct
+{
+    EventType type;
+    const char *word;
+} COMMAND_WORDS[] = {
+    {EVT_SET, "SET"},     {EVT_GET, "GET"},     {EVT_START, "START"}, {EVT_STOP, "STOP"},
+    {EVT_SAVE, "SAVE"},   {EVT_RESET, "RESET"}, {EVT_HELP, "HELP"},   {EVT_FACTORY, "FACTORY"},
+};
+
+const char *command_toString(EventType type)
+{
+    for (const auto &entry : COMMAND_WORDS)
+        if (entry.type == type)
+            return entry.word;
+    return nullptr;
+}

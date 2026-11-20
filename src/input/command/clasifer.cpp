@@ -5,8 +5,7 @@
 #include "core/model/token_types.h"
 #include "core/model/domain_types.h"
 #include "core/model/param_types.h"
-
-
+#include "core/model/names.h"
 
 static bool classify_text(const char *text, size_t length, Token *out)
 {
@@ -18,71 +17,41 @@ static bool classify_text(const char *text, size_t length, Token *out)
     return true;
 }
 
-// Campos del reloj: YEAR, MONTH, DAY, HOUR, MINUTE, SECOND.
-static bool classify_clock_param(const char *word, Token *out)
+// Palabras reservadas: comandos, dominios y parámetros. Salen de las mismas
+// tablas de nombres que usa la consola para imprimir (core/model/names), así
+// lo que se escribe y lo que se muestra no pueden desincronizarse.
+// Las palabras no se repiten entre grupos, así que el orden no importa.
+static bool classify_keyword(const char *word, Token *out)
 {
-    static const struct
+    for (int e = EVT_UNKNOW + 1; e < EVT_COUNT; e++)
     {
-        const char *name;
-        ParamType param;
-    } CLOCK_PARAMS[] = {
-        {"YEAR", PARAM_YEAR}, {"MONTH", PARAM_MONTH}, {"DAY", PARAM_DAY},
-        {"HOUR", PARAM_HOUR}, {"MINUTE", PARAM_MINUTE}, {"SECOND", PARAM_SECOND},
-    };
-
-    for (const auto &entry : CLOCK_PARAMS)
-    {
-        if (strcmp(word, entry.name) == 0)
+        const char *name = command_toString(static_cast<EventType>(e));
+        if (name && strcmp(word, name) == 0)
         {
-            out->type = TOKEN_PARAM;
-            out->param = entry.param;
+            out->type = TOKEN_CMD;
+            out->cmd = static_cast<EventType>(e);
             return true;
         }
     }
-    return false;
-}
 
-// Parámetros de sensores: VALUE, COUNT, LOW, HIGH.
-static bool classify_sensor_param(const char *word, Token *out)
-{
-    static const struct
+    for (int d = DOMAIN_UNKNOW + 1; d < DOMAIN_COUNT; d++)
     {
-        const char *name;
-        ParamType param;
-    } SENSOR_PARAMS[] = {
-        {"VALUE", PARAM_VALUE}, {"COUNT", PARAM_COUNTER}, {"LOW", PARAM_LOW}, {"HIGH", PARAM_HIGH},
-    };
-
-    for (const auto &entry : SENSOR_PARAMS)
-    {
-        if (strcmp(word, entry.name) == 0)
+        if (d == DOMAIN_MENU) // solo recibe teclas: no se escribe
+            continue;
+        if (strcmp(word, domain_toString(static_cast<DomainType>(d))) == 0)
         {
-            out->type = TOKEN_PARAM;
-            out->param = entry.param;
+            out->type = TOKEN_DOMAIN;
+            out->domain = static_cast<DomainType>(d);
             return true;
         }
     }
-    return false;
-}
 
-// Parámetros de motores: ACCEL, POS, MOVE, RUN, HOME, ORIGIN (SPEED ya existía).
-static bool classify_motor_param(const char *word, Token *out)
-{
-    static const struct
+    for (int p = PARAM_UNKNOW + 1; p < PARAM_COUNT; p++)
     {
-        const char *name;
-        ParamType param;
-    } MOTOR_PARAMS[] = {
-        {"ACCEL", PARAM_ACCEL}, {"POS", PARAM_POS}, {"MOVE", PARAM_MOVE},
-        {"RUN", PARAM_RUN}, {"HOME", PARAM_HOME}, {"ORIGIN", PARAM_ORIGIN},
-    };
-
-    for (const auto &entry : MOTOR_PARAMS)
-    {
-        if (strcmp(word, entry.name) == 0)
+        if (strcmp(word, param_toString(static_cast<ParamType>(p))) == 0)
         {
             out->type = TOKEN_PARAM;
-            out->param = entry.param;
+            out->param = static_cast<ParamType>(p);
             return true;
         }
     }
@@ -126,148 +95,10 @@ uint8_t classify_tokens(
         memcpy(word, text, length + 1);
         utils_to_uppercase(word);
 
-        // COMMAND
-        if (strcmp(word, "SET") == 0)
-        {
-            out_tokens[i].type = TOKEN_CMD;
-            out_tokens[i].cmd = EVT_SET;
-        }
-        else if (strcmp(word, "GET") == 0)
-        {
-            out_tokens[i].type = TOKEN_CMD;
-            out_tokens[i].cmd = EVT_GET;
-        }
-        else if (strcmp(word, "START") == 0)
-        {
-            out_tokens[i].type = TOKEN_CMD;
-            out_tokens[i].cmd = EVT_START;
-        }
-        else if (strcmp(word, "STOP") == 0)
-        {
-            out_tokens[i].type = TOKEN_CMD;
-            out_tokens[i].cmd = EVT_STOP;
-        }
-        else if (strcmp(word, "SAVE") == 0)
-        {
-            out_tokens[i].type = TOKEN_CMD;
-            out_tokens[i].cmd = EVT_SAVE;
-        }
-        else if (strcmp(word, "RESET") == 0)
-        {
-            out_tokens[i].type = TOKEN_CMD;
-            out_tokens[i].cmd = EVT_RESET;
-        }
-        else if (strcmp(word, "HELP") == 0)
-        {
-            out_tokens[i].type = TOKEN_CMD;
-            out_tokens[i].cmd = EVT_HELP;
-        }
-        else if (strcmp(word, "FACTORY") == 0)
-        {
-            out_tokens[i].type = TOKEN_CMD;
-            out_tokens[i].cmd = EVT_FACTORY;
-        }
+        if (classify_keyword(word, &out_tokens[i]))
+            continue;
 
-        // DOMAIN
-        else if (strcmp(word, "LED") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_LED;
-        }
-        else if (strcmp(word, "MOTOR") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_MOTOR;
-        }
-        else if (strcmp(word, "SENSOR") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_SENSOR;
-        }
-        else if (strcmp(word, "CUSTOM") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_CUSTOM;
-        }
-        else if (strcmp(word, "SYSTEM") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_SYSTEM;
-        }
-        else if (strcmp(word, "CLOCK") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_CLOCK;
-        }
-        else if (strcmp(word, "OUT") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_OUTPUT;
-        }
-        else if (strcmp(word, "CONSOLE") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_CONSOLE;
-        }
-        else if (strcmp(word, "SPLASH") == 0)
-        {
-            out_tokens[i].type = TOKEN_DOMAIN;
-            out_tokens[i].domain = DOMAIN_SPLASH;
-        }
-        else if (strcmp(word, "LEVEL") == 0)
-        {
-            out_tokens[i].type = TOKEN_PARAM;
-            out_tokens[i].param = PARAM_LEVEL;
-        }
-        else if (strcmp(word, "LINE1") == 0)
-        {
-            out_tokens[i].type = TOKEN_PARAM;
-            out_tokens[i].param = PARAM_LINE1;
-        }
-        else if (strcmp(word, "LINE2") == 0)
-        {
-            out_tokens[i].type = TOKEN_PARAM;
-            out_tokens[i].param = PARAM_LINE2;
-        }
-        else if (strcmp(word, "PULSE") == 0)
-        {
-            out_tokens[i].type = TOKEN_PARAM;
-            out_tokens[i].param = PARAM_PULSE;
-        }
-        else if (classify_sensor_param(word, &out_tokens[i]))
-        {
-        }
-        else if (classify_motor_param(word, &out_tokens[i]))
-        {
-        }
-
-        // PARAM
-        else if (strcmp(word, "STATE") == 0)
-        {
-            out_tokens[i].type = TOKEN_PARAM;
-            out_tokens[i].param = PARAM_STATE;
-        }
-        else if (strcmp(word, "SPEED") == 0)
-        {
-            out_tokens[i].type = TOKEN_PARAM;
-            out_tokens[i].param = PARAM_SPEED;
-        }
-        else if (strcmp(word, "DUTY") == 0)
-        {
-            out_tokens[i].type = TOKEN_PARAM;
-            out_tokens[i].param = PARAM_DUTY;
-        }
-        else if (strcmp(word, "TIME") == 0)
-        {
-            out_tokens[i].type = TOKEN_PARAM;
-            out_tokens[i].param = PARAM_TIME;
-        }
-        else if (classify_clock_param(word, &out_tokens[i]))
-        {
-        }
-
-        // NUMBER
-        else if (utils_is_numeric(word))
+        if (utils_is_numeric(word))
         {
             int32_t number;
             if (utils_parse_int32(word, &number))
@@ -281,12 +112,10 @@ uint8_t classify_tokens(
                 errCount++;
             }
         }
-        else
+        else if (!classify_text(text, length, &out_tokens[i])) // texto libre sin comillas
         {
-            if (!classify_text(text, length, &out_tokens[i]))
-                errCount++;
+            errCount++;
         }
-
     }
 
     return errCount;

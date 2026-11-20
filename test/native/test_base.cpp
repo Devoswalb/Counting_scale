@@ -34,6 +34,7 @@
 #include "modules/ui/splash.h"
 #include "core/model/bitmask.h"
 #include "core/model/domain_capabilities.h"
+#include "core/model/names.h"
 
 static unsigned checks = 0;
 static unsigned failures = 0;
@@ -304,6 +305,61 @@ static void test_led_limits()
         check(led::getDuty(id) == -1, "ID inválido en getDuty");
     }
     check(gpio_writes == before, "ID inválido no modifica GPIO");
+}
+
+// Clasifica una palabra escrita en minúsculas.
+static Token classify_word(const char *text)
+{
+    char raw[1][32] = {};
+    snprintf(raw[0], sizeof(raw[0]), "%s", text);
+    for (char *c = raw[0]; *c; c++)
+        if (*c >= 'A' && *c <= 'Z')
+            *c = static_cast<char>(*c - 'A' + 'a');
+    Token token = {};
+    classify_tokens(raw, 1, &token);
+    return token;
+}
+
+static void test_keywords()
+{
+    unsigned commands = 0;
+    bool ok = true;
+    for (int e = EVT_UNKNOW + 1; e < EVT_COUNT; e++)
+    {
+        const char *word = command_toString(static_cast<EventType>(e));
+        if (!word)
+            continue;
+        ++commands;
+        const Token t = classify_word(word);
+        ok = ok && t.type == TOKEN_CMD && t.cmd == e;
+    }
+    check(ok && commands == 8, "cada comando se reconoce por su palabra");
+
+    ok = true;
+    for (int d = DOMAIN_UNKNOW + 1; d < DOMAIN_COUNT; d++)
+    {
+        if (d == DOMAIN_MENU)
+            continue;
+        const Token t = classify_word(domain_toString(static_cast<DomainType>(d)));
+        ok = ok && t.type == TOKEN_DOMAIN && t.domain == d;
+    }
+    check(ok, "cada dominio se reconoce por el nombre que muestra la consola");
+
+    ok = true;
+    for (int p = PARAM_UNKNOW + 1; p < PARAM_COUNT; p++)
+    {
+        const Token t = classify_word(param_toString(static_cast<ParamType>(p)));
+        ok = ok && t.type == TOKEN_PARAM && t.param == p;
+    }
+    check(ok, "cada parámetro se reconoce por el nombre que muestra la consola");
+
+    check(classify_word("MENU").type == TOKEN_STRING && classify_word("UNKNOWN").type == TOKEN_STRING &&
+              classify_word("EVT_SET").type == TOKEN_STRING,
+          "MENU, UNKNOWN y nombres internos son texto libre");
+    const Token counter = classify_word("count");
+    check(counter.type == TOKEN_PARAM && counter.param == PARAM_COUNTER, "COUNT es PARAM_COUNTER");
+    const Token out = classify_word("out");
+    check(out.type == TOKEN_DOMAIN && out.domain == DOMAIN_OUTPUT, "OUT es DOMAIN_OUTPUT");
 }
 
 static void test_single_word_commands()
@@ -1553,6 +1609,7 @@ int main(int argc, char **argv)
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "ids") == 0)
     {
+        test_keywords();
         test_single_word_commands();
         test_help();
     }

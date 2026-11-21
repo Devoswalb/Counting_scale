@@ -28,14 +28,27 @@ static UiMode mode = UI_DASHBOARD;
 static bool dirty = true;
 static uint32_t last_activity = 0;
 static uint32_t last_render = 0;
+static bool dimmed = false;
 
 // Aviso temporal sobre la pantalla actual (comando del menú que no se ejecutó).
 static bool notice_active = false;
 static uint32_t notice_since = 0;
 static char notice_lines[2][MENU_LINE_LEN];
 
+// Actividad del operario o de la máquina: recupera el brillo de la OLED.
+static void wake(void)
+{
+    last_activity = millis();
+    if (dimmed)
+    {
+        display_set_dim(false);
+        dimmed = false;
+    }
+}
+
 static void show_notice(const char *line1, const char *line2)
 {
+    wake();
     snprintf(notice_lines[0], MENU_LINE_LEN, "%s", line1);
     snprintf(notice_lines[1], MENU_LINE_LEN, "%s", line2);
     notice_active = true;
@@ -120,6 +133,7 @@ static void on_state_change(MachineState previous, MachineState current)
     (void)current;
     splash_finish();
     notice_active = false;
+    wake();
     mode = UI_DASHBOARD; // mostrar el nuevo estado de inmediato
     dirty = true;
 }
@@ -130,7 +144,7 @@ static void ui_handle(const Event &evt)
         return;
 
     buzzer_play(2000, 30, 1);
-    last_activity = millis();
+    wake();
     dirty = true;
 
     // Una tecla cierra el aviso sin llegar al menú.
@@ -212,6 +226,12 @@ void ui_update(void)
     {
         mode = UI_DASHBOARD;
         dirty = true;
+    }
+
+    if (!dimmed && now - last_activity >= OLED_DIM_MS)
+    {
+        display_set_dim(true); // solo afecta a la OLED
+        dimmed = true;
     }
 
     if (notice_active && now - notice_since >= UI_NOTICE_MS)

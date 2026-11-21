@@ -8,7 +8,8 @@
 // Precaución (strapping, condicionan el arranque): GPIO 0, 2, 5, 12, 15.
 // Solo entrada, sin pull-up interno: GPIO 34, 35, 36, 39.
 
-// --- Bus I2C (LCD 20x4, RTC y expansor de E/S futuros) ---
+// --- Bus I2C: pantalla (OLED a 3,3 V, directa; LCD 20x4 a 5 V, con conversor
+// de niveles), RTC DS3231 a 3,3 V y expansor de E/S futuros ---
 constexpr uint8_t PIN_I2C_SDA = 21;
 constexpr uint8_t PIN_I2C_SCL = 22;
 

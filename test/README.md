@@ -36,8 +36,8 @@ Cobertura actual:
   homing, finales de carrera) con sus dominios.
 - Driver LED original (TIME/DUTY, reaplicación en marcha) y patrón del LED de
   estado en cada estado de la máquina.
-- Pantalla inicial (tiempo, contenido, dominio SPLASH) y formato de las líneas
-  del menú.
+- Pantalla inicial (tiempo, contenido, dominio SPLASH), formato de las líneas
+  del menú y elección de pantalla (OLED / LCD) por dirección I2C.
 - Recetas: análisis de pasos, edición (ADD, STEP, INSERT, DELETE, CYCLES, SAVE),
   ejecución completa con esperas por tiempo, sensor y motor durante varios ciclos,
   paso fallido, STOP, FAULT y reglas de arranque.

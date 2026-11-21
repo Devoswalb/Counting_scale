@@ -44,6 +44,7 @@
 #include "domains/domain_splash.h"
 #include "modules/ui/splash.h"
 #include "modules/ui/menu_format.h"
+#include "modules/display/display_select.h"
 #include "core/model/bitmask.h"
 #include "core/model/domain_capabilities.h"
 #include "core/model/names.h"
@@ -1277,6 +1278,51 @@ static void test_help()
     machine_init();
 }
 
+// Direcciones I2C que "responden" en cada caso de prueba.
+static uint8_t present[4];
+static bool fake_probe(uint8_t address)
+{
+    for (uint8_t a : present)
+        if (a && a == address)
+            return true;
+    return false;
+}
+static DisplaySelection select_with(DisplayKind configured, std::initializer_list<uint8_t> addresses)
+{
+    memset(present, 0, sizeof(present));
+    size_t i = 0;
+    for (uint8_t a : addresses)
+        present[i++] = a;
+    return display_select(configured, DisplayKind::OLED_SH1106, fake_probe);
+}
+
+static void test_display_select()
+{
+    DisplaySelection s = select_with(DisplayKind::AUTO, {0x3C, 0x68});
+    check(s.kind == DisplayKind::OLED_SH1106 && s.address == 0x3C, "AUTO: OLED en 0x3C (con el RTC en 0x68)");
+    s = select_with(DisplayKind::AUTO, {0x3D});
+    check(s.kind == DisplayKind::OLED_SH1106 && s.address == 0x3D, "AUTO: OLED en 0x3D");
+    s = select_with(DisplayKind::AUTO, {0x27, 0x68});
+    check(s.kind == DisplayKind::LCD_2004 && s.address == 0x27, "AUTO: LCD en 0x27");
+    s = select_with(DisplayKind::AUTO, {0x3F});
+    check(s.kind == DisplayKind::LCD_2004 && s.address == 0x3F, "AUTO: LCD en 0x3F");
+    s = select_with(DisplayKind::AUTO, {0x27, 0x3C});
+    check(s.kind == DisplayKind::OLED_SH1106 && s.address == 0x3C, "AUTO: con las dos, la OLED");
+    s = select_with(DisplayKind::AUTO, {0x68});
+    check(s.kind == DisplayKind::NONE && s.address == 0, "AUTO: ninguna pantalla");
+
+    s = select_with(DisplayKind::LCD_2004, {0x3C, 0x3F});
+    check(s.kind == DisplayKind::LCD_2004 && s.address == 0x3F, "LCD fijada: busca su dirección");
+    s = select_with(DisplayKind::LCD_2004, {});
+    check(s.kind == DisplayKind::LCD_2004 && s.address == 0x27, "LCD fijada sin respuesta: 0x27");
+    s = select_with(DisplayKind::OLED_SSD1306, {0x3D});
+    check(s.kind == DisplayKind::OLED_SSD1306 && s.address == 0x3D, "OLED SSD1306 fijada");
+    memset(present, 0, sizeof(present));
+    present[0] = 0x3C;
+    s = display_select(DisplayKind::AUTO, DisplayKind::LCD_2004, fake_probe);
+    check(s.kind == DisplayKind::OLED_SH1106, "controlador OLED inválido: SH1106");
+}
+
 static void test_menu_format()
 {
     char line[21];
@@ -2297,6 +2343,7 @@ int main(int argc, char **argv)
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "ui") == 0)
     {
+        test_display_select();
         test_menu_format();
         test_splash_module();
         test_splash_language();

@@ -4,7 +4,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <string.h>
 
-static LiquidCrystal_I2C lcd(0x27, 20, 4);
+static LiquidCrystal_I2C *lcd = nullptr; // se crea con la dirección detectada
 
 // buffer anterior para evitar redibujar todo
 static char last_lines[LCD_ROWS][LCD_COLS + 1];
@@ -12,11 +12,12 @@ static char last_lines[LCD_ROWS][LCD_COLS + 1];
 // buffer temporal de línea formateada
 static char render_line[LCD_COLS + 1];
 
-void lcd_init(void)
+void lcd_init(uint8_t address)
 {
-    lcd.init();
-    lcd.backlight();
-    lcd.clear();
+    lcd = new LiquidCrystal_I2C(address, LCD_COLS, LCD_ROWS);
+    lcd->init();
+    lcd->backlight();
+    lcd->clear();
 
     // limpiar buffers
     for (uint8_t i = 0; i < LCD_ROWS; i++)
@@ -53,6 +54,8 @@ static void format_line(MenuView *view, uint8_t i)
 
 void lcd_render(MenuView *view)
 {
+    if (!lcd)
+        return;
     for (uint8_t i = 0; i < LCD_ROWS; i++)
     {
         format_line(view, i);
@@ -62,8 +65,8 @@ void lcd_render(MenuView *view)
         // El cursor '>' forma parte del texto: si se mueve, la línea cambia.
         if (strcmp(render_line, last_lines[i]) != 0)
         {
-            lcd.setCursor(0, i);
-            lcd.print(render_line);
+            lcd->setCursor(0, i);
+            lcd->print(render_line);
 
             strcpy(last_lines[i], render_line);
         }

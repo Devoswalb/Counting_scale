@@ -11,7 +11,8 @@ input      → generan eventos: consola serie (parser), encoder, teclado y el
 modules    → funcionalidades: motor, sensor, output, clock, ui, console,
              persistence, status_led, safety (E-STOP), system, net (WiFi,
              dashboard web informativo y consola telnet con contraseña), counter (contadores asignables a entradas)
-drivers    → hardware: stepper, salidas, RTC, LCD, LED, buzzer, NVS, WiFi
+drivers    → hardware: stepper, salidas, RTC, LCD 20x4 u OLED 128x64 (detección
+             automática, config/display.h), LED, buzzer, NVS, WiFi
 platform   → base: bus I2C y transporte serie
 lib        → utilidades genéricas: crc32, fecha y hora, aceleración del encoder
 

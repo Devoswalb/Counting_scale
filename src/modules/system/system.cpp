@@ -32,6 +32,33 @@ static const char *reset_reason_name(esp_reset_reason_t reason)
     }
 }
 
+const char *system_reset_reason_short(void)
+{
+    switch (esp_reset_reason())
+    {
+    case ESP_RST_POWERON:
+        return "ENCENDIDO";
+    case ESP_RST_EXT:
+        return "PIN EN";
+    case ESP_RST_SW:
+        return "SOFTWARE";
+    case ESP_RST_PANIC:
+        return "PANIC!";
+    case ESP_RST_INT_WDT:
+        return "WDT INT!";
+    case ESP_RST_TASK_WDT:
+        return "WDT TAREA!";
+    case ESP_RST_WDT:
+        return "WDT!";
+    case ESP_RST_DEEPSLEEP:
+        return "DEEP SLEEP";
+    case ESP_RST_BROWNOUT:
+        return "BROWNOUT!";
+    default:
+        return "?";
+    }
+}
+
 void system_init(void)
 {
     const esp_reset_reason_t reason = esp_reset_reason();

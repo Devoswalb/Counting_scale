@@ -40,6 +40,24 @@ Recorrido completo de un comando: "ciclo completo command.mk".
 Cómo añadir comandos, dominios y parámetros: "DSL extension guide.mk".
 
 
+***** PANTALLA LOCAL *****
+
+Dashboard en tres páginas (modules/ui/dashboard): girar el encoder cambia de
+página, pulsar abre el menú (vuelve solo tras 30 s sin tocarlo).
+
+    1 Producción   estado y receta (R0 paso/total c ciclo/total), contador
+                   principal (el primero con entrada asignada), ritmo en u/min
+                   (media del último minuto), motores e indicadores W (WiFi)
+                   y T (sesión telnet). Con FAULT o E-STOP: motivo y qué hacer.
+    2 E/S          entradas (0/1), salidas (PWM con su nivel), analógicas con
+                   su unidad y posición de los motores.
+    3 Sistema      IP o estado de la WiFi, señal y telnet, tiempo encendido y
+                   hora (si el reloj está ajustado), motivo del último reinicio
+                   (termina en '!' si fue anómalo: BROWNOUT, watchdog...).
+
+Al entrar en FAULT o E-STOP se vuelve a la página 1.
+
+
 ***** HERRAMIENTAS *****
 
 run_native_tests.py   pruebas sin placa (MSVC, g++ o clang++):

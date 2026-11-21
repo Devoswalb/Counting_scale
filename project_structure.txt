@@ -181,6 +181,8 @@ src/
 │   │   ├── system.cpp
 │   │   └── system.h
 │   └── ui/
+│       ├── dashboard.cpp
+│       ├── dashboard.h
 │       ├── menu.cpp
 │       ├── menu.h
 │       ├── menu_format.cpp

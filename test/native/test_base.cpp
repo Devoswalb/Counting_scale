@@ -37,6 +37,7 @@
 #include "modules/net/status_report.h"
 #include "support/fake_wifi.h"
 #include "modules/net/console_session.h"
+#include "modules/net/telnet_console.h"
 #include "platform/transport/transport.h"
 #include "domains/domain_counter.h"
 #include "modules/counter/counter.h"
@@ -44,6 +45,8 @@
 #include "domains/domain_splash.h"
 #include "modules/ui/splash.h"
 #include "modules/ui/menu_format.h"
+#include "modules/ui/dashboard.h"
+#include "modules/system/system.h"
 #include "modules/display/display_select.h"
 #include "core/model/bitmask.h"
 #include "core/model/domain_capabilities.h"
@@ -105,6 +108,7 @@ bool persistence_reset(const char *key)
     return factory_write_ok;
 }
 void system_restart() { ++restarts; }
+const char *system_reset_reason_short() { return "ENCENDIDO"; }
 
 // Doble de la tabla de capacidades: domain_capabilities.cpp usa inicializadores
 // designados que MSVC no compila. Dos dominios bastan para probar la ayuda.
@@ -1827,6 +1831,9 @@ static void test_recipe_run()
     recipe_loop(2);
     check(recipe_runner_cycle() == 2 && recipe_runner_step() == 2 && out0_state() == 1,
           "segundo ciclo: vuelve a empezar por el paso 1");
+    MenuView dash;
+    dashboard_render(DASH_PRODUCTION, &dash);
+    check(strcmp(dash.lines[0], "RUNNING  R0 2/5 c2/2") == 0, "dashboard: receta, paso/total y ciclo/total");
     fake_now += 100;
     reset_console_capture();
     recipe_loop(10);
@@ -2115,6 +2122,143 @@ static void test_counter_module()
     check(!counter_valid(COUNTER_COUNT), "contador inexistente");
 }
 
+static void test_counter_rate()
+{
+    fake_now = 100000;
+    for (const SensorDef &def : SENSOR_TABLE)
+        input_level[def.pin] = HIGH;
+    sensor_init();
+    counter_init();
+    check(counter_assign(0, 1) && counter_rate(0) == 0, "recién asignado: ritmo 0");
+    check(counter_rate(1) == 0 && counter_rate(COUNTER_COUNT) == 0, "sin entrada o inexistente: 0");
+
+    // Una activación por segundo durante dos minutos: 60 por minuto.
+    for (int s = 0; s < 120; s++)
+    {
+        pulse_sens2(); // 60 ms
+        fake_now += 940;
+        sensor_update();
+        counter_update();
+    }
+    const int32_t rate = counter_rate(0);
+    check(rate >= 58 && rate <= 62, "1 por segundo: ~60 u/min");
+
+    check(counter_set_value(0, 0) && counter_rate(0) == 0, "al borrar, el ritmo vuelve a 0");
+    for (int s = 0; s < 10; s++)
+    {
+        pulse_sens2();
+        pulse_sens2();
+        fake_now += 880;
+        sensor_update();
+        counter_update();
+    }
+    const int32_t fast = counter_rate(0);
+    check(fast >= 115 && fast <= 125, "tras borrar mide enseguida: 2 por segundo, ~120 u/min");
+
+    counter_set_running(0, false);
+    for (int s = 0; s < 70; s++)
+    {
+        fake_now += 1000;
+        sensor_update();
+        counter_update();
+    }
+    check(counter_rate(0) == 0, "en pausa baja hasta 0");
+}
+
+static void check_widths(const MenuView &view, const char *what)
+{
+    bool ok = view.count == MENU_MAX_VISIBLE;
+    for (const auto &line : view.lines)
+        ok = ok && strlen(line) <= DASH_WIDTH;
+    check(ok, what);
+}
+
+static void test_dashboard()
+{
+    eventQueue_init();
+    machine_init();
+    fake_now = (3UL * 3600UL + 12UL * 60UL) * 1000UL; // 3 h 12 min encendido
+    for (const SensorDef &def : SENSOR_TABLE)
+        input_level[def.pin] = HIGH;
+    sensor_init();
+    output_init();
+    motor_init();
+    counter_init();
+    fake_wifi_reset();
+    net_init();
+    telnet_set_password("");
+
+    MenuView view;
+    dashboard_render(DASH_PRODUCTION, &view);
+    check_widths(view, "producción: 4 líneas de 20 como máximo");
+    check(strcmp(view.lines[0], "IDLE") == 0, "producción: estado sin receta");
+    check(strcmp(view.lines[1], "Contador sin asignar") == 0 && view.lines[2][0] == '\0',
+          "producción: sin contador asignado");
+    check(strcmp(view.lines[3], "M0 - M1 -") == 0, "producción: motores parados, sin WiFi ni telnet");
+
+    check(counter_assign(1, 1) && counter_set_value(1, 123456), "contador 1 sobre SENS2");
+    dashboard_render(DASH_PRODUCTION, &view);
+    check(strcmp(view.lines[1], "C1 SENS2     123.456") == 0, "producción: contador principal con miles");
+    check(strcmp(view.lines[2], "Ritmo        0 u/min") == 0, "producción: ritmo");
+    counter_set_running(1, false);
+    dashboard_render(DASH_PRODUCTION, &view);
+    check(strncmp(view.lines[2], "Pausa", 5) == 0, "producción: contador en pausa");
+    counter_set_running(1, true);
+
+    machine_raise_fault(FAULT_HW);
+    dashboard_render(DASH_PRODUCTION, &view);
+    check(strcmp(view.lines[0], "FAULT") == 0 && strcmp(view.lines[1], "Fallo: HW") == 0 &&
+              strcmp(view.lines[2], "Corregir + RESET") == 0,
+          "producción: FAULT con motivo y qué hacer");
+    machine_init();
+
+    dashboard_render(DASH_IO, &view);
+    check_widths(view, "E/S: 4 líneas de 20 como máximo");
+    check(strcmp(view.lines[0], "IN 0 0 0 0 0 0") == 0, "E/S: estado de las 6 entradas");
+    check(strcmp(view.lines[1], "OUT 0 0") == 0, "E/S: salidas apagadas");
+    check(strncmp(view.lines[2], "S2 ", 3) == 0 && strstr(view.lines[2], "% S3 ") && strstr(view.lines[2], "mV"),
+          "E/S: analógicas con su unidad");
+    check(strcmp(view.lines[3], "P0 0 P1 0") == 0, "E/S: posición de los motores");
+    output_set_duty(1, 45);
+    output_start(1);
+    output_set_state(0, 1);
+    dashboard_render(DASH_IO, &view);
+    check(strcmp(view.lines[1], "OUT 1 45%") == 0, "E/S: relé activo y PWM con su nivel");
+    output_set_state(0, 0);
+    output_stop(1);
+
+    dashboard_render(DASH_SYSTEM, &view);
+    check_widths(view, "sistema: 4 líneas de 20 como máximo");
+    check(strcmp(view.lines[0], "WiFi apagada") == 0 && view.lines[1][0] == '\0', "sistema: sin red");
+    check(strcmp(view.lines[2], "Activo 3h12m") == 0, "sistema: tiempo encendido (sin hora: reloj sin ajustar)");
+    check(strcmp(view.lines[3], "Reinicio ENCENDIDO") == 0, "sistema: motivo del último reinicio");
+
+    net_start("Planta", "secreta123");
+    fake_wifi_set_status(WIFI_DRV_CONNECTED);
+    net_update();
+    dashboard_render(DASH_SYSTEM, &view);
+    check(strncmp(view.lines[0], "IP ", 3) == 0 && strcmp(view.lines[1], "Senal -61dBm Tel:off") == 0,
+          "sistema: IP, señal y telnet desactivado");
+    telnet_set_password("secreta123");
+    dashboard_render(DASH_SYSTEM, &view);
+    check(strcmp(view.lines[1], "Senal -61dBm  Tel:no") == 0, "sistema: telnet sin sesión");
+    dashboard_render(DASH_PRODUCTION, &view);
+    check(strcmp(view.lines[3], "M0 - M1 -         W") == 0, "producción: indicador W con WiFi");
+    net_stop();
+    telnet_set_password("");
+
+    fake_now = 59UL * 1000UL;
+    dashboard_render(DASH_SYSTEM, &view);
+    check(strcmp(view.lines[2], "Activo 0m59s") == 0, "sistema: menos de una hora");
+    fake_now = (2UL * 86400UL + 5UL * 3600UL) * 1000UL;
+    dashboard_render(DASH_SYSTEM, &view);
+    check(strcmp(view.lines[2], "Activo 2d05h") == 0, "sistema: más de un día");
+
+    check(dashboard_next_page(DASH_PRODUCTION, 1) == DASH_IO && dashboard_next_page(DASH_SYSTEM, 1) == DASH_PRODUCTION &&
+              dashboard_next_page(DASH_PRODUCTION, -1) == DASH_SYSTEM,
+          "páginas: siguiente y anterior con vuelta");
+}
+
 static Event counter_event(EventType type, uint8_t id, ParamType param = PARAM_UNKNOW, int32_t value = 0)
 {
     Event evt = {};
@@ -2312,6 +2456,7 @@ int main(int argc, char **argv)
     if (strcmp(group, "all") == 0 || strcmp(group, "counter") == 0)
     {
         test_counter_module();
+        test_counter_rate();
         test_counter_domain();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "led") == 0)
@@ -2345,6 +2490,7 @@ int main(int argc, char **argv)
     {
         test_display_select();
         test_menu_format();
+        test_dashboard();
         test_splash_module();
         test_splash_language();
         test_splash_domain();

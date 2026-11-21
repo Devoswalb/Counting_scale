@@ -3,14 +3,12 @@
 #include <Arduino.h>
 #include <stdio.h>
 #include <string.h>
+#include "dashboard.h"
 #include "menu.h"
 #include "splash.h"
 #include "core/model/key_types.h"
 #include "drivers/buzzer/buzzer.h"
-#include "modules/clock/clock.h"
 #include "modules/display/display.h"
-#include "config/machine_config.h"
-#include "modules/net/net.h"
 
 #define UI_TIMEOUT_MS 30000    // vuelta al dashboard tras 30 s sin tocar el menú
 #define UI_MIN_RENDER_MS 100   // intervalo mínimo entre redibujados
@@ -25,6 +23,7 @@ typedef enum
 } UiMode;
 
 static UiMode mode = UI_DASHBOARD;
+static DashboardPage page = DASH_PRODUCTION;
 static bool dirty = true;
 static uint32_t last_activity = 0;
 static uint32_t last_render = 0;
@@ -85,56 +84,15 @@ static void on_command(const Event &evt, CommandResult result)
     buzzer_play(400, 150, 1); // tono grave: el comando no se ejecutó
 }
 
-// "Receta 0 paso 3" si hay una receta en marcha (consulta por el núcleo).
-static bool recipe_status(char *line)
-{
-    for (uint8_t id = 0; id < CONFIG_RECIPE_COUNT; id++)
-    {
-        int32_t running = 0, step = 0;
-        if (machine_get_param(DOMAIN_RECIPE, id, PARAM_STATE, &running) && running &&
-            machine_get_param(DOMAIN_RECIPE, id, PARAM_STEP, &step))
-        {
-            snprintf(line, MENU_LINE_LEN, "Receta %u paso %ld", static_cast<unsigned>(id), static_cast<long>(step));
-            return true;
-        }
-    }
-    return false;
-}
-
-static void dashboard_render(MenuView *view)
-{
-    const MachineState st = machine_get_state();
-
-    view->count = 4;
-    view->cursor = 0;
-    view->show_cursor = 0;
-    DateTime now;
-    if (clock_now(&now))
-        datetime_format(&now, view->lines[0], MENU_LINE_LEN); // 19 caracteres
-    else
-        snprintf(view->lines[0], MENU_LINE_LEN, "Reloj sin ajustar");
-    snprintf(view->lines[1], MENU_LINE_LEN, "Estado: %s", machine_state_name(st));
-    if (st == MS_FAULT)
-        snprintf(view->lines[2], MENU_LINE_LEN, "Fallo: %s", machine_fault_name(machine_get_fault()));
-    else if (st == MS_ESTOP)
-        snprintf(view->lines[2], MENU_LINE_LEN, "Liberar + RESET");
-    else if (!recipe_status(view->lines[2]))
-        snprintf(view->lines[2], MENU_LINE_LEN, " ");
-    char ip[16];
-    if (net_state() == NET_CONNECTED && net_ip(ip, sizeof(ip)))
-        snprintf(view->lines[3], MENU_LINE_LEN, "IP %s", ip);
-    else
-        snprintf(view->lines[3], MENU_LINE_LEN, "OK: menu");
-}
-
 static void on_state_change(MachineState previous, MachineState current)
 {
     (void)previous;
-    (void)current;
     splash_finish();
     notice_active = false;
     wake();
     mode = UI_DASHBOARD; // mostrar el nuevo estado de inmediato
+    if (current == MS_FAULT || current == MS_ESTOP)
+        page = DASH_PRODUCTION; // el motivo y qué hacer están en la página 1
     dirty = true;
 }
 
@@ -162,10 +120,15 @@ static void ui_handle(const Event &evt)
         return;
     }
 
-    // La primera tecla solo despierta el menú.
+    // En el dashboard, girar cambia de página y pulsar abre el menú.
     if (mode == UI_DASHBOARD)
     {
-        mode = UI_MENU;
+        if (evt.value == KEY_DOWN)
+            page = dashboard_next_page(page, +1);
+        else if (evt.value == KEY_UP || evt.value == KEY_LEFT)
+            page = dashboard_next_page(page, -1);
+        else
+            mode = UI_MENU;
         return;
     }
 
@@ -252,7 +215,7 @@ void ui_update(void)
     else if (mode == UI_SPLASH)
         splash_render(&view);
     else if (mode == UI_DASHBOARD)
-        dashboard_render(&view);
+        dashboard_render(page, &view);
     else
         menu_render(&view);
 

@@ -39,6 +39,7 @@ SOURCES = [
     ROOT / "src/config/machine_config.cpp",
     ROOT / "src/modules/ui/splash.cpp",
     ROOT / "src/modules/ui/menu_format.cpp",
+    ROOT / "src/modules/ui/dashboard.cpp",
     ROOT / "src/modules/display/display_select.cpp",
     ROOT / "src/domains/domain_splash.cpp",
     ROOT / "src/domains/domain_factory.cpp",

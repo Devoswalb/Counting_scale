@@ -6,6 +6,7 @@
 #include "lib/utils/utils.h"
 #include "modules/console/console.h"
 #include "modules/net/net.h"
+#include "modules/net/telnet_console.h"
 #include "modules/persistence/persistence.h"
 
 static_assert(CONFIG_WIFI_SSID_LEN == NET_SSID_MAX + 1, "CONFIG_WIFI_SSID_LEN debe coincidir con NET_SSID_MAX");
@@ -41,6 +42,10 @@ static void print_status(void)
     Console_Print(MSG_OUT, "WIFI IP=%s RSSI=%ld MAC=%s", ip[0] ? ip : "-", static_cast<long>(net_rssi()), mac);
     if (net_state() == NET_CONNECTED)
         Console_Print(MSG_OUT, "WIFI dashboard http://%s/", ip);
+    if (!telnet_enabled())
+        Console_Print(MSG_OUT, "WIFI telnet disabled (SET CONSOLE 0 PASS \"...\")");
+    else if (net_state() == NET_CONNECTED)
+        Console_Print(MSG_OUT, "WIFI telnet %s port %u", ip, static_cast<unsigned>(TELNET_PORT));
 }
 
 static void handle_set(const Event &evt)

@@ -46,6 +46,7 @@ SOURCES = [
     ROOT / "test/native/support/fake_wifi.cpp",
     ROOT / "src/modules/net/net.cpp",
     ROOT / "src/modules/net/status_report.cpp",
+    ROOT / "src/modules/net/console_session.cpp",
     ROOT / "src/domains/domain_wifi.cpp",
     ROOT / "src/modules/counter/counter.cpp",
     ROOT / "src/domains/domain_counter.cpp",
@@ -69,6 +70,7 @@ CONSOLE_SOURCES = [
     ROOT / "src/modules/console/console.cpp",
     ROOT / "src/platform/transport/transport.cpp",
     ROOT / "src/domains/domain_console.cpp",
+    ROOT / "src/lib/utils/utils.cpp",
 ]
 
 BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor", "ui", "recipe", "wifi", "counter"]

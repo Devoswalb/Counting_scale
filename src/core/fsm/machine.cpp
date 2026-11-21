@@ -230,7 +230,8 @@ static void machine_handle_event(const Event &evt)
         return;
 
     // Confirmación para la consola cuando el comando no respondió nada.
-    if (evt.source == EVT_SRC_SERIAL && result == CMD_OK && Console_MessageCount(MSG_OUT) == outputs)
+    const bool from_console = evt.source == EVT_SRC_SERIAL || evt.source == EVT_SRC_NET;
+    if (from_console && result == CMD_OK && Console_MessageCount(MSG_OUT) == outputs)
         Console_Print(MSG_OUT, "OK");
 
     for (uint8_t i = 0; i < command_listener_count; i++)

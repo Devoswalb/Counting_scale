@@ -186,7 +186,7 @@ static const DomainCapabilities domain_table[] =
          },
          {
             .domain = DOMAIN_CONSOLE,
-            .supported_params_mask = BIT64(PARAM_LEVEL),
+            .supported_params_mask = BIT64(PARAM_LEVEL) | BIT64(PARAM_PASS), // PASS: texto
             .supported_cmds_mask =
             BIT32(EVT_SET) |
             BIT32(EVT_GET) |

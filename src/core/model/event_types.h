@@ -44,7 +44,8 @@ typedef enum
     EVT_SRC_INTERNAL = 0,
     EVT_SRC_SERIAL,     // línea de comandos
     EVT_SRC_UI,         // menú (encoder / teclado)
-    EVT_SRC_RECIPE      // paso de una receta en marcha
+    EVT_SRC_RECIPE,     // paso de una receta en marcha
+    EVT_SRC_NET         // consola por red (telnet)
 } EventSource;
 
 typedef struct

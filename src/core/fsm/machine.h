@@ -46,8 +46,8 @@ typedef void (*MachineStateListener)(MachineState previous, MachineState current
 //   CMD_OK       ejecutado sin errores
 //   CMD_ERROR    el dominio informó de un error
 //   CMD_BLOCKED  rechazado por el estado (FAULT / E-STOP)
-// Un comando de la consola que termina en CMD_OK sin haber respondido nada
-// recibe "OK".
+// Un comando de la consola (serie o red) que termina en CMD_OK sin haber
+// respondido nada recibe "OK".
 typedef enum
 {
     CMD_OK = 0,

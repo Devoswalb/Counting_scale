@@ -32,6 +32,7 @@
 #define CONFIG_WIFI_SSID_LEN 33   // 32 caracteres (estándar WiFi) + terminador
 #define CONFIG_WIFI_PASS_LEN 41   // 40 caracteres (límite de texto de un comando)
 #define CONFIG_COUNTER_COUNT 4
+#define CONFIG_CONSOLE_PASS_LEN 33 // 32 caracteres + terminador
 
 typedef char custom_type[CONFIG_CUSTOM_LEN];
 
@@ -61,6 +62,7 @@ typedef struct
 typedef struct
 {
     uint8_t level; // ConsoleLevel
+    char net_pass[CONFIG_CONSOLE_PASS_LEN]; // consola por red; "" = desactivada (sin cifrar)
 } ConsoleConfig;
 
 // Pantalla inicial de la LCD.

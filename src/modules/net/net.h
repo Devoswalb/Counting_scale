@@ -12,6 +12,7 @@
 //   como fallido.
 // - Con conexión se sirve el dashboard (modules/net/web_dashboard): página en
 //   http://<IP>/ y estado en JSON en http://<IP>/api/status. Solo lectura.
+// - También la consola por red (modules/net/telnet_console), si tiene contraseña.
 
 #define NET_CONNECT_TIMEOUT_MS 20000
 #define NET_RETRY_MS 10000

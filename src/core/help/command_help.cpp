@@ -67,6 +67,8 @@ static const char *const CUSTOM_EXAMPLES[] = {
 
 static const char *const CONSOLE_EXAMPLES[] = {
     "SET CONSOLE 0 LEVEL 3  0=silent 1=errors 2=log 3=debug",
+    "SET CONSOLE 0 PASS \"secret12\"  network console (telnet, port 23)",
+    "SET CONSOLE 0 PASS \"\"   disable network console",
     "GET CONSOLE 0",
     nullptr,
 };
@@ -133,7 +135,7 @@ static const DomainHelp DOMAIN_HELP[] = {
     {DOMAIN_CUSTOM, "text slots", 0, CUSTOM_EXAMPLES,
      "SAVE CUSTOM <id> \"text\" writes it directly"},
     {DOMAIN_CONSOLE, "console messages", 0, CONSOLE_EXAMPLES,
-     "SAVE CONSOLE 0     stores LEVEL"},
+     "SAVE CONSOLE 0     stores LEVEL and PASS"},
     {DOMAIN_SPLASH, "boot screen (LCD)", 0, SPLASH_EXAMPLES,
      "no SAVE: each SET is saved at once"},
     {DOMAIN_RECIPE, "step sequences", BIT64(PARAM_STATE), RECIPE_EXAMPLES,

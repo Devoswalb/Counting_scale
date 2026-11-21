@@ -146,10 +146,14 @@ src/
 │   │   ├── motor.cpp
 │   │   └── motor.h
 │   ├── net/
+│   │   ├── console_session.cpp
+│   │   ├── console_session.h
 │   │   ├── net.cpp
 │   │   ├── net.h
 │   │   ├── status_report.cpp
 │   │   ├── status_report.h
+│   │   ├── telnet_console.cpp
+│   │   ├── telnet_console.h
 │   │   ├── web_dashboard.cpp
 │   │   └── web_dashboard.h
 │   ├── output/

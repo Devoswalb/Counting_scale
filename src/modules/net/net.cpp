@@ -5,6 +5,7 @@
 
 #include "drivers/wifi/wifi_driver.h"
 #include "modules/console/console.h"
+#include "telnet_console.h"
 #include "web_dashboard.h"
 
 static NetState state = NET_OFF;
@@ -17,7 +18,10 @@ static const char *const STATE_NAMES[] = {"OFF", "CONNECTING", "CONNECTED", "RET
 static void enter(NetState next)
 {
     if (state == NET_CONNECTED && next != NET_CONNECTED)
+    {
         web_dashboard_stop();
+        telnet_stop();
+    }
     state = next;
     since = millis();
 }
@@ -70,6 +74,7 @@ void net_update(void)
             char ip[16];
             net_ip(ip, sizeof(ip));
             web_dashboard_start();
+            telnet_start();
             Console_Print(MSG_LOG, "WIFI connected: dashboard http://%s/", ip);
         }
         else if (st == WIFI_DRV_FAILED || now - since >= NET_CONNECT_TIMEOUT_MS)
@@ -91,6 +96,7 @@ void net_update(void)
         else
         {
             web_dashboard_update();
+            telnet_update();
         }
         break;
     case NET_RETRY:

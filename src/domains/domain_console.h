@@ -8,7 +8,9 @@
 //   GET CONSOLE 0              nivel actual
 //   SET CONSOLE 0 LEVEL <n>    0 SILENT (solo respuestas), 1 QUIET (+ errores),
 //                              2 LOG (+ eventos, por defecto), 3 DEBUG (+ trazas)
-//   SAVE CONSOLE 0             guarda el nivel como valor de arranque
+//   SET CONSOLE 0 PASS "..."   contraseña de la consola por red (telnet);
+//                              "" la desactiva. 8..32 caracteres, sin espacios
+//   SAVE CONSOLE 0             guarda el nivel y la contraseña
 //
 // Permitido también en FAULT y E-STOP: no mueve nada.
 

@@ -48,6 +48,9 @@ Cobertura actual:
   CONSOLE.
 - Contadores: flancos reales de un sensor, pausa, borrado, reasignación,
   recuento del sensor puesto a cero, dominio COUNTER y su aparición en el JSON.
+- Consola por red: contraseña oculta y límite de intentos, tiempos máximos,
+  edición de línea, filtrado de la negociación telnet y de las teclas, comandos
+  con origen red, copia de la salida y contraseña en el dominio CONSOLE.
 - WiFi: conexión, reintentos, pérdida de red, dominio WIFI (validación, la
   clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
   web se sustituyen por dobles.

@@ -9,6 +9,7 @@
 #include "domains/domain_console.h"
 #include "modules/console/console.h"
 #include "modules/persistence/persistence.h"
+#include "platform/transport/transport.h"
 
 FakeSerial Serial;
 
@@ -55,6 +56,11 @@ bool machine_config_save()
     ++config_saves;
     return true;
 }
+
+// Doble de la consola por red: domain_console le pasa la contraseña.
+static char telnet_pass[33] = "";
+void telnet_set_password(const char *pass) { snprintf(telnet_pass, sizeof(telnet_pass), "%s", pass ? pass : ""); }
+bool telnet_enabled() { return telnet_pass[0] != '\0'; }
 
 static bool printed(const char *text)
 {
@@ -171,6 +177,65 @@ static void test_prompt()
     check(Serial.output().empty(), "mensaje filtrado: ni salida ni prompt nuevo");
 }
 
+static std::string mirrored;
+static void mirror_capture(const char *text) { mirrored += text; }
+
+static void test_transport_mirror()
+{
+    Console_SetLevel(CONSOLE_LOG);
+    Console_RequestPrompt();
+    Serial.reset();
+    mirrored.clear();
+    Transport_SetMirror(mirror_capture);
+    Console_Print(MSG_OUT, "hola");
+    Console_Update();
+    check(mirrored == "hola\r\n>> " && Serial.output() == "hola\r\n>> ", "la copia recibe lo mismo que el puerto serie");
+    Transport_SetMirror(nullptr);
+    Console_Print(MSG_OUT, "solo serie");
+    check(mirrored == "hola\r\n>> ", "sin copia, solo el puerto serie");
+}
+
+static Event console_event(EventType type, ParamType param, const char *text)
+{
+    Event evt = {};
+    evt.domain = DOMAIN_CONSOLE;
+    evt.type = type;
+    evt.param = param;
+    snprintf(evt.val_string, sizeof(evt.val_string), "%s", text);
+    return evt;
+}
+
+static void test_console_pass()
+{
+    fake_config.console.net_pass[0] = '\0';
+    Serial.reset();
+    machine_console_handle(console_event(EVT_SET, PARAM_PASS, "corta"));
+    machine_console_handle(console_event(EVT_SET, PARAM_PASS, "con espacio"));
+    check(!telnet_enabled() && printed("[ERR] CONSOLE: PASS"), "contraseña corta o con espacios rechazada");
+
+    Serial.reset();
+    machine_console_handle(console_event(EVT_SET, PARAM_PASS, "secreto123"));
+    check(telnet_enabled() && strcmp(fake_config.console.net_pass, "secreto123") == 0 &&
+              printed("network console enabled"),
+          "SET CONSOLE 0 PASS activa la consola por red");
+    Serial.reset();
+    machine_console_handle(console_event(EVT_GET, PARAM_UNKNOW, ""));
+    check(printed("NET=enabled") && !printed("secreto123"), "GET indica si está activa sin mostrar la clave");
+
+    machine_console_handle(console_event(EVT_SET, PARAM_PASS, ""));
+    check(!telnet_enabled() && fake_config.console.net_pass[0] == '\0', "PASS \"\" la desactiva");
+
+    snprintf(fake_config.console.net_pass, sizeof(fake_config.console.net_pass), "%s", "x y");
+    fake_config.console.level = CONSOLE_LOG;
+    Serial.reset();
+    domain_console_init();
+    check(!telnet_enabled() && fake_config.console.net_pass[0] == '\0' && printed("invalid stored PASS"),
+          "contraseña guardada inválida: consola por red desactivada");
+    snprintf(fake_config.console.net_pass, sizeof(fake_config.console.net_pass), "%s", "guardada99");
+    domain_console_init();
+    check(telnet_enabled(), "contraseña guardada: activa al arrancar");
+}
+
 static void test_console_domain()
 {
     Console_SetLevel(CONSOLE_LOG);
@@ -218,6 +283,8 @@ int main(int, char **)
     test_prefixes_and_truncation();
     test_prompt();
     test_console_domain();
+    test_transport_mirror();
+    test_console_pass();
     printf("%u comprobaciones, %u fallos (console)\n", checks, failures);
     return failures || checks == 0 ? 1 : 0;
 }

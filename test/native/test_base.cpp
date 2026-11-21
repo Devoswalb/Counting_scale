@@ -36,6 +36,8 @@
 #include "modules/net/net.h"
 #include "modules/net/status_report.h"
 #include "support/fake_wifi.h"
+#include "modules/net/console_session.h"
+#include "platform/transport/transport.h"
 #include "domains/domain_counter.h"
 #include "modules/counter/counter.h"
 #include "domains/domain_factory.h"
@@ -1552,6 +1554,9 @@ static void test_command_results()
               last_source == EVT_SRC_SERIAL,
           "comando de consola sin respuesta: OK");
     reset_console_capture();
+    run_command(EVT_SET, DOMAIN_MOTOR, EVT_SRC_NET);
+    check(console_log == "OK\n" && last_source == EVT_SRC_NET, "consola por red: también OK");
+    reset_console_capture();
     run_command(EVT_GET, DOMAIN_MOTOR, EVT_SRC_SERIAL, 1, PARAM_SPEED);
     check(console_log == "MOTOR 1 SPEED=42\n" && last_result == CMD_OK, "un GET responde su valor, sin OK");
     reset_console_capture();
@@ -2124,6 +2129,95 @@ static void test_counter_domain()
           "entrada guardada inexistente: ninguna; la cuenta empieza en 0");
 }
 
+// --- Consola por red (sesión) ----------------------------------------------------
+
+static std::string sess_out;
+static unsigned sess_closes = 0;
+static TransportMirror current_mirror = nullptr;
+static void sess_send(const char *text) { sess_out += text; }
+static void sess_close() { ++sess_closes; }
+static const SessionIO SESS_IO = {sess_send, sess_close};
+void Transport_SetMirror(TransportMirror mirror) { current_mirror = mirror; }
+
+static void type(const char *text, uint32_t now)
+{
+    for (; *text; text++)
+        session_feed(static_cast<uint8_t>(*text), now);
+}
+
+static bool pop_net_event(EventType type_expected)
+{
+    Event evt = {};
+    return eventQueue_pop(&evt) && evt.type == type_expected && evt.source == EVT_SRC_NET;
+}
+
+static void test_console_session()
+{
+    eventQueue_init();
+    reset_console_capture();
+    sess_out.clear();
+    sess_closes = 0;
+    session_open(&SESS_IO, "secreto123", 1000);
+    check(sess_out.compare(0, 6, "\xFF\xFB\x01\xFF\xFB\x03") == 0 && sess_out.find("Password: ") != std::string::npos,
+          "negociación telnet (eco del servidor) y petición de contraseña");
+
+    sess_out.clear();
+    type("abcdefgh\r\n", 1100);
+    check(!session_authenticated() && sess_out.find("abcdefgh") == std::string::npos &&
+              sess_out.find("Wrong password") != std::string::npos && current_mirror == nullptr &&
+              console_error_count() == 1,
+          "contraseña incorrecta: no se muestra, se avisa y se registra");
+    type("secreto123\r\n", 1200);
+    check(session_authenticated() && current_mirror == sess_send && sess_out.find("Welcome") != std::string::npos,
+          "contraseña correcta: sesión abierta y salida de la consola copiada");
+
+    sess_out.clear();
+    type("GET\r\n", 1300);
+    check(sess_out.find("GET") != std::string::npos && pop_net_event(EVT_GET) && eventQueue_isEmpty(),
+          "comando con eco; un solo evento con origen red (CR LF)");
+    type("GEX\x7fT\r", 1400);
+    check(sess_out.find("\b \b") != std::string::npos && pop_net_event(EVT_GET), "borrado");
+    const char iac[] = {'\xFF', '\xFD', '\x01', '\xFF', '\xFE', '\x03', '\0'};
+    type(iac, 1500);
+    type("\x1b[AGET\r\n", 1500);
+    check(pop_net_event(EVT_GET) && eventQueue_isEmpty(), "negociación telnet y teclas ANSI descartadas");
+    type("STOP\n", 1600);
+    check(pop_net_event(EVT_STOP), "LF suelto también cierra la línea");
+
+    reset_console_capture();
+    for (int i = 0; i < COMMAND_MAX_LINE_LENGTH + 5; i++)
+        session_feed('x', 1700);
+    type("\r\n", 1700);
+    check(eventQueue_isEmpty() && console_error_count() == 1, "línea demasiado larga rechazada");
+
+    session_tick(1700 + SESSION_IDLE_TIMEOUT_MS - 1);
+    check(session_active(), "aún no caduca");
+    session_tick(1700 + SESSION_IDLE_TIMEOUT_MS);
+    check(!session_active() && sess_closes == 1 && current_mirror == nullptr &&
+              sess_out.find("Session closed (idle)") != std::string::npos,
+          "sesión cerrada por inactividad");
+
+    // Tres intentos fallidos
+    reset_console_capture();
+    sess_out.clear();
+    session_open(&SESS_IO, "secreto123", 5000);
+    type("uno\rdos\rtres\r", 5100);
+    check(!session_active() && sess_closes == 2 && console_error_count() == 3 &&
+              sess_out.find("Too many attempts") != std::string::npos,
+          "tres intentos fallidos: conexión cerrada");
+
+    // Sin escribir la contraseña a tiempo
+    session_open(&SESS_IO, "secreto123", 9000);
+    session_tick(9000 + SESSION_LOGIN_TIMEOUT_MS);
+    check(!session_active() && sess_closes == 3, "tiempo máximo para la contraseña");
+
+    // El cliente se desconecta
+    session_open(&SESS_IO, "secreto123", 20000);
+    type("secreto123\r", 20100);
+    session_end();
+    check(!session_active() && current_mirror == nullptr && sess_closes == 3, "desconexión del cliente");
+}
+
 static void test_custom_length()
 {
     Event evt = {};
@@ -2164,6 +2258,7 @@ int main(int argc, char **argv)
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "wifi") == 0)
     {
+        test_console_session();
         test_net();
         test_wifi_domain();
         test_status_report();

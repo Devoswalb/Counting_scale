@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "modules/net/web_dashboard.h"
+#include "modules/net/telnet_console.h"
 
 static WifiDrvStatus status = WIFI_DRV_IDLE;
 static bool requested = false;
@@ -63,6 +64,14 @@ bool wifi_drv_ip(char *out, size_t size)
 
 int32_t wifi_drv_rssi() { return wifi_drv_status() == WIFI_DRV_CONNECTED ? -61 : 0; }
 void wifi_drv_mac(char *out, size_t size) { snprintf(out, size, "%s", "AA:BB:CC:DD:EE:FF"); }
+
+// --- modules/net/telnet_console.h (la sesión se prueba aparte)
+static char telnet_pass[33] = "";
+void telnet_set_password(const char *pass) { snprintf(telnet_pass, sizeof(telnet_pass), "%s", pass ? pass : ""); }
+bool telnet_enabled() { return telnet_pass[0] != '\0'; }
+void telnet_start() {}
+void telnet_stop() {}
+void telnet_update() {}
 
 // --- modules/net/web_dashboard.h
 void web_dashboard_start() { ++web_starts; }

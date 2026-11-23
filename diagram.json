@@ -157,6 +157,24 @@
       }
     },
     {
+      "type": "wokwi-resistor",
+      "id": "r_en",
+      "top": -140,
+      "left": -250,
+      "attrs": {
+        "value": "10000"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "txt_power",
+      "top": -110,
+      "left": -700,
+      "attrs": {
+        "text": "POTENCIA (no se simula en Wokwi)\nFuente 12-24 V -> fusible -> VMOT de cada A4988\n100 uF (>=25 V con 12 V, >=50 V con 24 V) en VMOT-GND de cada uno\nReductor 5 V >= 2 A -> VIN del ESP32\nVDD de los A4988 a 3V3 (no 5 V). Todas las masas unidas\nENABLE: 10k a 3V3 (motores sin corriente al arrancar)"
+      }
+    },
+    {
       "type": "wokwi-pushbutton",
       "id": "btn_home1",
       "top": 420,
@@ -496,6 +514,42 @@
       "drv2:ENABLE",
       "esp:23",
       "gray",
+      []
+    ],
+    [
+      "drv1:VDD",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "drv1:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "drv2:VDD",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "drv2:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "r_en:1",
+      "esp:23",
+      "gray",
+      []
+    ],
+    [
+      "r_en:2",
+      "esp:3V3",
+      "red",
       []
     ],
     [

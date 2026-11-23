@@ -36,6 +36,7 @@ Hasta 6 tokens: SET RECIPE 0 STEP 3 "texto" (número + texto). Textos de hasta
 40 caracteres.
 
 Ayuda en el propio dispositivo: HELP y HELP <DOMAIN>.
+Referencia de todos los comandos y de las recetas: "COMANDOS.md".
 Recorrido completo de un comando: "ciclo completo command.mk".
 Cómo añadir comandos, dominios y parámetros: "DSL extension guide.mk".
 

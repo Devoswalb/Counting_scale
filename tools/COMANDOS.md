@@ -65,7 +65,7 @@ se escribe directamente con `SAVE`, y el reloj lo mantiene el RTC.
 **En FAULT y E-STOP** solo se aceptan: `GET`, `STOP`, `RESET`, `HELP`,
 `FACTORY` y los dominios que no mueven nada: `SENSOR`, `CLOCK`, `CONSOLE`,
 `SPLASH`, `RECIPE` (editar; arrancar exige IDLE), `WIFI`, `COUNTER`, `SCALE`,
-`SAMPLE` y el menú.
+`SAMPLE`, `LOG` y el menú.
 Lo demás responde `[ERR] Blocked in <estado>: send RESET`.
 
 **Paro seguro**: `STOP`, FAULT y E-STOP apagan todas las salidas y abortan la
@@ -243,6 +243,44 @@ certeza sin repetir la muestra. Los márgenes deben cumplir
 opciones; la pantalla del muestreo aparece al iniciarlo y se queda con el
 resultado hasta pulsar una tecla.
 
+### LOG: registro de campo, id 0..2
+
+Cada muestreo queda registrado en la flash (LittleFS) para analizar después el
+método con datos reales. Hay tres tablas: **0** sesiones (una fila por muestreo,
+al terminarlo o abandonarlo), **1** piezas (una fila por cada salto, incluidos
+los descartados y las retiradas) y **2** paquetes (para el modo conteo,
+todavía vacía).
+
+Se descargan como CSV desde el dashboard web, sección **Datos de campo**, o
+directamente en `http://<IP>/datos/sesiones.csv`, `/datos/piezas.csv` y
+`/datos/paquetes.csv`. El botón **Borrar las tablas** pide la contraseña de la
+consola por red (`SET CONSOLE 0 PASS`); sin contraseña configurada no se puede
+borrar desde la web. Tres intentos fallidos lo bloquean un minuto.
+
+| Parámetro | Rango | Efecto |
+|---|---|---|
+| `DELETE` | 1 | Borra la tabla (descargarla antes) |
+| `COUNT` | solo lectura | Filas |
+| `VALUE` | solo lectura | % de la capacidad usado |
+| `STATE` | solo lectura | 1 si la próxima rotación borrará las filas más antiguas |
+
+| Comando | Efecto |
+|---|---|
+| `GET LOG 1` | `LOG 1 piezas.csv 120/2048 rows (5%)` y `NEAR_FULL` si está casi llena |
+| `SET LOG 1 DELETE 1` | Borra la tabla de piezas |
+
+Cada tabla usa dos archivos que se alternan: al llenarse, se borra la mitad
+más antigua. Cuando eso está cerca, la consola lo avisa al empezar cada
+muestreo y el dashboard marca la tabla como "casi llena". El número de sesión
+no se repite aunque se borren las tablas. Mientras se descarga, el equipo deja
+de atender la balanza: mejor hacerlo sin un muestreo en curso.
+
+Columnas de **piezas**: `sesion`, `i` (orden), `t_ms` (desde el inicio),
+`peso_g` (salto; negativo si se quitó peso), `estado` (`ok`, `doble_contada`,
+`doble_descartada`, `rango_contada`, `rango_descartada`, `retirada`,
+`retirada_no_coincide`, `bandeja_fuera`, `vaciada`, `incoherentes`) y
+`t_estab_ms` (desde que la lectura se movió hasta que se estabilizó).
+
 ### CLOCK: reloj, id 0
 
 | Comando | Efecto |
@@ -272,7 +310,8 @@ Sin `SAVE`: el RTC conserva la hora. Sin RTC, la hora ajustada se pierde al rein
 
 Con conexión: dashboard en `http://<IP>/`, esta guía en `http://<IP>/help`
 (enlace "Comandos" del dashboard) y estado en JSON en
-`http://<IP>/api/status` (todo de solo lectura). Si la red no aparece o se pierde, se
+`http://<IP>/api/status` (de solo lectura). El dashboard descarga además el
+registro de campo como CSV (ver `LOG`). Si la red no aparece o se pierde, se
 reintenta cada 10 s; la máquina funciona igual con o sin red.
 
 ```
@@ -452,6 +491,7 @@ Para corregir un paso: `GET RECIPE 1` muestra los números y
 | Salidas | 2 (id 0..1) |
 | Contadores | 4 (id 0..3), hasta 1000000 |
 | Balanza | 2000 g; calibración con 50..2000 g |
+| Registro de campo | 128 sesiones, 2048 piezas, 1280 paquetes |
 | Muestreo | 20 a 500 piezas, de 9 g como mínimo |
 | Recetas | 4 × 24 pasos de 40 caracteres |
 | Textos en comandos | 40 caracteres |

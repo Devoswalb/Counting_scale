@@ -85,6 +85,19 @@ WEIGH_SOURCES = [
     ROOT / "src/modules/ui/sampling_screen.cpp",
 ]
 
+# Registro de campo: tablas rotativas, registro del muestreo y CSV.
+FIELD_LOG_SOURCES = [
+    ROOT / "test/native/test_field_log.cpp",
+    ROOT / "src/lib/field_log/rotating_log.cpp",
+    ROOT / "src/lib/field_log/recorder.cpp",
+    ROOT / "src/lib/field_log/csv.cpp",
+    ROOT / "src/lib/datetime/datetime.cpp",
+    ROOT / "src/lib/weigh_core/sample_stats.cpp",
+    ROOT / "src/lib/weigh_core/count_model.cpp",
+    ROOT / "src/lib/weigh_core/sampler.cpp",
+    ROOT / "src/lib/weigh_core/session.cpp",
+]
+
 BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "ui", "recipe", "wifi", "counter"]
 
 
@@ -141,7 +154,7 @@ def build(name, sources, toolchain):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=["all"] + BASE_GROUPS + ["persistence", "console", "weigh"], default="all")
+    parser.add_argument("--group", choices=["all"] + BASE_GROUPS + ["persistence", "console", "weigh", "fieldlog"], default="all")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
 
@@ -156,7 +169,7 @@ def main():
     print(f"Compilador: {toolchain[0]}", flush=True)
 
     suites = []
-    if args.group not in ("persistence", "console", "weigh"):
+    if args.group not in ("persistence", "console", "weigh", "fieldlog"):
         suites.append(("test_base", SOURCES, args.group))
     if args.group in ("all", "persistence"):
         suites.append(("test_persistence", PERSISTENCE_SOURCES, "all"))
@@ -164,6 +177,8 @@ def main():
         suites.append(("test_console", CONSOLE_SOURCES, "all"))
     if args.group in ("all", "weigh"):
         suites.append(("test_weigh_core", WEIGH_SOURCES, "all"))
+    if args.group in ("all", "fieldlog"):
+        suites.append(("test_field_log", FIELD_LOG_SOURCES, "all"))
 
     result = 0
     for name, sources, group in suites:

@@ -3,6 +3,7 @@
 #include "config/machine_config.h"
 #include "drivers/buzzer/buzzer.h"
 #include "modules/console/console.h"
+#include "modules/field_log/field_log.h"
 #include "modules/persistence/persistence.h"
 #include "modules/scale/scale.h"
 
@@ -16,6 +17,7 @@ namespace
 weigh::SamplingSession session;
 bool acknowledged = true; // el resultado del último muestreo ya se vio
 uint32_t revision = 0;
+uint16_t pending_settle_ms = 0; // estabilización de la lectura que provocó la pregunta
 
 void log_metrics(const char *what)
 {
@@ -30,6 +32,7 @@ void log_metrics(const char *what)
 void on_stable(float grams)
 {
     const SampleEvent ev = session.on_stable(grams);
+    field_log_event(ev, ev == SampleEvent::PIECE_ACCEPTED ? session.last_piece_g() : session.last_delta());
     switch (ev)
     {
     case SampleEvent::PIECE_ACCEPTED:
@@ -39,6 +42,7 @@ void on_stable(float grams)
         break;
     case SampleEvent::SUSPECT_DOUBLE:
     case SampleEvent::SUSPECT_RANGE:
+        pending_settle_ms = scale_last_settle_ms();
         buzzer_play(800, 120, 2);
         Console_Print(MSG_LOG, "SAMPLE %s %.2f g: SET SAMPLE 0 ACCEPT 1 (count) | 0 (discard)",
                       ev == SampleEvent::SUSPECT_DOUBLE ? "double?" : "out of range",
@@ -95,9 +99,18 @@ void sampling_apply_config(void)
     session.set_target(cfg.target);
 }
 
+// Si había un muestreo sin terminar, su fila de sesión queda como abandonada.
+static void close_log(bool abandoned)
+{
+    if (field_log_session_open())
+        field_log_session_end(session, abandoned);
+}
+
 bool sampling_start(void)
 {
+    close_log(true);
     session.start(scale_is_stable(), scale_stable_g());
+    field_log_session_begin();
     acknowledged = false;
     revision++;
     Console_Print(MSG_LOG, "SAMPLE started: place the pieces one by one (min %u)",
@@ -111,6 +124,7 @@ FinishResult sampling_finish(void)
     revision++;
     if (r == FinishResult::OK)
     {
+        close_log(false);
         buzzer_play(2500, 80, 3);
         log_metrics("done");
     }
@@ -119,6 +133,7 @@ FinishResult sampling_finish(void)
 
 void sampling_cancel(void)
 {
+    close_log(true);
     session.cancel();
     acknowledged = true;
     revision++;
@@ -126,8 +141,12 @@ void sampling_cancel(void)
 
 bool sampling_decide(bool accept)
 {
-    if (!session.resolve(accept ? Decision::ACCEPT : Decision::DISCARD))
+    const SampleEvent kind = session.pending_kind();
+    const float weight = session.pending_weight();
+    const Decision d = accept ? Decision::ACCEPT : Decision::DISCARD;
+    if (!session.resolve(d))
         return false;
+    field_log_resolved(kind, d, weight, pending_settle_ms);
     Console_Print(MSG_LOG, "SAMPLE %s (%u pieces)", accept ? "counted" : "discarded",
                   static_cast<unsigned>(session.pieces()));
     revision++;

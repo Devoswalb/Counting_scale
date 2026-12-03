@@ -64,6 +64,9 @@ ScaleSource scale_source(void);
 ScaleError scale_error(void);
 int32_t scale_raw(void);        // última lectura del ADC, en cuentas
 float scale_rate(void);         // conversiones por segundo medidas (0 = aún no)
+// Tiempo que tardó en estabilizarse la última meseta, desde que la lectura se
+// movió (ms, hasta 65535).
+uint16_t scale_last_settle_ms(void);
 
 // Calibración con una masa conocida sobre la bandeja tarada en vacío. Si sale
 // bien, la tara pasa a ser el cero calibrado. La configuración no se guarda

@@ -51,6 +51,8 @@ src/
 │   ├── domain_custom.h
 │   ├── domain_factory.cpp
 │   ├── domain_factory.h
+│   ├── domain_log.cpp
+│   ├── domain_log.h
 │   ├── domain_output.cpp
 │   ├── domain_output.h
 │   ├── domain_recipe.cpp
@@ -125,6 +127,15 @@ src/
 │   ├── datetime/
 │   │   ├── datetime.cpp
 │   │   └── datetime.h
+│   ├── field_log/
+│   │   ├── csv.cpp
+│   │   ├── csv.h
+│   │   ├── log_fs.h
+│   │   ├── recorder.cpp
+│   │   ├── recorder.h
+│   │   ├── records.h
+│   │   ├── rotating_log.cpp
+│   │   └── rotating_log.h
 │   ├── interface_hmi/
 │   │   ├── accel_input.cpp
 │   │   └── accel_input.h
@@ -161,6 +172,9 @@ src/
 │   │   ├── display.h
 │   │   ├── display_select.cpp
 │   │   └── display_select.h
+│   ├── field_log/
+│   │   ├── field_log.cpp
+│   │   └── field_log.h
 │   ├── led/
 │   │   ├── status_led.cpp
 │   │   └── status_led.h

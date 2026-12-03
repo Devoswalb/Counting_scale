@@ -35,6 +35,9 @@ uint16_t rate_samples = 0;
 float rate = 0.0f;
 
 bool zero_pending = true; // cero al encender, con la primera meseta
+bool was_stable = false;
+uint32_t moving_since_ms = 0;
+uint16_t settle_ms = 0;
 int32_t last_raw = 0;
 float tare_g = 0.0f;
 float last_net_g = 0.0f;
@@ -165,8 +168,14 @@ void scale_update(void)
     last_net_g = abs_g - tare_g;
     if (rate <= 0.0f)
         return; // hasta conocer el ritmo no se sabe qué es una lectura estable
-    if (!detector.add(now, last_net_g))
+    const bool became = detector.add(now, last_net_g);
+    if (was_stable && !detector.is_stable())
+        moving_since_ms = now;
+    was_stable = detector.is_stable();
+    if (!became)
         return;
+    const uint32_t settle = now - moving_since_ms;
+    settle_ms = settle > 65535u ? 65535u : static_cast<uint16_t>(settle);
     if (zero_pending)
     {
         power_on_zero(detector.stable_value() + tare_g);
@@ -224,6 +233,11 @@ int32_t scale_raw(void)
 float scale_rate(void)
 {
     return rate;
+}
+
+uint16_t scale_last_settle_ms(void)
+{
+    return settle_ms;
 }
 
 ScaleCalStatus scale_calibrate(float known_g)

@@ -111,6 +111,13 @@ static const char *const SAMPLE_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const LOG_EXAMPLES[] = {
+    "GET LOG 1                piece rows (0 sessions, 2 packages)",
+    "SET LOG 1 DELETE 1       delete the table (download it first)",
+    "web: /datos/piezas.csv   download as CSV",
+    nullptr,
+};
+
 static const char *const COUNTER_EXAMPLES[] = {
     "SET COUNTER 0 INPUT 1    count SENSOR 1 (-1 = none)",
     "GET COUNTER 0            input, count, running",
@@ -150,6 +157,8 @@ static const DomainHelp DOMAIN_HELP[] = {
      "SAVE COUNTER <id>  stores INPUT; the count restarts at 0"},
     {DOMAIN_SCALE, "load cell scale", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_RAW), SCALE_EXAMPLES,
      "SAVE SCALE 0       stores the calibration (FACTOR and zero)"},
+    {DOMAIN_LOG, "field log tables", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_COUNTER), LOG_EXAMPLES,
+     "written to flash as they happen"},
     {DOMAIN_SAMPLE, "piece sampling", BIT64(PARAM_STATE) | BIT64(PARAM_COUNTER), SAMPLE_EXAMPLES,
      "SAVE SAMPLE 0      stores TARGET, risks, BAGSD and LOW / HIGH / DOUBLE"},
 };

@@ -18,5 +18,6 @@ typedef enum
     DOMAIN_COUNTER,  // contadores asignables a una entrada
     DOMAIN_SCALE,    // balanza: peso, tara (y simulador)
     DOMAIN_SAMPLE,   // muestreo pieza a pieza y conteo por peso
+    DOMAIN_LOG,      // registro de campo (tablas descargables en CSV)
     DOMAIN_COUNT
 } DomainType;

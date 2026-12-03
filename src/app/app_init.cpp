@@ -15,6 +15,7 @@
 #include "domains/domain_counter.h"
 #include "domains/domain_sample.h"
 #include "domains/domain_scale.h"
+#include "domains/domain_log.h"
 #include "drivers/buzzer/buzzer.h"
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
@@ -26,6 +27,7 @@
 #include "modules/sensor/sensor.h"
 #include "modules/persistence/persistence.h"
 #include "modules/scale/scale.h"
+#include "modules/field_log/field_log.h"
 #include "modules/safety/estop.h"
 #include "modules/system/system.h"
 #include "modules/ui/ui.h"
@@ -55,6 +57,7 @@ void app_init()
     domain_sensor_init();
     domain_counter_init(); // tras los sensores: asigna las entradas guardadas
     scale_init();
+    field_log_init(); // LittleFS: registro de campo (sin él, el equipo funciona igual)
     domain_sample_init(); // tras la balanza: objetivo y riesgos guardados
     i2c_bus_init();
     clock_init();
@@ -71,6 +74,7 @@ void app_init()
     machine_register_domain(DOMAIN_COUNTER, domain_counter_ops());
     machine_register_domain(DOMAIN_SCALE, domain_scale_ops());
     machine_register_domain(DOMAIN_SAMPLE, domain_sample_ops());
+    machine_register_domain(DOMAIN_LOG, domain_log_ops());
     machine_set_factory_handler(domain_factory_request);
     machine_register_domain(DOMAIN_MENU, ui_ops());
 

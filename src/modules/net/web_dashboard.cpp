@@ -1,7 +1,13 @@
 #include "web_dashboard.h"
 
 #include <WebServer.h>
+#include <string.h>
 
+#include "config/machine_config.h"
+#include "lib/field_log/csv.h"
+#include "modules/clock/clock.h"
+#include "modules/field_log/field_log.h"
+#include "modules/persistence/persistence.h"
 #include "status_report.h"
 #include "command_guide_html.h" // generado desde tools/COMANDOS.md (tools/gen_command_guide.py)
 
@@ -36,6 +42,9 @@ header a{color:var(--run);text-decoration:none;font-weight:500}header a:hover{te
 <section><h2>Sensores</h2><table><thead><tr><th>Sensor</th><th>Estado</th><th class="n">Valor</th><th class="n">Cuenta</th></tr></thead><tbody id="sensors"></tbody></table></section>
 <section><h2>Salidas</h2><table><thead><tr><th>Salida</th><th>Estado</th><th class="n">Duty</th></tr></thead><tbody id="outputs"></tbody></table></section>
 <section><h2>Contadores</h2><table><thead><tr><th>Contador</th><th>Entrada</th><th class="n">Cuenta</th><th>Estado</th></tr></thead><tbody id="counters"></tbody></table></section>
+<section><h2>Datos de campo</h2><table><thead><tr><th>Tabla</th><th class="n">Filas</th><th class="n">Uso</th><th>Descarga</th></tr></thead><tbody id="log"></tbody></table>
+<form id="clr" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><input type="password" id="pw" placeholder="Contraseña de la consola" autocomplete="off">
+<button>Borrar las tablas</button></form><p class="mut" id="clrmsg">Descargue las tres tablas antes de borrar.</p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -51,7 +60,13 @@ fill('general',[['Firmware',d.fw],['Fallo',d.fault],['Reloj',d.clock||'sin ajust
 fill('sensors',d.sensors.map(s=>[s.name,dot(s.state),s.value+(s.unit?' '+s.unit:''),s.count]));
 fill('outputs',d.outputs.map(o=>[o.name,dot(o.state),o.pwm?o.duty+' %':'—']));
 fill('counters',d.counters.map(c=>['C'+c.id,c.input<0?'—':c.input_name,c.value,c.input<0?'—':(c.running?'contando':'en pausa')]));
+if(d.log)fill('log',d.log.map((l,i)=>{const a=document.createElement('a');a.href='/datos/'+LOGS[i]+'.csv';a.textContent=LOGS[i]+'.csv';
+return [LOGS[i],l.rows,l.pct+' %'+(l.warn?' · casi lleno':''),a]}));
 }catch(e){$('err').style.display='inline'}}
+const LOGS=['sesiones','piezas','paquetes'];
+$('clr').onsubmit=async e=>{e.preventDefault();if(!confirm('¿Borrar las tablas del registro de campo?'))return;
+const r=await fetch('/datos/borrar',{method:'POST',body:new URLSearchParams({pass:$('pw').value})});
+$('clrmsg').textContent=await r.text();$('pw').value='';tick()};
 tick();setInterval(tick,1000);
 </script></body></html>)HTML";
 
@@ -78,6 +93,82 @@ static void handle_help(void)
     server.send_P(200, "text/html; charset=utf-8", (PGM_P)COMMAND_GUIDE_GZ, COMMAND_GUIDE_GZ_LEN);
 }
 
+// --- Registro de campo ---------------------------------------------------------
+
+static bool emit_chunk(const char *chunk, size_t len, void *)
+{
+    server.sendContent(chunk, len);
+    return true;
+}
+
+// CSV generado al vuelo desde la flash, por trozos. El nombre lleva la fecha
+// del equipo para que las descargas no se pisen.
+static void send_csv(flog::Table table)
+{
+    flog::FieldRecorder *rec = field_log_recorder();
+    if (!rec)
+    {
+        server.send(503, "text/plain; charset=utf-8", "Registro de campo no disponible");
+        return;
+    }
+    char name[48];
+    const char *base = flog::csv_file_name(table);
+    const size_t stem = strlen(base) - 4; // sin ".csv"
+    DateTime dt;
+    if (clock_now(&dt))
+        snprintf(name, sizeof(name), "%.*s_%04u%02u%02u-%02u%02u.csv", static_cast<int>(stem), base, dt.year, dt.month,
+                 dt.day, dt.hour, dt.minute);
+    else
+        snprintf(name, sizeof(name), "%s", base);
+    char disposition[80];
+    snprintf(disposition, sizeof(disposition), "attachment; filename=\"%s\"", name);
+    server.sendHeader("Content-Disposition", disposition);
+    server.sendHeader("Cache-Control", "no-store");
+    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    server.send(200, "text/csv; charset=utf-8", "");
+    flog::csv_stream(rec->log(table), table, emit_chunk, nullptr);
+    server.sendContent("");
+}
+
+static void handle_csv_sessions(void) { send_csv(flog::Table::SESSIONS); }
+static void handle_csv_pieces(void) { send_csv(flog::Table::PIECES); }
+static void handle_csv_packages(void) { send_csv(flog::Table::PACKAGES); }
+
+// Borrado protegido con la contraseña de la consola por red. Tras 3 intentos
+// fallidos se bloquea 60 s.
+static void handle_clear(void)
+{
+    static uint8_t failures = 0;
+    static uint32_t locked_until = 0;
+    const char *pass = machine_config_get()->console.net_pass;
+    if (pass[0] == '\0')
+    {
+        server.send(403, "text/plain; charset=utf-8",
+                    "Sin contraseña de consola: configúrela antes (SET CONSOLE 0 PASS, SAVE CONSOLE 0)");
+        return;
+    }
+    if (failures >= 3 && static_cast<int32_t>(millis() - locked_until) < 0)
+    {
+        server.send(429, "text/plain; charset=utf-8", "Demasiados intentos: espere un minuto");
+        return;
+    }
+    if (server.arg("pass") != pass)
+    {
+        if (++failures >= 3)
+            locked_until = millis() + 60000;
+        server.send(403, "text/plain; charset=utf-8", "Contraseña incorrecta");
+        return;
+    }
+    failures = 0;
+    flog::FieldRecorder *rec = field_log_recorder();
+    if (!rec || !rec->clear_all())
+    {
+        server.send(500, "text/plain; charset=utf-8", "No se pudo borrar");
+        return;
+    }
+    server.send(200, "text/plain; charset=utf-8", "Tablas borradas");
+}
+
 static void handle_not_found(void)
 {
     server.send(404, "text/plain", "Not found");
@@ -93,6 +184,10 @@ void web_dashboard_start(void)
         server.on("/", HTTP_GET, handle_page);
         server.on("/api/status", HTTP_GET, handle_status);
         server.on("/help", HTTP_GET, handle_help);
+        server.on("/datos/sesiones.csv", HTTP_GET, handle_csv_sessions);
+        server.on("/datos/piezas.csv", HTTP_GET, handle_csv_pieces);
+        server.on("/datos/paquetes.csv", HTTP_GET, handle_csv_packages);
+        server.on("/datos/borrar", HTTP_POST, handle_clear);
         server.onNotFound(handle_not_found);
         routes = true;
     }

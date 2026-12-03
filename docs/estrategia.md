@@ -304,7 +304,9 @@ se puede comprobar que el modelo es coherente consigo mismo, no que acierta.
 ### 6.2 Tablas propuestas
 
 Son tres tablas relacionadas por `sesion`. Una sesión es un muestreo más los
-paquetes contados con él.
+paquetes contados con él. **Implementadas** las de sesiones y piezas
+(2026-12-03); la de paquetes tiene su formato y su descarga, y se llenará con el
+modo conteo.
 
 **`sesiones`**: una fila por muestreo.
 
@@ -312,7 +314,8 @@ paquetes contados con él.
 |---|---|---|
 | `sesion` | u16 | Identificador correlativo |
 | `inicio` | fecha y hora | Del RTC |
-| `fin` | fecha y hora | Inicio del siguiente muestreo, o apagado |
+| `fin` | fecha y hora | Fin del muestreo (la fila se escribe entonces) |
+| `duracion_s` | u32 | Duración del muestreo |
 | `fw` | texto | Versión del firmware |
 | `cal_id` | u16 | Calibración vigente |
 | `objetivo` | u16 | Cantidad objetivo |
@@ -323,10 +326,15 @@ paquetes contados con él.
 | `sd_g` | 0,01 g | `σ̂` |
 | `sd_sup_g` | 0,01 g | `σ_sup` |
 | `cv` | 0,01 % | |
-| `tara_bolsa_g` | 0,01 g | |
 | `sd_bolsa_g` | 0,01 g | Medida o del menú |
+| `pieza_min_pct`, `pieza_max_pct`, `doble_max_pct` | % | Márgenes de las preguntas |
+| `lecturas_s` | u8 | Ritmo del HX711 |
 | `certeza_obj` | 0,1 % | Certeza mostrada al terminar el muestreo |
 | `max_viable` | u16 | Cantidad máxima viable |
+| `excede_capacidad`, `piezas_ligeras` | 0/1 | Avisos al terminar |
+| `abandonada` | 0/1 | Se empezó otro muestreo o se canceló sin terminar |
+
+La tara de la bolsa se registrará con los paquetes: en el muestreo no se usa.
 
 **`piezas`**: una fila por salto durante el muestreo, incluidos los rechazados.
 
@@ -336,8 +344,8 @@ paquetes contados con él.
 | `i` | u16 | Orden |
 | `t_ms` | u32 | Desde el inicio de la sesión |
 | `peso_g` | 0,01 g | Salto estable |
-| `estado` | enum | `ok`, `doble`, `fuera_rango`, `descartada`, `retirada` (vaciado de bandeja) |
-| `t_estab_ms` | u16 | Tiempo hasta estabilizarse |
+| `estado` | enum | `ok`, `doble_contada`, `doble_descartada`, `rango_contada`, `rango_descartada`, `retirada` (última pieza quitada), `retirada_no_coincide`, `bandeja_fuera`, `vaciada`, `incoherentes` |
+| `t_estab_ms` | u16 | Desde que la lectura se movió hasta que se estabilizó |
 
 **`paquetes`**: una fila por pesada, incluidas las repesadas tras corregir.
 
@@ -361,18 +369,19 @@ paquete y la proporción de paquetes corregidos.
 
 ### 6.3 Almacenamiento y descarga
 
-- **Dónde:** la partición de datos de `min_spiffs` (128 KB). La base no usa
-  todavía ningún sistema de archivos. Propuesta: **LittleFS**, con tres
-  archivos binarios de registros de tamaño fijo, usados como búferes
-  circulares.
-- **Capacidad aproximada**, con registros de unos 24 bytes: unas **4000 filas
-  entre piezas y paquetes**. Es suficiente para varios días de pruebas si se
-  descarga con frecuencia. Al llenarse se sobrescribe lo más antiguo y el
-  equipo avisa antes.
-- **Descarga:** el dashboard WiFi añade un enlace por tabla (`/datos/sesiones.csv`,
+- **Dónde:** la partición de datos de `min_spiffs` (128 KB), con **LittleFS**.
+  Registros binarios de tamaño fijo (sesión 72 bytes, pieza 16, paquete 32).
+- **Rotación:** cada tabla son dos archivos; solo se añade al final, que es lo
+  que menos desgasta la flash. Al llenarse el actual se borra el anterior: se
+  pierde la mitad más antigua. El equipo avisa antes (consola al empezar el
+  muestreo, dashboard y `GET LOG`).
+- **Capacidad:** 128 sesiones, 2048 piezas y 1280 paquetes. Con muestreos de
+  40–60 piezas, unas 35–50 sesiones de piezas entre descargas.
+- **Descarga:** el dashboard WiFi tiene un enlace por tabla (`/datos/sesiones.csv`,
   `/datos/piezas.csv`, `/datos/paquetes.csv`) que convierte los registros a CSV
-  al vuelo, y un botón para borrar lo ya descargado, protegido con la misma
-  contraseña que telnet.
+  al vuelo (con la fecha del equipo en el nombre), y un botón para borrar las
+  tablas, protegido con la misma contraseña que telnet. Por consola, `GET LOG`
+  y `SET LOG <id> DELETE 1`.
 - **Lecturas en bruto** (80 muestras/s): no caben en la memoria. Se pueden
   emitir en directo por telnet o por serie durante una sesión de prueba y
   guardarlas en el PC con un script de `tools/`. Sirven para las pruebas de

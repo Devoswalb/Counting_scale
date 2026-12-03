@@ -115,6 +115,12 @@ size_t status_report_json(char *out, size_t size)
               get(DOMAIN_COUNTER, i, PARAM_STATE) ? "true" : "false");
     }
 
+    // Registro de campo: 0 sesiones, 1 piezas, 2 paquetes (filas, % usado, casi lleno).
+    w.add("],\"log\":[");
+    for (uint8_t i = 0; i < 3; i++)
+        w.add("%s{\"rows\":%ld,\"pct\":%ld,\"warn\":%s}", i ? "," : "", static_cast<long>(get(DOMAIN_LOG, i, PARAM_COUNTER)),
+              static_cast<long>(get(DOMAIN_LOG, i, PARAM_VALUE)), get(DOMAIN_LOG, i, PARAM_STATE) ? "true" : "false");
+
     w.add("],\"wifi\":{\"rssi\":%ld}}", static_cast<long>(net_rssi()));
 
     if (w.overflow)

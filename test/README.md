@@ -16,7 +16,7 @@ secciones sobre una NVS simulada en memoria), `test_console` (niveles de la
 consola, prompt y dominio CONSOLE) y `test_weigh_core` (núcleo de cálculo de la
 balanza, sin dependencias). Pueden ejecutarse grupos concretos con
 `--group numbers`, `ids`, `led` (LED de estado), `input`, `fsm`, `clock`, `output`, `sensor`,
-`ui` (pantalla inicial), `recipe`, `wifi`, `counter`, `persistence`, `console` o `weigh`. Siempre se compilan los archivos de producción utilizados en las
+`ui` (pantalla inicial), `recipe`, `wifi`, `counter`, `persistence`, `console`, `weigh` o `fieldlog`. Siempre se compilan los archivos de producción utilizados en las
 pruebas, sin mantener copias de su implementación.
 
 Cobertura actual:
@@ -68,6 +68,12 @@ Cobertura actual:
   la célula al revés y casos rechazados), cero al encender y detección de
   lecturas estables a 10 y 80 lecturas/s. El driver con pines y el módulo de
   balanza dependen de Arduino y se prueban en el equipo.
+- Registro de campo (`test_field_log`, grupo `fieldlog`): tablas rotativas
+  sobre un sistema de archivos en memoria (rotación, aviso de casi llena,
+  registro a medias tras un corte), filas de sesión y de pieza a partir de un
+  muestreo real, número de sesión tras reiniciar y tras borrar, y CSV (filas,
+  fechas, decimales, columnas, envío a trozos). LittleFS y la descarga web se
+  prueban en el equipo.
 - WiFi: conexión, reintentos, pérdida de red, dominio WIFI (validación, la
   clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
   web se sustituyen por dobles.

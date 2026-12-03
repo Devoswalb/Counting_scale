@@ -18,7 +18,7 @@
 #define CONFIG_VER_WIFI 1
 #define CONFIG_VER_COUNTER 1
 #define CONFIG_VER_SAMPLE 2 // v2: márgenes de las preguntas del muestreo
-#define CONFIG_VER_SCALE 1
+#define CONFIG_VER_SCALE 2 // v2: cal_id
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -105,6 +105,7 @@ typedef struct
     float zero_counts;  // cuentas con la bandeja vacía
     uint16_t cal_mass_g; // última masa de calibración
     uint8_t calibrated;  // 0 = factor por defecto, sin calibrar
+    uint16_t cal_id;     // sube con cada calibración (CAL o FACTOR); va en el registro de campo
 } ScaleConfig;
 
 typedef struct

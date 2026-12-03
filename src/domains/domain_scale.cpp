@@ -27,9 +27,9 @@ static void print_scale(void)
                   scale_is_stable() ? "STABLE" : "UNSTABLE", source_name(),
                   err == SCALE_ERR_NO_DATA ? " NO_DATA" : err == SCALE_ERR_SATURATED ? " SATURATED" : "",
                   scale_is_calibrated() ? "" : " UNCALIBRATED");
-    Console_Print(MSG_OUT, "  RAW=%ld FACTOR=%ld counts/kg RATE=%.0f/s", static_cast<long>(scale_raw()),
+    Console_Print(MSG_OUT, "  RAW=%ld FACTOR=%ld counts/kg RATE=%.0f/s CAL_ID=%u", static_cast<long>(scale_raw()),
                   static_cast<long>(lroundf(scale_calibration().counts_per_g * 1000.0f)),
-                  static_cast<double>(scale_rate()));
+                  static_cast<double>(scale_rate()), static_cast<unsigned>(machine_config_get()->scale.cal_id));
 }
 
 // Copia la calibración en la configuración (SAVE SCALE 0 la guarda).
@@ -39,6 +39,7 @@ static void store_calibration(void)
     cfg.counts_per_g = scale_calibration().counts_per_g;
     cfg.zero_counts = scale_calibration().zero_counts;
     cfg.calibrated = scale_is_calibrated() ? 1 : 0;
+    cfg.cal_id++;
     machine_config_mark_dirty();
 }
 

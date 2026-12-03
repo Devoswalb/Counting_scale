@@ -80,6 +80,7 @@ void config_defaults_scale(MachineConfig *cfg)
     cfg->scale.zero_counts = 0.0f;
     cfg->scale.cal_mass_g = 200; // la pesa disponible
     cfg->scale.calibrated = 0;
+    cfg->scale.cal_id = 0;
 }
 
 void machine_config_set_defaults(MachineConfig *cfg)

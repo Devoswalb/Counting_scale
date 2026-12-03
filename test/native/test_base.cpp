@@ -1841,6 +1841,8 @@ static void test_status_report()
               s.find("{\"id\":0,\"name\":\"RELAY1\",\"pwm\":false") != std::string::npos &&
               s.find("{\"id\":1,\"name\":\"PWM1\",\"pwm\":true") != std::string::npos,
           "sensores y salidas con sus nombres de config/, sin motores");
+    check(s.find("\"log\":[{\"rows\":0,\"pct\":0,\"warn\":false},") != std::string::npos,
+          "registro de campo en el JSON (sin registro: ceros)");
 
     machine_register_domain(DOMAIN_COUNTER, domain_counter_ops());
     sensor_init();

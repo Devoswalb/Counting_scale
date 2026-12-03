@@ -80,6 +80,7 @@ public:
     const CountModel &model() const { return model_; }
     uint16_t pieces() const { return stats_.count(); }
     float last_piece_g() const { return stats_.last(); }
+    float last_delta() const { return sampler_.last_delta(); } // último salto estable
     uint16_t pieces_missing() const;
     float pending_weight() const { return sampler_.pending_weight(); }
     SampleEvent pending_kind() const { return pending_kind_; } // SUSPECT_DOUBLE o SUSPECT_RANGE

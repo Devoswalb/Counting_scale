@@ -12,6 +12,7 @@
 //   wifi   red WiFi                cnt    entradas de los contadores
 //   smp    objetivo, riesgos y márgenes del muestreo
 //   scl    calibración de la balanza
+//   pkg    verificación del conteo de paquetes
 //
 // Cada sección guarda cabecera (magic, versión, tamaño) + datos + CRC32.
 // - Sección ausente, dañada o de otra versión: solo ella vuelve a los valores

@@ -55,6 +55,10 @@ typedef enum
     PARAM_CAL,       // calibrar la balanza con una masa conocida, en gramos
     PARAM_FACTOR,    // factor de la balanza, cuentas por kg
     PARAM_RAW,       // lectura en bruto del ADC (cuentas)
+    PARAM_VERIFY,    // conteo: verificar 1 de cada N paquetes
+    PARAM_VBOOST,    // conteo: tras un fallo, verificar 1 de cada N
+    PARAM_VSPAN,     // conteo: paquetes con verificación reforzada
+    PARAM_KREAL,     // conteo: piezas contadas a mano (respuesta a la verificación)
     PARAM_COUNT
 } ParamType;
 

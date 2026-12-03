@@ -81,6 +81,8 @@ WEIGH_SOURCES = [
     ROOT / "src/lib/weigh_core/sampler.cpp",
     ROOT / "src/lib/weigh_core/session.cpp",
     ROOT / "src/lib/weigh_core/calibration.cpp",
+    ROOT / "src/lib/weigh_core/packer.cpp",
+    ROOT / "src/modules/ui/packing_screen.cpp",
     ROOT / "src/drivers/hx711/hx711_protocol.cpp",
     ROOT / "src/modules/ui/sampling_screen.cpp",
 ]
@@ -96,6 +98,7 @@ FIELD_LOG_SOURCES = [
     ROOT / "src/lib/weigh_core/count_model.cpp",
     ROOT / "src/lib/weigh_core/sampler.cpp",
     ROOT / "src/lib/weigh_core/session.cpp",
+    ROOT / "src/lib/weigh_core/packer.cpp",
 ]
 
 BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "ui", "recipe", "wifi", "counter"]

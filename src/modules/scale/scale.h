@@ -76,8 +76,9 @@ void scale_set_counts_per_g(float counts_per_g); // restaurar un factor conocido
 const weigh::ScaleCalibration &scale_calibration(void);
 bool scale_is_calibrated(void);
 
-// Avisa una vez por meseta (al volverse estable la lectura).
-void scale_set_stable_listener(ScaleStableListener listener);
+// Avisa una vez por meseta (al volverse estable la lectura). Hasta 3 oyentes
+// (muestreo y conteo de paquetes); false si no caben más.
+bool scale_add_stable_listener(ScaleStableListener listener);
 
 // Simulador: suma (o resta) peso sobre el plato. Devuelve false sin simulador.
 bool scale_sim_add_mg(int32_t mg);

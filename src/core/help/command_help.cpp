@@ -111,6 +111,16 @@ static const char *const SAMPLE_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const PACK_EXAMPLES[] = {
+    "START PACK 0             count packages (after a sampling)",
+    "SET PACK 0 TARE 1        tare with the empty bag",
+    "SET PACK 0 KREAL 30      hand count of the package to verify",
+    "SET PACK 0 VERIFY 100    verify 1 in 100 packages",
+    "GET PACK 0               last weighing and summary",
+    "STOP PACK 0              finish",
+    nullptr,
+};
+
 static const char *const LOG_EXAMPLES[] = {
     "GET LOG 1                piece rows (0 sessions, 2 packages)",
     "SET LOG 1 DELETE 1       delete the table (download it first)",
@@ -157,6 +167,8 @@ static const DomainHelp DOMAIN_HELP[] = {
      "SAVE COUNTER <id>  stores INPUT; the count restarts at 0"},
     {DOMAIN_SCALE, "load cell scale", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_RAW), SCALE_EXAMPLES,
      "SAVE SCALE 0       stores the calibration (FACTOR and zero)"},
+    {DOMAIN_PACK, "package counting", BIT64(PARAM_STATE) | BIT64(PARAM_COUNTER), PACK_EXAMPLES,
+     "SAVE PACK 0        stores VERIFY, VBOOST and VSPAN"},
     {DOMAIN_LOG, "field log tables", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_COUNTER), LOG_EXAMPLES,
      "written to flash as they happen"},
     {DOMAIN_SAMPLE, "piece sampling", BIT64(PARAM_STATE) | BIT64(PARAM_COUNTER), SAMPLE_EXAMPLES,

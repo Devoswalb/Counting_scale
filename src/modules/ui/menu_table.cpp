@@ -93,6 +93,14 @@ const char label_scale[] PROGMEM = "Balanza";
 const char label_calibrate[] PROGMEM = "Calibrar";
 const char label_raw[] PROGMEM = "ADC";
 const char label_save_cal[] PROGMEM = "Guardar calibr.";
+const char label_packing[] PROGMEM = "Conteo";
+const char label_pack_start[] PROGMEM = "Iniciar conteo";
+const char label_pack_stop[] PROGMEM = "Terminar conteo";
+const char label_bag_tare[] PROGMEM = "Tarar bolsa";
+const char label_packages[] PROGMEM = "Paquetes";
+const char label_verify[] PROGMEM = "Verificar 1 de";
+const char label_vboost[] PROGMEM = "Tras fallo 1 de";
+const char label_vspan[] PROGMEM = "Refuerzo paq.";
 
 // La tabla nombra instancias por número: comprobar que existen.
 static_assert(ACTUATOR_COUNT >= 2, "menu_table: Outputs usa OUT 0 (RELAY1) y OUT 1 (PWM1)");
@@ -130,6 +138,18 @@ const MenuItem menu_table[] PROGMEM =
         {144, 130, MENU_ITEM_PARAM, label_double_hi, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_DOUBLE), TOK_NUM(0)}},
         {140, 130, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
         {141, 130, MENU_ITEM_BACK, label_back},
+
+        // Conteo de paquetes (domains/domain_pack.h): ids 160..169
+        {160, 255, MENU_ITEM_SUBMENU, label_packing},
+        {161, 160, MENU_ITEM_COMMAND, label_pack_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0)}},
+        {162, 160, MENU_ITEM_COMMAND, label_bag_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
+        {163, 160, MENU_ITEM_COMMAND, label_pack_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0)}},
+        {164, 160, MENU_ITEM_VALUE, label_packages, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
+        {165, 160, MENU_ITEM_PARAM, label_verify, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VERIFY), TOK_NUM(0)}},
+        {166, 160, MENU_ITEM_PARAM, label_vboost, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VBOOST), TOK_NUM(0)}},
+        {167, 160, MENU_ITEM_PARAM, label_vspan, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VSPAN), TOK_NUM(0)}},
+        {168, 160, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0)}},
+        {169, 160, MENU_ITEM_BACK, label_back},
 
         // Balanza (domains/domain_scale.h): ids 150..159. Calibrar: tarar en
         // vacío, poner la masa conocida y elegir sus gramos.

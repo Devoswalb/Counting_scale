@@ -9,7 +9,9 @@
 #include "core/model/key_types.h"
 #include "drivers/buzzer/buzzer.h"
 #include "modules/display/display.h"
+#include "modules/packing/packing.h"
 #include "modules/sampling/sampling.h"
+#include "packing_screen.h"
 #include "sampling_screen.h"
 
 #define UI_TIMEOUT_MS 30000    // vuelta al dashboard tras 30 s sin tocar el menú
@@ -39,6 +41,7 @@ static char notice_lines[2][MENU_LINE_LEN];
 // Muestreo: su pantalla sustituye al dashboard mientras dura (y al terminar,
 // hasta pulsar una tecla). Pasa a primer plano cuando cambia la revisión.
 static uint32_t sampling_seen_revision = 0;
+static uint32_t packing_seen_revision = 0;
 static_assert(MENU_MAX_VISIBLE == SAMPLING_SCREEN_LINES && MENU_LINE_LEN == SAMPLING_SCREEN_WIDTH + 1,
               "La pantalla de muestreo usa las mismas líneas que el menú");
 
@@ -132,6 +135,44 @@ static bool sampling_key(int32_t key)
     return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
 }
 
+static void packing_render(MenuView *view)
+{
+    memset(view, 0, sizeof(*view));
+    view->count = MENU_MAX_VISIBLE;
+    packing_screen_format(packing_counter(), packing_entry(), view->lines);
+}
+
+// Teclas sobre la pantalla del conteo. Pulsar abre el menú (para terminar),
+// salvo al tarar la bolsa y al verificar; girar no cambia de página.
+static bool packing_key(int32_t key)
+{
+    const weigh::PackState st = packing_counter().state();
+    if (st == weigh::PackState::VERIFY)
+    {
+        if (key == KEY_DOWN)
+            packing_entry_step(+1);
+        else if (key == KEY_UP)
+            packing_entry_step(-1);
+        else if (key == KEY_OK)
+            packing_submit(packing_entry());
+        else
+            return key == KEY_LEFT;
+        return true;
+    }
+    if (st == weigh::PackState::WAIT_BAG && key == KEY_OK)
+    {
+        packing_tare_bag();
+        return true;
+    }
+    return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
+}
+
+// Pantalla de trabajo, si hay alguna: el conteo antes que el muestreo.
+static bool work_screen_wanted(void)
+{
+    return packing_screen_wanted() || sampling_screen_wanted();
+}
+
 static void ui_handle(const Event &evt)
 {
     if (evt.type != EVT_KEY_PRESS)
@@ -159,7 +200,12 @@ static void ui_handle(const Event &evt)
     // En el dashboard, girar cambia de página y pulsar abre el menú.
     if (mode == UI_DASHBOARD)
     {
-        if (sampling_screen_wanted() && sampling_key(evt.value))
+        if (packing_screen_wanted())
+        {
+            if (packing_key(evt.value))
+                return;
+        }
+        else if (sampling_screen_wanted() && sampling_key(evt.value))
             return;
         if (evt.value == KEY_DOWN)
             page = dashboard_next_page(page, +1);
@@ -242,10 +288,12 @@ void ui_update(void)
     }
 
     const uint32_t revision = sampling_revision();
-    if (revision != sampling_seen_revision)
+    const uint32_t pack_revision = packing_revision();
+    if (revision != sampling_seen_revision || pack_revision != packing_seen_revision)
     {
         sampling_seen_revision = revision;
-        if (sampling_screen_wanted() && menu_get_state() != MENU_STATE_EDIT)
+        packing_seen_revision = pack_revision;
+        if (work_screen_wanted() && menu_get_state() != MENU_STATE_EDIT)
         {
             notice_active = false;
             mode = UI_DASHBOARD;
@@ -265,6 +313,8 @@ void ui_update(void)
         notice_render(&view);
     else if (mode == UI_SPLASH)
         splash_render(&view);
+    else if (mode == UI_DASHBOARD && packing_screen_wanted())
+        packing_render(&view);
     else if (mode == UI_DASHBOARD && sampling_screen_wanted())
         sampling_render(&view);
     else if (mode == UI_DASHBOARD)

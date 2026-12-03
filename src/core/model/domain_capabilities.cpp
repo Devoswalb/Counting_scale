@@ -480,6 +480,73 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_INSERT] = PARAM_UNUSED,
                 [PARAM_DELETE] = {.min = 1, .max = 1, .max_step = 0, .has_range = true}},
             .id_range = {.min = 0, .max = 2, .has_range = true}},
+        // DOMAIN PACK ***
+        {
+            .domain = DOMAIN_PACK,
+            .supported_params_mask =
+            BIT64(PARAM_STATE) |
+            BIT64(PARAM_COUNTER) |
+            BIT64(PARAM_TARE) |
+            BIT64(PARAM_VERIFY) |
+            BIT64(PARAM_VBOOST) |
+            BIT64(PARAM_VSPAN) |
+            BIT64(PARAM_KREAL),
+            .supported_cmds_mask =
+            BIT32(EVT_START) |
+            BIT32(EVT_STOP) |
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET) |
+            BIT32(EVT_SAVE),
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = {.min = 0, .max = 4, .max_step = 0, .has_range = true},
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = PARAM_UNUSED,
+                [PARAM_TIME] = PARAM_UNUSED,
+                [PARAM_YEAR] = PARAM_UNUSED,
+                [PARAM_MONTH] = PARAM_UNUSED,
+                [PARAM_DAY] = PARAM_UNUSED,
+                [PARAM_HOUR] = PARAM_UNUSED,
+                [PARAM_MINUTE] = PARAM_UNUSED,
+                [PARAM_SECOND] = PARAM_UNUSED,
+                [PARAM_PULSE] = PARAM_UNUSED,
+                [PARAM_VALUE] = PARAM_UNUSED,
+                [PARAM_COUNTER] = {.min = 0, .max = 65535, .max_step = 0, .has_range = true},
+                [PARAM_LOW] = PARAM_UNUSED,
+                [PARAM_HIGH] = PARAM_UNUSED,
+                [PARAM_ACCEL] = PARAM_UNUSED,
+                [PARAM_POS] = PARAM_UNUSED,
+                [PARAM_MOVE] = PARAM_UNUSED,
+                [PARAM_RUN] = PARAM_UNUSED,
+                [PARAM_HOME] = PARAM_UNUSED,
+                [PARAM_ORIGIN] = PARAM_UNUSED,
+                [PARAM_LEVEL] = PARAM_UNUSED,
+                [PARAM_LINE1] = PARAM_UNUSED,
+                [PARAM_LINE2] = PARAM_UNUSED,
+                [PARAM_ADD] = PARAM_UNUSED,
+                [PARAM_STEP] = PARAM_UNUSED,
+                [PARAM_INSERT] = PARAM_UNUSED,
+                [PARAM_DELETE] = PARAM_UNUSED,
+                [PARAM_CYCLES] = PARAM_UNUSED,
+                [PARAM_SSID] = PARAM_UNUSED,
+                [PARAM_PASS] = PARAM_UNUSED,
+                [PARAM_INPUT] = PARAM_UNUSED,
+                [PARAM_TARGET] = PARAM_UNUSED,
+                [PARAM_TARE] = {.min = 1, .max = 1, .max_step = 0, .has_range = true},
+                [PARAM_RSHORT] = PARAM_UNUSED,
+                [PARAM_ROVER] = PARAM_UNUSED,
+                [PARAM_BAGSD] = PARAM_UNUSED,
+                [PARAM_ACCEPT] = PARAM_UNUSED,
+                [PARAM_DOUBLE] = PARAM_UNUSED,
+                [PARAM_CAL] = PARAM_UNUSED,
+                [PARAM_FACTOR] = PARAM_UNUSED,
+                [PARAM_RAW] = PARAM_UNUSED,
+                [PARAM_VERIFY] = {.min = 0, .max = 10000, .max_step = 10, .has_range = true},
+                [PARAM_VBOOST] = {.min = 1, .max = 1000, .max_step = 1, .has_range = true},
+                [PARAM_VSPAN] = {.min = 0, .max = 10000, .max_step = 10, .has_range = true},
+                [PARAM_KREAL] = {.min = 0, .max = 2000, .max_step = 1, .has_range = true}},
+            .id_range = {.min = 0, .max = 0, .has_range = true}},
 };
 
 const DomainCapabilities *

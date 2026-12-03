@@ -65,7 +65,7 @@ se escribe directamente con `SAVE`, y el reloj lo mantiene el RTC.
 **En FAULT y E-STOP** solo se aceptan: `GET`, `STOP`, `RESET`, `HELP`,
 `FACTORY` y los dominios que no mueven nada: `SENSOR`, `CLOCK`, `CONSOLE`,
 `SPLASH`, `RECIPE` (editar; arrancar exige IDLE), `WIFI`, `COUNTER`, `SCALE`,
-`SAMPLE`, `LOG` y el menú.
+`SAMPLE`, `PACK`, `LOG` y el menú.
 Lo demás responde `[ERR] Blocked in <estado>: send RESET`.
 
 **Paro seguro**: `STOP`, FAULT y E-STOP apagan todas las salidas y abortan la
@@ -89,7 +89,7 @@ receta en curso.
 `FACTORY` pide confirmación: hay que repetir el mismo comando antes de 10 s.
 No se acepta en RUNNING (enviar `STOP` antes). Dominios con configuración
 guardada: `CUSTOM`, `OUT`, `SENSOR`, `CONSOLE`, `SPLASH`, `RECIPE`
-(las 4 recetas), `WIFI`, `COUNTER`, `SAMPLE`, `SCALE`.
+(las 4 recetas), `WIFI`, `COUNTER`, `SAMPLE`, `SCALE`, `PACK`.
 
 ---
 
@@ -243,13 +243,59 @@ certeza sin repetir la muestra. Los márgenes deben cumplir
 opciones; la pantalla del muestreo aparece al iniciarlo y se queda con el
 resultado hasta pulsar una tecla.
 
+### PACK: conteo de paquetes, id 0
+
+Cuenta cada paquete por su peso con el modelo del **último muestreo
+terminado**: su objetivo y sus riesgos (`SET SAMPLE 0 TARGET ...`, también si
+se cambian durante el conteo). Sin pedal: cada lectura estable se evalúa sola.
+
+1. **Iniciar conteo** (`START PACK 0`).
+2. Bolsa vacía en la bandeja y **pulsar** para tarar (`SET PACK 0 TARE 1`).
+3. Poner el paquete lleno. La pantalla muestra el resultado y suena una señal:
+
+| Resultado | Pantalla | Señal |
+|---|---|---|
+| Conforme | `**** CONFORME ****` | dos pitidos agudos |
+| Faltan / sobran | `FALTAN 2` / `SOBRAN 1` | un pitido grave largo |
+| Dudoso | `DUDOSO: revisar` (cantidad probable, pero se supera un riesgo) | tres pitidos |
+| No válido | `PESO NO VALIDO` (fuera de capacidad o sin modelo) | un pitido muy grave |
+
+4. Corregir **con el paquete en la balanza**: cada lectura estable que cambia
+   media pieza o más es una nueva pesada del mismo paquete.
+5. Retirar el paquete: queda cerrado. Si toca verificarlo (al azar, 1 de cada
+   `VERIFY`), la pantalla pide **contarlo a mano**: girar hasta el número
+   contado y pulsar (`SET PACK 0 KREAL <n>`). Si no coincide con el calculado,
+   suena una alarma y durante `VSPAN` paquetes se verifica 1 de cada `VBOOST`.
+
+Pulsar durante el conteo abre el menú (**Conteo > Terminar conteo**). Un
+muestreo nuevo para el conteo.
+
+| Parámetro | Rango | Efecto |
+|---|---|---|
+| `TARE` | 1 | Tara con la bolsa vacía (sin paquete en la bandeja) |
+| `KREAL` | 0..2000 | Piezas contadas a mano del paquete que se verifica |
+| `VERIFY` | 0..10000 | Verificar 1 de cada N paquetes (0 = nunca; 100 de fábrica) |
+| `VBOOST` | 1..1000 | Tras un fallo, 1 de cada N (5) |
+| `VSPAN` | 0..10000 | Paquetes con la verificación reforzada (50) |
+| `STATE` | solo lectura | 0 parado, 1 esperando bolsa, 2 sin paquete, 3 paquete en la bandeja, 4 verificando |
+| `COUNT` | solo lectura | Paquetes cerrados |
+
+| Comando | Efecto |
+|---|---|
+| `START PACK 0` / `STOP PACK 0` | Empezar / terminar (con resumen) |
+| `GET PACK 0` | Estado, última pesada (cantidad, veredicto, probabilidades) y resumen |
+| `SAVE PACK 0` | Guarda `VERIFY`, `VBOOST` y `VSPAN` |
+
+Cada pesada queda en la tabla de paquetes del registro de campo (`LOG 2`),
+con el conteo manual cuando se verificó.
+
 ### LOG: registro de campo, id 0..2
 
 Cada muestreo queda registrado en la flash (LittleFS) para analizar después el
 método con datos reales. Hay tres tablas: **0** sesiones (una fila por muestreo,
 al terminarlo o abandonarlo), **1** piezas (una fila por cada salto, incluidos
-los descartados y las retiradas) y **2** paquetes (para el modo conteo,
-todavía vacía).
+los descartados y las retiradas) y **2** paquetes (una fila por pesada del
+conteo de paquetes, con el conteo manual si se verificó).
 
 Se descargan como CSV desde el dashboard web, sección **Datos de campo**, o
 directamente en `http://<IP>/datos/sesiones.csv`, `/datos/piezas.csv` y

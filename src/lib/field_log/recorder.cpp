@@ -170,6 +170,29 @@ bool FieldRecorder::end(const weigh::SamplingSession &s, uint32_t now_ms, uint32
     return sessions_.append(&r);
 }
 
+bool FieldRecorder::package(const weigh::Weighing &w, uint32_t epoch)
+{
+    if (session_ == 0)
+        return false;
+    static_assert(static_cast<int>(weigh::Verdict::INVALIDO) == static_cast<int>(PackageResult::INVALID),
+                  "Verdict y PackageResult en el mismo orden");
+    PackageRecord r;
+    memset(&r, 0, sizeof(r));
+    r.session = session_;
+    r.package = w.package;
+    r.attempt = w.attempt;
+    r.result = static_cast<uint8_t>(w.result.verdict);
+    r.epoch = epoch;
+    r.net_cg = to_cg(w.net_g);
+    r.k_calc = w.result.k_hat > 0 ? clamp_u16(w.result.k_hat) : 0;
+    r.p_k_bp = clamp_u16(w.result.p_k_hat * 10000.0);
+    r.p_short_ppm = to_ppm(w.result.p_short);
+    r.p_over_ppm = to_ppm(w.result.p_over);
+    r.k_real = w.k_real == weigh::K_REAL_UNKNOWN ? K_REAL_NONE : w.k_real;
+    r.settle_ms = w.settle_ms;
+    return packages_.append(&r);
+}
+
 RotatingLog &FieldRecorder::log(Table table)
 {
     switch (table)

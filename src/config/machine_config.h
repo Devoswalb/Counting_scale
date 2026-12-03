@@ -19,6 +19,7 @@
 #define CONFIG_VER_COUNTER 1
 #define CONFIG_VER_SAMPLE 2 // v2: márgenes de las preguntas del muestreo
 #define CONFIG_VER_SCALE 2 // v2: cal_id
+#define CONFIG_VER_PACK 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -108,6 +109,14 @@ typedef struct
     uint16_t cal_id;     // sube con cada calibración (CAL o FACTOR); va en el registro de campo
 } ScaleConfig;
 
+// Conteo de paquetes: verificación manual al azar (docs/estrategia.md, 6.4).
+typedef struct
+{
+    uint16_t verify_every; // 1 de cada N paquetes (0 = sin verificación)
+    uint16_t boost_every;  // tras un fallo, 1 de cada N...
+    uint16_t boost_span;   // ...durante estos paquetes
+} PackConfig;
+
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
@@ -120,6 +129,7 @@ typedef struct
     CounterConfig counter;                     // entradas de los contadores
     SampleConfig sample;                       // objetivo y riesgos del conteo por peso
     ScaleConfig scale;                         // calibración de la balanza
+    PackConfig pack;                           // verificación del conteo de paquetes
 } MachineConfig;
 
 // Valores por defecto de toda la configuración o de una sección.
@@ -134,3 +144,4 @@ void config_defaults_wifi(MachineConfig *cfg);
 void config_defaults_counter(MachineConfig *cfg);
 void config_defaults_sample(MachineConfig *cfg);
 void config_defaults_scale(MachineConfig *cfg);
+void config_defaults_pack(MachineConfig *cfg);

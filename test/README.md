@@ -72,8 +72,12 @@ Cobertura actual:
   sobre un sistema de archivos en memoria (rotación, aviso de casi llena,
   registro a medias tras un corte), filas de sesión y de pieza a partir de un
   muestreo real, número de sesión tras reiniciar y tras borrar, y CSV (filas,
-  fechas, decimales, columnas, envío a trozos). LittleFS y la descarga web se
-  prueban en el equipo.
+  fechas, decimales, columnas, envío a trozos) y filas de paquete. LittleFS y
+  la descarga web se prueban en el equipo.
+- Conteo de paquetes (en `test_weigh_core`): espera de la bolsa, conforme,
+  faltan y sobran, correcciones encima de la balanza, cierre al retirar,
+  verificación (coincide, falla, refuerzo), frecuencias al azar, pesadas
+  entregadas al registro en su momento, parada y muestreo nuevo, y su pantalla.
 - WiFi: conexión, reintentos, pérdida de red, dominio WIFI (validación, la
   clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
   web se sustituyen por dobles.

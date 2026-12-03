@@ -83,6 +83,13 @@ void config_defaults_scale(MachineConfig *cfg)
     cfg->scale.cal_id = 0;
 }
 
+void config_defaults_pack(MachineConfig *cfg)
+{
+    cfg->pack.verify_every = 100; // acordado
+    cfg->pack.boost_every = 5;
+    cfg->pack.boost_span = 50;
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -97,4 +104,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_counter(cfg);
     config_defaults_sample(cfg);
     config_defaults_scale(cfg);
+    config_defaults_pack(cfg);
 }

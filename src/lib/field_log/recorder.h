@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "lib/weigh_core/packer.h"
 #include "lib/weigh_core/sampler.h"
 #include "lib/weigh_core/session.h"
 #include "log_fs.h"
@@ -14,6 +15,7 @@
 //   begin()  al empezar un muestreo: nuevo número de sesión
 //   piece()  en cada salto (incluidos los rechazados y las retiradas)
 //   end()    al terminar o abandonar el muestreo: fila de la sesión
+//   package() cada pesada del conteo de paquetes (sesión: la del último muestreo)
 //
 // El número de sesión sigue tras reiniciar y tras borrar las tablas: el último
 // se guarda aparte, en un archivo que no se borra.
@@ -54,6 +56,9 @@ public:
     bool piece(PieceState state, float weight_g, uint16_t settle_ms, uint32_t now_ms);
     bool end(const weigh::SamplingSession &s, uint32_t now_ms, uint32_t epoch, const SessionContext &ctx,
              bool abandoned);
+
+    // Necesita un muestreo empezado desde el arranque (su número de sesión).
+    bool package(const weigh::Weighing &w, uint32_t epoch);
 
     RotatingLog &log(Table table);
     bool clear(Table table);

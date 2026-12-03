@@ -22,7 +22,8 @@ constexpr int32_t SIM_ZERO_COUNTS = 50000;   // bandeja vacía ≠ 0 cuentas, co
 weigh::StabilityDetector detector;
 weigh::ScaleCalibration cal;
 bool calibrated = false;
-ScaleStableListener listener = nullptr;
+constexpr int MAX_LISTENERS = 3;
+ScaleStableListener listeners[MAX_LISTENERS] = {};
 
 ScaleSource source = SCALE_DETECTING;
 ScaleError error = SCALE_ERR_NONE;
@@ -181,8 +182,9 @@ void scale_update(void)
         power_on_zero(detector.stable_value() + tare_g);
         return;
     }
-    if (listener)
-        listener(detector.stable_value());
+    for (ScaleStableListener l : listeners)
+        if (l)
+            l(detector.stable_value());
 }
 
 void scale_tare(void)
@@ -287,9 +289,19 @@ bool scale_is_calibrated(void)
     return calibrated;
 }
 
-void scale_set_stable_listener(ScaleStableListener l)
+bool scale_add_stable_listener(ScaleStableListener l)
 {
-    listener = l;
+    for (ScaleStableListener &slot : listeners)
+    {
+        if (slot == l)
+            return true;
+        if (!slot)
+        {
+            slot = l;
+            return true;
+        }
+    }
+    return false;
 }
 
 bool scale_sim_add_mg(int32_t mg)

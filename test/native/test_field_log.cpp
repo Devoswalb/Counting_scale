@@ -171,6 +171,28 @@ static void test_recorder()
           "fila de pieza");
     check(rec.log(Table::PIECES).read(1, &p) && p.i == 2 && p.weight_cg == -1200, "retirada: peso negativo");
 
+    // Pesadas del conteo de paquetes: con la sesión del último muestreo.
+    weigh::Weighing w;
+    w.package = 4;
+    w.attempt = 2;
+    w.net_g = 359.87f;
+    w.result = s.model().evaluate(359.87, 30, s.config().risks);
+    w.settle_ms = 610;
+    w.k_real = 30;
+    check(rec.package(w, 1764756100u), "pesada registrada");
+    PackageRecord k;
+    check(rec.log(Table::PACKAGES).read_last(&k) && k.session == 1 && k.package == 4 && k.attempt == 2 &&
+              k.net_cg == 35987 && k.k_calc == w.result.k_hat && k.k_real == 30 && k.settle_ms == 610 &&
+              k.result == static_cast<uint8_t>(w.result.verdict) && k.epoch == 1764756100u,
+          "fila de paquete");
+    w.k_real = weigh::K_REAL_UNKNOWN;
+    rec.package(w, 0);
+    rec.log(Table::PACKAGES).read_last(&k);
+    check(k.k_real == K_REAL_NONE, "sin verificación: k_real vacío");
+    FieldRecorder fresh(&fs);
+    fresh.init();
+    check(!fresh.package(w, 0), "sin muestreo desde el arranque no hay sesión para el paquete");
+
     // Abandonada.
     rec.begin(70000, 0);
     weigh::SamplingSession s2;

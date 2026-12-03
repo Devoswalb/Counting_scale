@@ -55,6 +55,8 @@ src/
 │   ├── domain_log.h
 │   ├── domain_output.cpp
 │   ├── domain_output.h
+│   ├── domain_pack.cpp
+│   ├── domain_pack.h
 │   ├── domain_recipe.cpp
 │   ├── domain_recipe.h
 │   ├── domain_sample.cpp
@@ -149,6 +151,8 @@ src/
 │       ├── calibration.h
 │       ├── count_model.cpp
 │       ├── count_model.h
+│       ├── packer.cpp
+│       ├── packer.h
 │       ├── sample_stats.cpp
 │       ├── sample_stats.h
 │       ├── sampler.cpp
@@ -192,6 +196,9 @@ src/
 │   ├── output/
 │   │   ├── output.cpp
 │   │   └── output.h
+│   ├── packing/
+│   │   ├── packing.cpp
+│   │   └── packing.h
 │   ├── persistence/
 │   │   ├── legacy_config.h
 │   │   ├── persistence.cpp
@@ -225,6 +232,8 @@ src/
 │       ├── menu_table.cpp
 │       ├── menu_table.h
 │       ├── menu_types.h
+│       ├── packing_screen.cpp
+│       ├── packing_screen.h
 │       ├── sampling_screen.cpp
 │       ├── sampling_screen.h
 │       ├── splash.cpp

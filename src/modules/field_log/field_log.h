@@ -27,5 +27,8 @@ void field_log_event(weigh::SampleEvent event, float weight_g);
 // `settle_ms`: el de la lectura que provocó la pregunta.
 void field_log_resolved(weigh::SampleEvent kind, weigh::Decision decision, float weight_g, uint16_t settle_ms);
 
+// Una pesada del conteo de paquetes (con la sesión del último muestreo).
+void field_log_package(const weigh::Weighing &w);
+
 // nullptr si no hay registro.
 flog::FieldRecorder *field_log_recorder(void);

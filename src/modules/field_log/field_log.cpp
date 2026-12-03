@@ -143,6 +143,17 @@ void field_log_resolved(weigh::SampleEvent kind, weigh::Decision decision, float
         write_failed();
 }
 
+void field_log_package(const weigh::Weighing &w)
+{
+    if (!ready)
+        return;
+    if (!recorder.package(w, clock_epoch()))
+        write_failed();
+    else if (w.attempt == 1 && recorder.log(flog::Table::PACKAGES).near_loss() &&
+             w.package % 50 == 1) // no avisar en cada paquete
+        warn_near_loss(flog::Table::PACKAGES);
+}
+
 flog::FieldRecorder *field_log_recorder(void)
 {
     return ready ? &recorder : nullptr;

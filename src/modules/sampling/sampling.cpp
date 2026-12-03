@@ -4,6 +4,7 @@
 #include "drivers/buzzer/buzzer.h"
 #include "modules/console/console.h"
 #include "modules/field_log/field_log.h"
+#include "modules/packing/packing.h"
 #include "modules/persistence/persistence.h"
 #include "modules/scale/scale.h"
 
@@ -78,7 +79,7 @@ void on_stable(float grams)
 void sampling_init(void)
 {
     sampling_apply_config();
-    scale_set_stable_listener(on_stable);
+    scale_add_stable_listener(on_stable);
 }
 
 void sampling_apply_config(void)
@@ -108,6 +109,7 @@ static void close_log(bool abandoned)
 
 bool sampling_start(void)
 {
+    packing_stop(); // el conteo usa el muestreo anterior: se para
     close_log(true);
     session.start(scale_is_stable(), scale_stable_g());
     field_log_session_begin();
@@ -133,6 +135,7 @@ FinishResult sampling_finish(void)
 
 void sampling_cancel(void)
 {
+    packing_stop();
     close_log(true);
     session.cancel();
     acknowledged = true;

@@ -281,9 +281,24 @@ los datos de la fase 2.
 | Balanza | Pesar y tarar. Sustituye a una gramera de precisión. |
 | Calibración | Factor de escala con la pesa de 200 g y prueba de linealidad guiada. |
 | Muestreo | Piezas de una en una, certeza en vivo y fin desde el menú. Incluye la muestra de bolsas opcional. |
-| Conteo de paquetes | Cantidad calculada, certeza, peso, señal de conforme y avisos. |
+| Conteo de paquetes | Cantidad calculada, certeza, peso, señal de conforme y avisos. **Implementado** (2026-12-03), ver abajo. |
 | Verificación | Dentro del conteo: cada cierto número de paquetes, el equipo pide al operario el **conteo manual** del paquete y lo registra. Genera los datos que validan el método (sección 6.4). |
 | Conteo por saltos | Respaldo (sección 3.4). Solo si la fase 3 lo justifica. |
+
+### 5.1 Conteo de paquetes (implementado)
+
+- Usa el modelo del último muestreo terminado, con su objetivo y sus riesgos.
+- La bolsa vacía se tara una vez al empezar.
+- **Sin pedal**: un paquete está en la bandeja cuando la lectura supera media
+  pieza (`μ̂/2`). Cada lectura estable se evalúa sola.
+- **Correcciones con el paquete encima**: una lectura estable que se aparta
+  `μ̂/2` o más de la anterior es una nueva pesada (`intento` + 1) del mismo
+  paquete. Retirar el paquete lo cierra.
+- **Verificación al cerrar** el paquete, al azar (sección 6.4). Se pide en todos
+  los veredictos, también en los conformes. Si el conteo manual no coincide con
+  `k̂`: alarma, registro y frecuencia reforzada.
+- Cada pesada se registra cuando ya no puede cambiar (al llegar la siguiente, al
+  cerrar o con el conteo manual).
 
 ## 6. Registro de datos de campo
 
@@ -304,9 +319,7 @@ se puede comprobar que el modelo es coherente consigo mismo, no que acierta.
 ### 6.2 Tablas propuestas
 
 Son tres tablas relacionadas por `sesion`. Una sesión es un muestreo más los
-paquetes contados con él. **Implementadas** las de sesiones y piezas
-(2026-12-03); la de paquetes tiene su formato y su descarga, y se llenará con el
-modo conteo.
+paquetes contados con él. **Implementadas** las tres (2026-12-03).
 
 **`sesiones`**: una fila por muestreo.
 
@@ -392,7 +405,8 @@ paquete y la proporción de paquetes corregidos.
 ### 6.4 Verificaciones periódicas
 
 - El equipo pide al operario que cuente a mano **uno de cada N paquetes**. N es
-  un parámetro del menú; por ejemplo, 100.
+  un parámetro del menú (100 de fábrica). **Implementado** (2026-12-03): tras un
+  fallo, 1 de cada 5 durante 50 paquetes (los dos, parámetros del menú).
 - Propuesta: elegir el paquete **al azar**, con una media de 1 de cada N, y no
   siempre el número 100, 200, etc. Así el operario no sabe de antemano cuál se
   va a revisar y no llena ese con más cuidado.

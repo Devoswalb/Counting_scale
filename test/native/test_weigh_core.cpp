@@ -8,6 +8,9 @@
 #include "drivers/hx711/hx711_protocol.h"
 #include "lib/weigh_core/calibration.h"
 #include "lib/weigh_core/count_model.h"
+#include "lib/weigh_core/packer.h"
+#include "modules/ui/packing_screen.h"
+#include <vector>
 #include "lib/weigh_core/sample_stats.h"
 #include "lib/weigh_core/sampler.h"
 #include "lib/weigh_core/session.h"
@@ -628,6 +631,177 @@ static void test_stability_rates()
     check(became_default < 0, "10/s con el ajuste de 80/s: nunca estable (por eso se mide el ritmo)");
 }
 
+// --- Conteo de paquetes ----------------------------------------------------------
+
+static std::vector<Weighing> sunk;
+static void sink_weighing(const Weighing &w, void *) { sunk.push_back(w); }
+
+// Muestreo terminado de 40 piezas de 12 g (CV ~1,7 %), objetivo 30.
+static void finished_session(SamplingSession &s)
+{
+    rng_seed(2024);
+    s.start(true, 0.0f);
+    double load = 0.0;
+    place(s, load, 40, 12.0, 0.2);
+    s.finish();
+}
+
+static void test_packer()
+{
+    SamplingSession s;
+    PackCounter p;
+    sunk.clear();
+    p.set_sink(sink_weighing, nullptr);
+    VerifyConfig never;
+    never.every = 0;
+    p.set_verify(never);
+
+    check(!p.start(nullptr) && !p.start(&s), "sin muestreo terminado no se cuenta");
+    finished_session(s);
+    check(s.state() == SessionState::DONE && p.start(&s) && p.state() == PackState::WAIT_BAG, "empieza esperando la bolsa");
+    check(p.on_stable(360.0f, 0) == PackEvent::NONE, "sin tarar la bolsa no se evalúa");
+    p.bag_tared();
+    check(p.state() == PackState::EMPTY && p.on_stable(0.2f, 0) == PackEvent::NONE, "bolsa tarada, bandeja vacía");
+
+    // Paquete 1: conforme a la primera.
+    check(p.on_stable(360.1f, 450) == PackEvent::WEIGHED && p.state() == PackState::LOADED, "paquete 1 pesado");
+    check(p.last().package == 1 && p.last().attempt == 1 && p.last().result.verdict == Verdict::CONFORME &&
+              p.last().result.k_hat == 30 && p.last().settle_ms == 450,
+          "30 piezas: CONFORME");
+    check(p.on_stable(360.2f, 0) == PackEvent::NONE && sunk.empty(), "misma pesada; nada registrado todavía");
+    check(p.on_stable(-1.5f, 0) == PackEvent::CLOSED && p.state() == PackState::EMPTY, "retirado: cerrado");
+    check(sunk.size() == 1 && sunk[0].package == 1 && sunk[0].k_real == K_REAL_UNKNOWN, "pesada registrada al cerrar");
+
+    // Paquete 2: faltan 2, se corrige encima de la balanza.
+    p.on_stable(336.0f, 0);
+    check(p.last().package == 2 && p.last().result.verdict == Verdict::FALTAN && p.last().result.correction == 2,
+          "28 piezas: FALTAN 2");
+    check(p.on_stable(359.9f, 0) == PackEvent::WEIGHED && p.last().attempt == 2 &&
+              p.last().result.verdict == Verdict::CONFORME,
+          "corregido: 2.ª pesada CONFORME");
+    check(sunk.size() == 2 && sunk[1].attempt == 1 && sunk[1].result.verdict == Verdict::FALTAN,
+          "la 1.ª pesada se registra al llegar la 2.ª");
+    p.on_stable(0.0f, 0);
+
+    // Paquete 3: sobra 1.
+    p.on_stable(372.0f, 0);
+    check(p.last().result.verdict == Verdict::SOBRAN && p.last().result.correction == -1, "31 piezas: SOBRAN 1");
+    p.on_stable(0.0f, 0);
+    check(p.stats().packages == 3 && p.stats().conform == 2 && p.stats().extra == 1 && p.stats().corrected == 1,
+          "resumen: 3 paquetes, 2 conformes, 1 corregido");
+
+    // Verificación pedida, conteo que coincide.
+    VerifyConfig always;
+    always.every = 1;
+    always.boost_every = 1;
+    always.boost_span = 3;
+    p.set_verify(always);
+    p.on_stable(360.0f, 0);
+    check(p.on_stable(0.0f, 0) == PackEvent::VERIFY_REQUEST && p.state() == PackState::VERIFY, "toca verificar");
+    const size_t before = sunk.size();
+    check(p.on_stable(360.0f, 0) == PackEvent::NONE && sunk.size() == before, "verificando: se ignoran lecturas");
+    check(p.submit_k_real(30) == PackEvent::VERIFY_OK && p.state() == PackState::EMPTY, "conteo manual coincide");
+    check(sunk.size() == before + 1 && sunk.back().k_real == 30, "la pesada se registra con k_real");
+    check(p.submit_k_real(30) == PackEvent::NONE, "sin verificación pendiente");
+
+    // Fallo: refuerzo durante 3 paquetes.
+    p.on_stable(360.0f, 0);
+    p.on_stable(0.0f, 0);
+    check(p.submit_k_real(29) == PackEvent::VERIFY_MISMATCH && p.stats().mismatches == 1 && p.boost_left() == 3,
+          "conteo distinto: fallo y refuerzo");
+
+    // Frecuencias al azar: 1 de cada 10, y 1 de cada 2 tras un fallo.
+    VerifyConfig ten;
+    ten.every = 10;
+    ten.boost_every = 2;
+    ten.boost_span = 400;
+    p.set_verify(always);
+    while (p.boost_left() > 0) // agotar el refuerzo anterior
+    {
+        p.on_stable(360.0f, 0);
+        p.on_stable(0.0f, 0);
+        p.submit_k_real(30);
+    }
+    p.set_verify(ten);
+    p.seed(12345);
+    while (p.boost_left() == 0) // provocar un fallo: empiezan 400 paquetes de refuerzo
+    {
+        p.on_stable(360.0f, 0);
+        if (p.on_stable(0.0f, 0) == PackEvent::VERIFY_REQUEST)
+            p.submit_k_real(29);
+    }
+    int asked = 0, asked_boost = 0;
+    for (int i = 0; i < 2000; i++)
+    {
+        const bool boosted = p.boost_left() > 0;
+        p.on_stable(360.0f, 0);
+        if (p.on_stable(0.0f, 0) == PackEvent::VERIFY_REQUEST)
+        {
+            (boosted ? asked_boost : asked)++;
+            p.submit_k_real(30);
+        }
+    }
+    check(asked_boost > 150 && asked_boost < 250, "refuerzo: ~1 de cada 2 durante 400 paquetes");
+    check(asked > 120 && asked < 200, "después: ~1 de cada 10");
+
+    // Parar con un paquete encima entrega su pesada.
+    p.set_verify(never);
+    p.on_stable(348.0f, 0);
+    const size_t n = sunk.size();
+    p.stop();
+    check(p.state() == PackState::IDLE && sunk.size() == n + 1, "parar con paquete: pesada registrada");
+
+    // Un muestreo nuevo para el conteo.
+    p.start(&s);
+    p.bag_tared();
+    s.start(true, 0.0f);
+    check(p.on_stable(360.0f, 0) == PackEvent::SESSION_LOST && p.state() == PackState::IDLE,
+          "muestreo nuevo: el conteo se para");
+}
+
+static void test_packing_screen()
+{
+    char l[SAMPLING_SCREEN_LINES][SAMPLING_SCREEN_WIDTH + 1];
+    SamplingSession s;
+    finished_session(s);
+    PackCounter p;
+    VerifyConfig v;
+    p.set_verify(v);
+    packing_screen_format(p, 0, l);
+    check(strcmp(l[0], "Conteo") == 0 && strcmp(l[1], "Detenido") == 0, "pantalla parada");
+    p.start(&s);
+    packing_screen_format(p, 0, l);
+    check(strcmp(l[0], "Conteo obj 30") == 0 && strcmp(l[1], "Ponga bolsa vacia") == 0 &&
+              strcmp(l[2], "Pulsar: tarar") == 0,
+          "pantalla de la bolsa");
+    p.bag_tared();
+    packing_screen_format(p, 0, l);
+    check(strcmp(l[0], "Paq 1 Obj 30") == 0 && strcmp(l[1], "Ponga el paquete") == 0 &&
+              strcmp(l[2], "C0 F0 S0 D0") == 0 && strcmp(l[3], "Verif 1/100") == 0,
+          "pantalla sin paquete");
+    p.on_stable(360.0f, 0);
+    packing_screen_format(p, 0, l);
+    check(strcmp(l[0], "Paq 1/1 Obj 30") == 0 && strcmp(l[1], "**** CONFORME ****") == 0 &&
+              strncmp(l[2], "30 pz  ", 7) == 0 && strcmp(l[3], "360.0 g") == 0,
+          "pantalla conforme");
+    p.on_stable(336.0f, 0);
+    packing_screen_format(p, 0, l);
+    check(strcmp(l[0], "Paq 1/2 Obj 30") == 0 && strcmp(l[1], "FALTAN 2") == 0, "pantalla faltan");
+    p.on_stable(2500.0f, 0);
+    packing_screen_format(p, 0, l);
+    check(strcmp(l[1], "PESO NO VALIDO") == 0 && strcmp(l[2], "Revise el paquete") == 0, "pantalla fuera de capacidad");
+
+    VerifyConfig always;
+    always.every = 1;
+    p.set_verify(always);
+    p.on_stable(0.0f, 0);
+    packing_screen_format(p, 31, l);
+    check(strcmp(l[0], "VERIFICAR paq 1") == 0 && strcmp(l[2], "Piezas: 31") == 0 && fits(l), "pantalla de verificación");
+    p.submit_k_real(29);
+    packing_screen_format(p, 0, l);
+    check(strcmp(l[3], "Verif 1/5 (fallo)") == 0, "tras un fallo se ve el refuerzo");
+}
+
 int main(int, char **)
 {
     test_normal();
@@ -645,6 +819,8 @@ int main(int, char **)
     test_hx711_protocol();
     test_calibration();
     test_stability_rates();
+    test_packer();
+    test_packing_screen();
     printf("%u comprobaciones, %u fallos (weigh)\n", checks, failures);
     return failures || checks == 0 ? 1 : 0;
 }

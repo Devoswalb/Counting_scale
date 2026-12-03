@@ -1,7 +1,7 @@
 #include "names.h"
 
 static const char *const DOMAIN_NAMES[] = {
-    "UNKNOWN", "MOTOR", "SENSOR", "CUSTOM", "MENU", "SYSTEM", "CLOCK", "OUT", "CONSOLE", "SPLASH", "RECIPE", "WIFI", "COUNTER", "SCALE", "SAMPLE", "LOG"};
+    "UNKNOWN", "MOTOR", "SENSOR", "CUSTOM", "MENU", "SYSTEM", "CLOCK", "OUT", "CONSOLE", "SPLASH", "RECIPE", "WIFI", "COUNTER", "SCALE", "SAMPLE", "LOG", "PACK"};
 
 static const char *const PARAM_NAMES[] = {
     "UNKNOWN", "STATE", "SPEED", "DUTY", "TIME",
@@ -13,7 +13,8 @@ static const char *const PARAM_NAMES[] = {
     "SSID", "PASS",
     "INPUT",
     "TARGET", "TARE", "RSHORT", "ROVER", "BAGSD", "ACCEPT",
-    "DOUBLE", "CAL", "FACTOR", "RAW"};
+    "DOUBLE", "CAL", "FACTOR", "RAW",
+    "VERIFY", "VBOOST", "VSPAN", "KREAL"};
 
 static_assert(sizeof(DOMAIN_NAMES) / sizeof(DOMAIN_NAMES[0]) == DOMAIN_COUNT,
               "DOMAIN_NAMES debe tener un nombre por cada DomainType");

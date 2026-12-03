@@ -8,8 +8,13 @@ reutiliza de la base y el plan de trabajo.
 
 ## 1. Objetivo
 
-Armar paquetes de **30 y 50 unidades** de un producto cortado a mano con piezas
-de **9 a 11 g** (estimación; ver la sección 6), con estas condiciones:
+> **Nota (2026-12-02):** la cantidad objetivo y el peso de las piezas son libres,
+> dentro de la capacidad de 2000 g de la célula. Las cifras de piezas y paquetes
+> de las secciones 2 y 3 son solo ejemplos del razonamiento original. El método
+> vigente está en [estrategia.md](estrategia.md).
+
+Armar paquetes de una cantidad de unidades que fija el usuario, con un producto
+cortado a mano, con estas condiciones:
 
 - **Nunca entregar un paquete con menos unidades** de las indicadas.
 - **No regalar unidades**: el recuento debe ser exacto, no "por si acaso".

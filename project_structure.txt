@@ -119,11 +119,20 @@ src/
 │   ├── interface_hmi/
 │   │   ├── accel_input.cpp
 │   │   └── accel_input.h
-│   └── utils/
-│       ├── interpreter.cpp
-│       ├── interpreter.h
-│       ├── utils.cpp
-│       └── utils.h
+│   ├── utils/
+│   │   ├── interpreter.cpp
+│   │   ├── interpreter.h
+│   │   ├── utils.cpp
+│   │   └── utils.h
+│   └── weigh_core/
+│       ├── count_model.cpp
+│       ├── count_model.h
+│       ├── sample_stats.cpp
+│       ├── sample_stats.h
+│       ├── sampler.cpp
+│       ├── sampler.h
+│       ├── stability.cpp
+│       └── stability.h
 ├── modules/
 │   ├── clock/
 │   │   ├── clock.cpp

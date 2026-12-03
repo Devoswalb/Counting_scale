@@ -10,12 +10,13 @@ El ejecutor utiliza un compilador instalado: g++, clang++ o Visual C++ Build Too
 (detectado mediante vswhere en Windows). No descarga dependencias ni necesita una
 placa. Los ejecutables y objetos quedan en `.pio/tests/native/`.
 
-Se compilan tres ejecutables: `test_base` (lenguaje de comandos, FSM, LED de estado,
+Se compilan cuatro ejecutables: `test_base` (lenguaje de comandos, FSM, LED de estado,
 reloj, actuadores y sensores), `test_persistence` (configuración por
-secciones sobre una NVS simulada en memoria) y `test_console` (niveles de la
-consola, prompt y dominio CONSOLE). Pueden ejecutarse grupos concretos con
+secciones sobre una NVS simulada en memoria), `test_console` (niveles de la
+consola, prompt y dominio CONSOLE) y `test_weigh_core` (núcleo de cálculo de la
+balanza, sin dependencias). Pueden ejecutarse grupos concretos con
 `--group numbers`, `ids`, `led` (LED de estado), `input`, `fsm`, `clock`, `output`, `sensor`,
-`ui` (pantalla inicial), `recipe`, `wifi`, `counter`, `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
+`ui` (pantalla inicial), `recipe`, `wifi`, `counter`, `persistence`, `console` o `weigh`. Siempre se compilan los archivos de producción utilizados en las
 pruebas, sin mantener copias de su implementación.
 
 Cobertura actual:
@@ -51,6 +52,12 @@ Cobertura actual:
 - Consola por red: contraseña oculta y límite de intentos, tiempos máximos,
   edición de línea, filtrado de la negociación telnet y de las teclas, comandos
   con origen red, copia de la salida y contraseña en el dominio CONSOLE.
+- Núcleo de la balanza (`src/lib/weigh_core`): lectura estable (mesetas,
+  asentamiento, deriva), muestreo pieza a pieza (dobles, fuera de rango,
+  retiradas, vaciado de la bandeja), estadística y cota superior de σ, modelo
+  de conteo (cantidad, riesgos, veredicto, certeza para el objetivo, cantidad
+  máxima viable), una simulación de 20 000 paquetes y la cadena completa desde
+  lecturas en bruto.
 - WiFi: conexión, reintentos, pérdida de red, dominio WIFI (validación, la
   clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
   web se sustituyen por dobles.

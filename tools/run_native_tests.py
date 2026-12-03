@@ -72,6 +72,15 @@ CONSOLE_SOURCES = [
     ROOT / "src/lib/utils/utils.cpp",
 ]
 
+# Núcleo de cálculo de la balanza: C++ puro, sin Arduino ni dobles.
+WEIGH_SOURCES = [
+    ROOT / "test/native/test_weigh_core.cpp",
+    ROOT / "src/lib/weigh_core/stability.cpp",
+    ROOT / "src/lib/weigh_core/sample_stats.cpp",
+    ROOT / "src/lib/weigh_core/count_model.cpp",
+    ROOT / "src/lib/weigh_core/sampler.cpp",
+]
+
 BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "ui", "recipe", "wifi", "counter"]
 
 
@@ -128,7 +137,7 @@ def build(name, sources, toolchain):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", choices=["all"] + BASE_GROUPS + ["persistence", "console"], default="all")
+    parser.add_argument("--group", choices=["all"] + BASE_GROUPS + ["persistence", "console", "weigh"], default="all")
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
 
@@ -143,12 +152,14 @@ def main():
     print(f"Compilador: {toolchain[0]}", flush=True)
 
     suites = []
-    if args.group not in ("persistence", "console"):
+    if args.group not in ("persistence", "console", "weigh"):
         suites.append(("test_base", SOURCES, args.group))
     if args.group in ("all", "persistence"):
         suites.append(("test_persistence", PERSISTENCE_SOURCES, "all"))
     if args.group in ("all", "console"):
         suites.append(("test_console", CONSOLE_SOURCES, "all"))
+    if args.group in ("all", "weigh"):
+        suites.append(("test_weigh_core", WEIGH_SOURCES, "all"))
 
     result = 0
     for name, sources, group in suites:

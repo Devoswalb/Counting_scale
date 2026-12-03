@@ -1,0 +1,121 @@
+#pragma once
+
+#include <stdint.h>
+#include "config/actuators.h"
+#include "config/sensors.h"
+#include "config/motors.h"
+
+// La configuración se guarda por secciones, una clave de NVS cada una
+// (ver modules/persistence). Cada sección tiene su propia versión:
+// incrementar SOLO la de la sección cuyo formato cambie (tipo o significado
+// de un campo). Añadir o quitar filas al final de una tabla no requiere
+// cambiar la versión: se conservan las filas existentes.
+#define CONFIG_VER_CUSTOM 1
+#define CONFIG_VER_OUTPUT 1
+#define CONFIG_VER_SENSOR 1
+#define CONFIG_VER_MOTOR 1
+#define CONFIG_VER_CONSOLE 1
+#define CONFIG_VER_SPLASH 1
+#define CONFIG_VER_RECIPE 1
+#define CONFIG_VER_WIFI 1
+#define CONFIG_VER_COUNTER 1
+
+#define CONFIG_CUSTOM_SLOTS 10
+#define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
+#define CONFIG_OUTPUT_COUNT ACTUATOR_COUNT
+#define CONFIG_SENSOR_COUNT SENSOR_COUNT
+#define CONFIG_MOTOR_COUNT MOTOR_COUNT
+#define CONFIG_SPLASH_TEXT_LEN 21 // 20 caracteres (ancho de la LCD) + terminador
+#define CONFIG_RECIPE_COUNT 4
+#define CONFIG_RECIPE_STEPS 24
+#define CONFIG_RECIPE_STEP_LEN 41 // 40 caracteres + terminador
+#define CONFIG_WIFI_SSID_LEN 33   // 32 caracteres (estándar WiFi) + terminador
+#define CONFIG_WIFI_PASS_LEN 41   // 40 caracteres (límite de texto de un comando)
+#define CONFIG_COUNTER_COUNT 4
+#define CONFIG_CONSOLE_PASS_LEN 33 // 32 caracteres + terminador
+
+typedef char custom_type[CONFIG_CUSTOM_LEN];
+
+// Parámetros de arranque de un actuador.
+typedef struct
+{
+    uint16_t time_ms; // periodo de parpadeo (0..60000)
+    uint8_t duty;     // porcentaje encendido o nivel PWM (0..100)
+} OutputConfig;
+
+// Umbrales de un sensor analógico (sin uso en los digitales).
+typedef struct
+{
+    int32_t low;
+    int32_t high;
+} SensorConfig;
+
+// Parámetros de arranque de un motor paso a paso.
+typedef struct
+{
+    uint32_t speed;   // pasos/s
+    uint32_t accel;   // pasos/s²
+    int8_t home_dir;  // dirección del final de carrera (+1 / -1)
+} MotorConfig;
+
+// Consola.
+typedef struct
+{
+    uint8_t level; // ConsoleLevel
+    char net_pass[CONFIG_CONSOLE_PASS_LEN]; // consola por red; "" = desactivada (sin cifrar)
+} ConsoleConfig;
+
+// Pantalla inicial de la LCD.
+typedef struct
+{
+    char line1[CONFIG_SPLASH_TEXT_LEN];
+    char line2[CONFIG_SPLASH_TEXT_LEN];
+    uint16_t time_ms; // 0 = sin pantalla inicial
+} SplashConfig;
+
+// Receta: pasos de texto (comandos de consola o WAIT ...) y ciclos por ejecución.
+typedef struct
+{
+    uint8_t count;   // pasos en uso
+    uint16_t cycles; // 0 = sin fin
+    char steps[CONFIG_RECIPE_STEPS][CONFIG_RECIPE_STEP_LEN];
+} RecipeConfig;
+
+// Red WiFi. La clave se guarda en la NVS sin cifrar.
+typedef struct
+{
+    char ssid[CONFIG_WIFI_SSID_LEN];
+    char pass[CONFIG_WIFI_PASS_LEN];
+    uint8_t autostart; // 1 = conectar al arrancar
+} WifiConfig;
+
+// Contadores: solo la entrada asignada (la cuenta no se guarda).
+typedef struct
+{
+    int8_t input[CONFIG_COUNTER_COUNT]; // sensor, o -1 = ninguna
+} CounterConfig;
+
+typedef struct
+{
+    custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
+    OutputConfig out[CONFIG_OUTPUT_COUNT];     // valores con los que arranca cada actuador
+    SensorConfig sensor[CONFIG_SENSOR_COUNT];  // umbrales de cada sensor analógico
+    MotorConfig motor[CONFIG_MOTOR_COUNT];     // velocidad, aceleración y homing de cada motor
+    ConsoleConfig console;                     // nivel de mensajes
+    SplashConfig splash;                       // pantalla inicial
+    RecipeConfig recipe[CONFIG_RECIPE_COUNT];  // recetas (una sección de NVS cada una)
+    WifiConfig wifi;                           // red WiFi
+    CounterConfig counter;                     // entradas de los contadores
+} MachineConfig;
+
+// Valores por defecto de toda la configuración o de una sección.
+void machine_config_set_defaults(MachineConfig *cfg);
+void config_defaults_custom(MachineConfig *cfg);
+void config_defaults_output(MachineConfig *cfg);
+void config_defaults_sensor(MachineConfig *cfg);
+void config_defaults_motor(MachineConfig *cfg);
+void config_defaults_console(MachineConfig *cfg);
+void config_defaults_splash(MachineConfig *cfg);
+void config_defaults_recipe(MachineConfig *cfg, uint8_t index); // una receta vacía
+void config_defaults_wifi(MachineConfig *cfg);
+void config_defaults_counter(MachineConfig *cfg);

@@ -1,0 +1,20 @@
+[wokwi]
+version = 1
+firmware = ".pio/build/esp32dev/firmware.bin"
+elf = ".pio/build/esp32dev/firmware.elf"
+# Puerto serie de la simulación accesible desde fuera de VS Code (RFC2217):
+# PuTTY en modo Telnet a localhost:4000, o
+# pio device monitor -p rfc2217://localhost:4000 -b 115200
+rfc2217ServerPort = 4000
+
+# Dashboard web de la simulación en http://localhost:8180/ (red simulada
+# "Wokwi-GUEST", abierta: SET WIFI 0 SSID "Wokwi-GUEST", PASS "", START WIFI 0).
+[[net.forward]]
+from = "localhost:8180"
+to = "target:80"
+
+# Consola por red (telnet) de la simulación en localhost:2323 (requiere la WiFi
+# anterior y una contraseña: SET CONSOLE 0 PASS "...").
+[[net.forward]]
+from = "localhost:2323"
+to = "target:23"

@@ -1,0 +1,102 @@
+
+***** ESTRUCTURA *****
+
+app        → arranque y bucle: inicializa en orden y conecta todo (app_init / app_run)
+config     → pines, tablas de actuadores / sensores / motores y configuración guardable
+core       → núcleo: cola de eventos, FSM (estados, despacho, OK/ERR), modelo del
+             lenguaje (tipos, nombres, capacidades, validación) y HELP
+domains    → traducen eventos a llamadas de módulo; uno por dominio del lenguaje
+input      → generan eventos: consola serie (parser), encoder, teclado y el
+             ejecutor de recetas (input/recipe)
+modules    → funcionalidades: motor, sensor, output, clock, ui, console,
+             persistence, status_led, safety (E-STOP), system, net (WiFi,
+             dashboard web informativo y consola telnet con contraseña), counter (contadores asignables a entradas)
+drivers    → hardware: stepper, salidas, RTC, LCD 20x4 u OLED 128x64 (detección
+             automática, config/display.h), LED, buzzer, NVS, WiFi
+platform   → base: bus I2C y transporte serie
+lib        → utilidades genéricas: crc32, fecha y hora, aceleración del encoder
+
+Dependencias en un solo sentido: app → domains → modules → drivers → platform.
+El núcleo no llama a los módulos: los dominios se registran con DomainOps y la UI
+y el LED de estado se suscriben a la FSM (machine_add_state_listener,
+machine_set_command_listener). Del resto solo usa la consola y las constantes
+de rangos (config/ y cabeceras de módulos) en la tabla de capacidades.
+
+
+***** LENGUAJE DE COMANDOS *****
+
+    CMD DOMAIN id [PARAM] [valor]      (sin distinguir mayúsculas)
+
+    Lexer       classify_tokens()      palabras de core/model/names.cpp
+    Parser      evaluate_command()     forma (nº de tokens)
+    Semántica   validate_semantics()   tabla de capacidades
+    Ejecución   machine_update()       estado de la máquina → dominio → módulo
+
+Hasta 6 tokens: SET RECIPE 0 STEP 3 "texto" (número + texto). Textos de hasta
+40 caracteres.
+
+Ayuda en el propio dispositivo: HELP y HELP <DOMAIN>.
+Referencia de todos los comandos y de las recetas: "COMANDOS.md". Al compilar,
+"gen_command_guide.py" la convierte en la página /help del dashboard web: basta
+con editar el .md.
+Recorrido completo de un comando: "ciclo completo command.mk".
+Cómo añadir comandos, dominios y parámetros: "DSL extension guide.mk".
+
+
+***** PANTALLA LOCAL *****
+
+Dashboard en tres páginas (modules/ui/dashboard): girar el encoder cambia de
+página, pulsar abre el menú (vuelve solo tras 30 s sin tocarlo).
+
+    1 Producción   estado y receta (R0 paso/total c ciclo/total), contador
+                   principal (el primero con entrada asignada), ritmo en u/min
+                   (media del último minuto), motores e indicadores W (WiFi)
+                   y T (sesión telnet). Con FAULT o E-STOP: motivo y qué hacer.
+    2 E/S          entradas (0/1), salidas (PWM con su nivel), analógicas con
+                   su unidad y posición de los motores.
+    3 Sistema      IP o estado de la WiFi, señal y telnet, tiempo encendido y
+                   hora (si el reloj está ajustado), motivo del último reinicio
+                   (termina en '!' si fue anómalo: BROWNOUT, watchdog...).
+
+Al entrar en FAULT o E-STOP se vuelve a la página 1.
+
+
+***** HERRAMIENTAS *****
+
+run_native_tests.py   pruebas sin placa (MSVC, g++ o clang++):
+                      python tools/run_native_tests.py [--group <grupo>]
+describe_tree.py      regenera project_structure.txt (--no-pause para no esperar ENTER)
+describe_project.py   árbol con tamaño de cada archivo
+export_wokwi.py       copia src/ en una sola carpeta wokwi/ (includes sin rutas) para Wokwi web
+
+
+
+*-*-*-*-*-*-*-*-*-*-*- reciclar codigo  -*-*-*-*-*-*-*-*-*-
+
+#include <stddef.h>
+#include "resp_types.h"
+
+typedef struct
+{
+    ErrorType type;
+    const char* text;
+} ErrorMap;
+
+static const ErrorMap error_map[] =
+{
+    { ERR_UNKNOW,        "Unknown error" },
+    { ERR_NONE,          "CMD OK" },
+    { ERR_COMMAND,       "Command error" },
+
+};
+
+const char* ErrorType_toString(ErrorType err)
+{
+    for (size_t i = 0; i < sizeof(error_map)/sizeof(error_map[0]); ++i)
+    {
+        if (error_map[i].type == err)
+            return error_map[i].text;
+    }
+
+    return "Invalid response code";
+}

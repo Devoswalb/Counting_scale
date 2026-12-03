@@ -1,0 +1,51 @@
+#pragma once
+#include <stdint.h>
+
+typedef enum
+{
+    PARAM_UNKNOW = 0,
+    PARAM_STATE,
+    PARAM_SPEED,
+    PARAM_DUTY,
+    PARAM_TIME,
+    // Campos del reloj (dominio CLOCK)
+    PARAM_YEAR,
+    PARAM_MONTH,
+    PARAM_DAY,
+    PARAM_HOUR,
+    PARAM_MINUTE,
+    PARAM_SECOND,
+    PARAM_PULSE,     // duración de un pulso en ms (actuadores)
+    // Sensores
+    PARAM_VALUE,     // valor medido (analógico escalado o estado digital)
+    PARAM_COUNTER,   // contador de activaciones (palabra COUNT)
+    PARAM_LOW,       // umbral inferior (histéresis)
+    PARAM_HIGH,      // umbral superior
+    // Motores
+    PARAM_ACCEL,     // aceleración en pasos/s²
+    PARAM_POS,       // posición absoluta (destino al escribir)
+    PARAM_MOVE,      // movimiento relativo en pasos
+    PARAM_RUN,       // giro continuo: +1 / -1, 0 para parar
+    PARAM_HOME,      // homing: dirección del final de carrera (+1 / -1)
+    PARAM_ORIGIN,    // fija la posición actual sin moverse
+    // Consola
+    PARAM_LEVEL,     // nivel de mensajes (0..3)
+    // Pantalla inicial (textos)
+    PARAM_LINE1,
+    PARAM_LINE2,
+    // Recetas
+    PARAM_ADD,       // añadir un paso al final (texto)
+    PARAM_STEP,      // sustituir el paso n (n + texto) / paso en curso
+    PARAM_INSERT,    // insertar antes del paso n (n + texto)
+    PARAM_DELETE,    // borrar el paso n (0 = todos)
+    PARAM_CYCLES,    // ciclos por ejecución (0 = sin fin)
+    // WiFi
+    PARAM_SSID,      // nombre de la red (texto)
+    PARAM_PASS,      // clave de la red (texto)
+    // Contadores
+    PARAM_INPUT,     // entrada asignada (sensor, -1 = ninguna)
+    PARAM_COUNT
+} ParamType;
+
+// Las máscaras de parámetros son de 64 bits (core/model/bitmask.h).
+static_assert(PARAM_COUNT < 64, "Demasiados parámetros para BIT64");

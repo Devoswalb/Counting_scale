@@ -44,6 +44,13 @@ typedef enum
     PARAM_PASS,      // clave de la red (texto)
     // Contadores
     PARAM_INPUT,     // entrada asignada (sensor, -1 = ninguna)
+    // Balanza y muestreo
+    PARAM_TARGET,    // cantidad objetivo del paquete
+    PARAM_TARE,      // tara (SET ... TARE 1)
+    PARAM_RSHORT,    // riesgo_corto, ppm
+    PARAM_ROVER,     // riesgo_regalo, ppm
+    PARAM_BAGSD,     // variación del peso de las bolsas, centésimas de gramo
+    PARAM_ACCEPT,    // respuesta a la pregunta del muestreo: 1 contar, 0 descartar
     PARAM_COUNT
 } ParamType;
 

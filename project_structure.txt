@@ -55,6 +55,10 @@ src/
 │   ├── domain_output.h
 │   ├── domain_recipe.cpp
 │   ├── domain_recipe.h
+│   ├── domain_sample.cpp
+│   ├── domain_sample.h
+│   ├── domain_scale.cpp
+│   ├── domain_scale.h
 │   ├── domain_sensor.cpp
 │   ├── domain_sensor.h
 │   ├── domain_splash.cpp
@@ -131,6 +135,8 @@ src/
 │       ├── sample_stats.h
 │       ├── sampler.cpp
 │       ├── sampler.h
+│       ├── session.cpp
+│       ├── session.h
 │       ├── stability.cpp
 │       └── stability.h
 ├── modules/
@@ -174,6 +180,14 @@ src/
 │   ├── safety/
 │   │   ├── estop.cpp
 │   │   └── estop.h
+│   ├── sampling/
+│   │   ├── sampling.cpp
+│   │   └── sampling.h
+│   ├── scale/
+│   │   ├── scale.cpp
+│   │   ├── scale.h
+│   │   ├── scale_sim.cpp
+│   │   └── scale_sim.h
 │   ├── sensor/
 │   │   ├── sensor.cpp
 │   │   └── sensor.h
@@ -190,6 +204,8 @@ src/
 │       ├── menu_table.cpp
 │       ├── menu_table.h
 │       ├── menu_types.h
+│       ├── sampling_screen.cpp
+│       ├── sampling_screen.h
 │       ├── splash.cpp
 │       ├── splash.h
 │       ├── ui.cpp

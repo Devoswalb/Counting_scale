@@ -64,7 +64,8 @@ se escribe directamente con `SAVE`, y el reloj lo mantiene el RTC.
 
 **En FAULT y E-STOP** solo se aceptan: `GET`, `STOP`, `RESET`, `HELP`,
 `FACTORY` y los dominios que no mueven nada: `SENSOR`, `CLOCK`, `CONSOLE`,
-`SPLASH`, `RECIPE` (editar; arrancar exige IDLE), `WIFI`, `COUNTER` y el menú.
+`SPLASH`, `RECIPE` (editar; arrancar exige IDLE), `WIFI`, `COUNTER`, `SCALE`,
+`SAMPLE` y el menú.
 Lo demás responde `[ERR] Blocked in <estado>: send RESET`.
 
 **Paro seguro**: `STOP`, FAULT y E-STOP apagan todas las salidas y abortan la
@@ -88,7 +89,7 @@ receta en curso.
 `FACTORY` pide confirmación: hay que repetir el mismo comando antes de 10 s.
 No se acepta en RUNNING (enviar `STOP` antes). Dominios con configuración
 guardada: `CUSTOM`, `OUT`, `SENSOR`, `CONSOLE`, `SPLASH`, `RECIPE`
-(las 4 recetas), `WIFI`, `COUNTER`.
+(las 4 recetas), `WIFI`, `COUNTER`, `SAMPLE`.
 
 ---
 
@@ -157,6 +158,61 @@ cuenta no se guarda: vuelve a 0 al reiniciar.
 
 El dashboard de la pantalla muestra el primer contador asignado y su ritmo en
 unidades por minuto.
+
+### SCALE: balanza, id 0
+
+Peso neto (tras la tara) y si la lectura está estable: variación de menos de
+0,3 g durante 300 ms. Mientras no haya HX711, la balanza es un simulador con
+ruido y oscilación al poner peso.
+
+| Parámetro | Rango | Efecto |
+|---|---|---|
+| `TARE` | 1 | Pone el peso actual a cero (bandeja o bolsa vacía) |
+| `ADD` | ±3000000 mg | Solo simulador: añade (o quita) peso a la bandeja |
+| `VALUE` | solo lectura | Peso neto en mg |
+| `STATE` | solo lectura | 1 estable, 0 en movimiento |
+
+| Comando | Efecto |
+|---|---|
+| `GET SCALE 0` | `SCALE 0 12.03 g STABLE SIM` |
+| `SET SCALE 0 TARE 1` | Tara |
+| `SET SCALE 0 ADD 12000` | Simulador: pone una pieza de 12 g |
+
+### SAMPLE: muestreo pieza a pieza, id 0
+
+Mide el peso unitario poniendo las piezas de una en una sobre la bandeja; cada
+lectura estable nueva cuenta como una pieza (pitido corto). Quitar la última
+pieza la descuenta; vaciar la bandeja no borra la muestra. Hacen falta 20
+piezas para terminar. Con cada pieza se recalculan la media, el CV, la certeza
+de que un paquete del objetivo se cuente bien y la cantidad máxima viable
+(la mayor que se cuenta bien con los riesgos fijados).
+
+Si una pieza pesa como dos, o se sale del rango de las anteriores, el equipo
+pregunta: en el menú, pulsar descarta y mantener pulsado cuenta; por consola,
+`SET SAMPLE 0 ACCEPT 0|1`. Si las primeras piezas no son coherentes entre sí,
+hay que empezar de nuevo.
+
+| Parámetro | Rango | Efecto |
+|---|---|---|
+| `TARGET` | 1..2000 | Cantidad objetivo del paquete |
+| `RSHORT` | 1..500000 ppm | riesgo_corto: probabilidad máxima de dar por bueno un paquete con menos piezas (1000 = 1/1000) |
+| `ROVER` | 1..1000000 ppm | riesgo_regalo: probabilidad máxima de que sobren piezas (50000 = 5 %) |
+| `BAGSD` | 0..5000 cg | Variación (desviación típica) del peso de las bolsas, en centésimas de gramo |
+| `ACCEPT` | 0..1 | Respuesta a la pregunta: 1 contar, 0 descartar |
+| `STATE` | solo lectura | 0 sin muestra, 1 esperando el cero, 2 en curso, 3 pregunta pendiente, 4 terminado |
+| `COUNT` | solo lectura | Piezas en la muestra |
+
+| Comando | Efecto |
+|---|---|
+| `START SAMPLE 0` | Empieza un muestreo (descarta el anterior). Toma como cero la bandeja vacía |
+| `STOP SAMPLE 0` | Termina el muestreo (mínimo 20 piezas y sin pregunta pendiente) |
+| `GET SAMPLE 0` | Estado, piezas, media, desviación, CV, certeza y cantidad máxima viable |
+| `SAVE SAMPLE 0` | Guarda `TARGET`, `RSHORT`, `ROVER` y `BAGSD` (no la muestra) |
+
+Cambiar el objetivo, los riesgos o la variación de las bolsas recalcula la
+certeza sin repetir la muestra. El menú **Muestreo** tiene las mismas
+opciones; la pantalla del muestreo aparece al iniciarlo y se queda con el
+resultado hasta pulsar una tecla.
 
 ### CLOCK: reloj, id 0
 
@@ -366,6 +422,8 @@ Para corregir un paso: `GET RECIPE 1` muestra los números y
 | Sensores | 4 (id 0..3) |
 | Salidas | 2 (id 0..1) |
 | Contadores | 4 (id 0..3), hasta 1000000 |
+| Balanza | 2000 g |
+| Muestreo | 20 a 500 piezas, de 9 g como mínimo |
 | Recetas | 4 × 24 pasos de 40 caracteres |
 | Textos en comandos | 40 caracteres |
 | Textos CUSTOM | 10 de 16 caracteres |

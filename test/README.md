@@ -58,6 +58,10 @@ Cobertura actual:
   de conteo (cantidad, riesgos, veredicto, certeza para el objetivo, cantidad
   máxima viable), una simulación de 20 000 paquetes y la cadena completa desde
   lecturas en bruto.
+- Sesión de muestreo: espera del cero, mínimo de piezas, preguntas pendientes,
+  recálculo al cambiar el objetivo o los riesgos, avisos de capacidad, de
+  piezas ligeras y de primeras piezas incoherentes, y la pantalla del muestreo
+  (textos y líneas de 20 caracteres como máximo).
 - WiFi: conexión, reintentos, pérdida de red, dominio WIFI (validación, la
   clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
   web se sustituyen por dobles.

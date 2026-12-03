@@ -13,6 +13,7 @@
 #include "modules/net/net.h"
 #include "modules/output/output.h"
 #include "modules/safety/estop.h"
+#include "modules/scale/scale.h"
 #include "modules/sensor/sensor.h"
 #include "modules/ui/ui.h"
 
@@ -26,6 +27,7 @@ void app_run()
     // Entradas.
     sensor_update();
     counter_update(); // suma las activaciones recién leídas
+    scale_update();   // muestras de la balanza; avisa al muestreo en cada meseta
     serial_update();
     encoder_update();
     keypad_tick();

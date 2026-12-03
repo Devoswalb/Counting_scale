@@ -16,5 +16,7 @@ typedef enum
     DOMAIN_RECIPE,   // secuencias de pasos programables
     DOMAIN_WIFI,     // red WiFi y dashboard web
     DOMAIN_COUNTER,  // contadores asignables a una entrada
+    DOMAIN_SCALE,    // balanza: peso, tara (y simulador)
+    DOMAIN_SAMPLE,   // muestreo pieza a pieza y conteo por peso
     DOMAIN_COUNT
 } DomainType;

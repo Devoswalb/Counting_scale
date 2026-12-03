@@ -9,6 +9,8 @@
 #include "core/model/key_types.h"
 #include "drivers/buzzer/buzzer.h"
 #include "modules/display/display.h"
+#include "modules/sampling/sampling.h"
+#include "sampling_screen.h"
 
 #define UI_TIMEOUT_MS 30000    // vuelta al dashboard tras 30 s sin tocar el menú
 #define UI_MIN_RENDER_MS 100   // intervalo mínimo entre redibujados
@@ -33,6 +35,12 @@ static bool dimmed = false;
 static bool notice_active = false;
 static uint32_t notice_since = 0;
 static char notice_lines[2][MENU_LINE_LEN];
+
+// Muestreo: su pantalla sustituye al dashboard mientras dura (y al terminar,
+// hasta pulsar una tecla). Pasa a primer plano cuando cambia la revisión.
+static uint32_t sampling_seen_revision = 0;
+static_assert(MENU_MAX_VISIBLE == SAMPLING_SCREEN_LINES && MENU_LINE_LEN == SAMPLING_SCREEN_WIDTH + 1,
+              "La pantalla de muestreo usa las mismas líneas que el menú");
 
 // Actividad del operario o de la máquina: recupera el brillo de la OLED.
 static void wake(void)
@@ -96,6 +104,34 @@ static void on_state_change(MachineState previous, MachineState current)
     dirty = true;
 }
 
+static void sampling_render(MenuView *view)
+{
+    memset(view, 0, sizeof(*view));
+    view->count = MENU_MAX_VISIBLE;
+    sampling_screen_format(sampling_session(), view->lines);
+}
+
+// Teclas sobre la pantalla de muestreo. Devuelve true si la tecla se consumió.
+static bool sampling_key(int32_t key)
+{
+    const weigh::SessionState st = sampling_session().state();
+    if (st == weigh::SessionState::PENDING)
+    {
+        if (key == KEY_OK)
+            sampling_decide(false); // pulsar: descartar (lo seguro)
+        else if (key == KEY_LONG)
+            sampling_decide(true); // mantener: contar
+        return true;
+    }
+    if (st == weigh::SessionState::DONE)
+    {
+        sampling_acknowledge(); // cualquier tecla vuelve al dashboard
+        return true;
+    }
+    // Durante el muestreo girar no cambia de página; pulsar abre el menú.
+    return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
+}
+
 static void ui_handle(const Event &evt)
 {
     if (evt.type != EVT_KEY_PRESS)
@@ -123,6 +159,8 @@ static void ui_handle(const Event &evt)
     // En el dashboard, girar cambia de página y pulsar abre el menú.
     if (mode == UI_DASHBOARD)
     {
+        if (sampling_screen_wanted() && sampling_key(evt.value))
+            return;
         if (evt.value == KEY_DOWN)
             page = dashboard_next_page(page, +1);
         else if (evt.value == KEY_UP || evt.value == KEY_LEFT)
@@ -203,6 +241,19 @@ void ui_update(void)
         dirty = true;
     }
 
+    const uint32_t revision = sampling_revision();
+    if (revision != sampling_seen_revision)
+    {
+        sampling_seen_revision = revision;
+        if (sampling_screen_wanted() && menu_get_state() != MENU_STATE_EDIT)
+        {
+            notice_active = false;
+            mode = UI_DASHBOARD;
+            wake();
+        }
+        dirty = true;
+    }
+
     if (now - last_render >= UI_REFRESH_MS)
         dirty = true;
 
@@ -214,6 +265,8 @@ void ui_update(void)
         notice_render(&view);
     else if (mode == UI_SPLASH)
         splash_render(&view);
+    else if (mode == UI_DASHBOARD && sampling_screen_wanted())
+        sampling_render(&view);
     else if (mode == UI_DASHBOARD)
         dashboard_render(page, &view);
     else

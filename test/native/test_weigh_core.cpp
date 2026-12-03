@@ -8,7 +8,10 @@
 #include "lib/weigh_core/count_model.h"
 #include "lib/weigh_core/sample_stats.h"
 #include "lib/weigh_core/sampler.h"
+#include "lib/weigh_core/session.h"
 #include "lib/weigh_core/stability.h"
+#include "modules/ui/sampling_screen.h"
+#include <string.h>
 
 using namespace weigh;
 
@@ -329,6 +332,145 @@ static void test_end_to_end()
           "modelo listo tras el muestreo");
 }
 
+// --- Sesión de muestreo --------------------------------------------------------
+
+// Pone n piezas de una en una sobre `load` (lecturas estables acumuladas).
+static void place(SamplingSession &s, double &load, int n, double mean, double sd)
+{
+    for (int i = 0; i < n; i++)
+    {
+        load += gaussian(mean, sd);
+        s.on_stable(static_cast<float>(load));
+    }
+}
+
+static void test_session()
+{
+    rng_seed(4242);
+    SamplingSession s;
+    check(s.state() == SessionState::IDLE && s.finish() == FinishResult::NOT_ACTIVE, "sin muestreo: IDLE");
+
+    s.start(false, 0.0f);
+    check(s.state() == SessionState::WAIT_ZERO, "sin lectura estable: espera el cero");
+    s.on_stable(0.02f);
+    check(s.state() == SessionState::ACTIVE && s.pieces() == 0, "primera meseta: cero de la bandeja");
+
+    double load = 0.02;
+    place(s, load, 19, 12.0, 0.3);
+    check(s.pieces() == 19 && s.pieces_missing() == 1, "19 piezas: falta 1");
+    check(s.finish() == FinishResult::TOO_FEW && s.state() == SessionState::ACTIVE, "con 19 no se puede terminar");
+    check(s.metrics().model_valid && s.metrics().summary.m == 19, "métricas al día pieza a pieza");
+
+    // Pieza doble: pregunta pendiente, no se puede terminar hasta responder.
+    load += 24.0;
+    check(s.on_stable(static_cast<float>(load)) == SampleEvent::SUSPECT_DOUBLE && s.state() == SessionState::PENDING,
+          "doble: pregunta pendiente");
+    check(s.pending_kind() == SampleEvent::SUSPECT_DOUBLE, "tipo de pregunta");
+    check(s.finish() == FinishResult::PENDING, "con pregunta pendiente no se termina");
+    check(s.resolve(Decision::DISCARD) && s.state() == SessionState::ACTIVE && s.pieces() == 19, "doble descartada");
+
+    place(s, load, 21, 12.0, 0.3);
+    check(s.pieces() == 40 && s.pieces_missing() == 0, "40 piezas");
+    check(s.finish() == FinishResult::OK && s.state() == SessionState::DONE, "terminado");
+    const SessionMetrics m = s.metrics();
+    check(m.model_valid && near(m.summary.mean_g, 12.0, 0.2) && m.certainty > 0.0 && m.max_viable > 0,
+          "resultado: media, certeza y máximo viable");
+    check(!m.over_capacity && !m.light_pieces, "sin avisos");
+    check(s.on_stable(static_cast<float>(load + 12.0)) == SampleEvent::NONE && s.pieces() == 40,
+          "terminado: las lecturas ya no cuentan");
+
+    // Cambiar el objetivo recalcula sin repetir la muestra.
+    s.set_target(10);
+    check(s.metrics().certainty > m.certainty, "objetivo menor: más certeza, misma muestra");
+    s.set_target(200);
+    check(s.metrics().over_capacity, "200 × 12 g supera 2000 g");
+    s.set_target(30);
+
+    Risks strict;
+    strict.short_max = 1e-6;
+    s.set_risks(strict);
+    check(s.metrics().certainty < m.certainty, "riesgo más exigente: menos certeza");
+
+    s.cancel();
+    check(s.state() == SessionState::IDLE && s.pieces() == 0, "cancelar: sin muestra");
+
+    // Piezas ligeras y primeras piezas incoherentes.
+    s.start(true, 0.0f);
+    load = 0.0;
+    place(s, load, 5, 5.0, 0.1);
+    check(s.metrics().light_pieces, "piezas de 5 g: aviso de peso mínimo");
+    s.start(true, 0.0f);
+    s.on_stable(20.0f);
+    s.on_stable(30.0f);
+    s.on_stable(40.0f);
+    check(s.first_inconsistent(), "doble al empezar: aviso");
+    s.start(true, 0.0f);
+    check(!s.first_inconsistent() && s.pieces() == 0, "un muestreo nuevo borra el aviso y la muestra");
+}
+
+static bool fits(char lines[SAMPLING_SCREEN_LINES][SAMPLING_SCREEN_WIDTH + 1])
+{
+    for (int i = 0; i < SAMPLING_SCREEN_LINES; i++)
+        if (strlen(lines[i]) > SAMPLING_SCREEN_WIDTH)
+            return false;
+    return true;
+}
+
+static void test_screen()
+{
+    rng_seed(77);
+    char l[SAMPLING_SCREEN_LINES][SAMPLING_SCREEN_WIDTH + 1];
+    SamplingSession s;
+
+    sampling_screen_format(s, l);
+    check(strcmp(l[0], "Muestreo") == 0 && strcmp(l[1], "Sin muestra") == 0, "pantalla sin muestra");
+
+    s.start(false, 0.0f);
+    sampling_screen_format(s, l);
+    check(strcmp(l[1], "Esperando lectura") == 0, "pantalla esperando el cero");
+
+    s.on_stable(0.0f);
+    s.on_stable(12.0f);
+    sampling_screen_format(s, l);
+    check(strcmp(l[0], "Piezas 1 Obj 30") == 0 && strcmp(l[1], "Ponga piezas 1 a 1") == 0 &&
+              strcmp(l[3], "Faltan 19 (min 20)") == 0,
+          "pantalla con una pieza");
+
+    double load = 12.0;
+    place(s, load, 29, 12.0, 0.3);
+    sampling_screen_format(s, l);
+    check(strncmp(l[1], "Med 1", 5) == 0 && strstr(l[1], "CV ") && strncmp(l[2], "Certeza obj ", 12) == 0 &&
+              strncmp(l[3], "Max viable ", 11) == 0,
+          "pantalla con 30 piezas: media, CV, certeza y máximo");
+    check(fits(l), "líneas de 20 caracteres como máximo");
+
+    load += 24.0;
+    s.on_stable(static_cast<float>(load));
+    sampling_screen_format(s, l);
+    check(strncmp(l[1], "Doble? 2", 8) == 0 && strcmp(l[2], "Pulsar: descartar") == 0 &&
+              strcmp(l[3], "Mantener: contar") == 0,
+          "pantalla de pregunta");
+    s.resolve(Decision::DISCARD);
+
+    s.finish();
+    sampling_screen_format(s, l);
+    check(strcmp(l[0], "Muestreo terminado") == 0 && strncmp(l[1], "n=30 CV ", 8) == 0 &&
+              strncmp(l[2], "Obj 30: ", 8) == 0,
+          "pantalla de resultado");
+
+    s.set_target(200);
+    sampling_screen_format(s, l);
+    check(strcmp(l[3], "Obj excede 2000 g") == 0, "aviso de capacidad");
+
+    // Valores extremos: siguen cabiendo en 20 caracteres.
+    s.set_target(2000);
+    s.start(true, 0.0f);
+    load = 0.0;
+    place(s, load, 500, 12.0, 0.3);
+    sampling_screen_format(s, l);
+    check(strcmp(l[0], "Piezas 500 Obj 2000") == 0 && fits(l), "500 piezas y objetivo 2000 caben");
+}
+
 int main(int, char **)
 {
     test_normal();
@@ -340,6 +482,8 @@ int main(int, char **)
     test_stability();
     test_sampler();
     test_end_to_end();
+    test_session();
+    test_screen();
     printf("%u comprobaciones, %u fallos (weigh)\n", checks, failures);
     return failures || checks == 0 ? 1 : 0;
 }

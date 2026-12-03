@@ -91,6 +91,23 @@ static const char *const WIFI_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const SCALE_EXAMPLES[] = {
+    "GET SCALE 0              net weight, stable, source",
+    "SET SCALE 0 TARE 1       zero the current reading",
+    "SET SCALE 0 ADD 12000    simulator: put 12 g on the plate",
+    nullptr,
+};
+
+static const char *const SAMPLE_EXAMPLES[] = {
+    "SET SAMPLE 0 TARGET 30   pieces per package",
+    "START SAMPLE 0           place pieces one by one",
+    "SET SAMPLE 0 ACCEPT 1    answer: count (0 = discard)",
+    "STOP SAMPLE 0            finish (min 20 pieces)",
+    "GET SAMPLE 0             mean, CV, certainty, max",
+    "SET SAMPLE 0 RSHORT 1000 short risk, ppm (1/1000)",
+    nullptr,
+};
+
 static const char *const COUNTER_EXAMPLES[] = {
     "SET COUNTER 0 INPUT 1    count SENSOR 1 (-1 = none)",
     "GET COUNTER 0            input, count, running",
@@ -128,6 +145,10 @@ static const DomainHelp DOMAIN_HELP[] = {
      "SAVE WIFI 0        stores SSID, PASS and AUTO (connect at boot)"},
     {DOMAIN_COUNTER, "input counters (not saved)", BIT64(PARAM_STATE), COUNTER_EXAMPLES,
      "SAVE COUNTER <id>  stores INPUT; the count restarts at 0"},
+    {DOMAIN_SCALE, "load cell scale", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE), SCALE_EXAMPLES,
+     "no SAVE yet (calibration comes with the HX711)"},
+    {DOMAIN_SAMPLE, "piece sampling", BIT64(PARAM_STATE) | BIT64(PARAM_COUNTER), SAMPLE_EXAMPLES,
+     "SAVE SAMPLE 0      stores TARGET, RSHORT, ROVER and BAGSD"},
 };
 
 //------------------------------------------------------------

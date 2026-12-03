@@ -71,6 +71,20 @@ const char label_input[] PROGMEM = "Input";
 const char label_clear[] PROGMEM = "Clear";
 const char label_resume[] PROGMEM = "Resume";
 const char label_pause[] PROGMEM = "Pause";
+const char label_sampling[] PROGMEM = "Muestreo";
+const char label_sample_start[] PROGMEM = "Iniciar muestreo";
+const char label_sample_stop[] PROGMEM = "Terminar muestreo";
+const char label_target[] PROGMEM = "Objetivo";
+const char label_tare[] PROGMEM = "Tarar";
+const char label_pieces[] PROGMEM = "Piezas";
+const char label_weight[] PROGMEM = "Peso";
+const char label_risk_short[] PROGMEM = "R. corto";
+const char label_risk_over[] PROGMEM = "R. regalo";
+const char label_bag_sd[] PROGMEM = "Var. bolsa";
+const char label_save_settings[] PROGMEM = "Guardar ajustes";
+const char unit_ppm[] PROGMEM = "ppm";
+const char unit_cg[] PROGMEM = "cg";
+const char unit_mg[] PROGMEM = "mg";
 
 // La tabla nombra instancias por número: comprobar que existen.
 static_assert(ACTUATOR_COUNT >= 2, "menu_table: Outputs usa OUT 0 (RELAY1) y OUT 1 (PWM1)");
@@ -92,6 +106,20 @@ static_assert(SENSOR_COUNT >= 4, "menu_table: Sensors muestra los sensores 0..3"
 // Los ids no tienen que ser consecutivos; el orden de las filas es el del menú.
 const MenuItem menu_table[] PROGMEM =
     {
+        // Muestreo (domains/domain_sample.h): ids 130..149
+        {130, 255, MENU_ITEM_SUBMENU, label_sampling},
+        {131, 130, MENU_ITEM_COMMAND, label_sample_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
+        {132, 130, MENU_ITEM_COMMAND, label_sample_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
+        {133, 130, MENU_ITEM_PARAM, label_target, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_TARGET), TOK_NUM(0)}},
+        {134, 130, MENU_ITEM_COMMAND, label_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
+        {135, 130, MENU_ITEM_VALUE, label_pieces, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
+        {136, 130, MENU_ITEM_VALUE, label_weight, unit_mg, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
+        {137, 130, MENU_ITEM_PARAM, label_risk_short, unit_ppm, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_RSHORT), TOK_NUM(0)}},
+        {138, 130, MENU_ITEM_PARAM, label_risk_over, unit_ppm, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_ROVER), TOK_NUM(0)}},
+        {139, 130, MENU_ITEM_PARAM, label_bag_sd, unit_cg, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_BAGSD), TOK_NUM(0)}},
+        {140, 130, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
+        {141, 130, MENU_ITEM_BACK, label_back},
+
         {2, 255, MENU_ITEM_SUBMENU, label_system},
 
         // Sistema: parar todo (STOP global) y rearmar tras FAULT / E-STOP

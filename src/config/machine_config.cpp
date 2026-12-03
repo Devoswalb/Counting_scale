@@ -63,6 +63,14 @@ void config_defaults_counter(MachineConfig *cfg)
         cfg->counter.input[i] = -1; // sin entrada
 }
 
+void config_defaults_sample(MachineConfig *cfg)
+{
+    cfg->sample.target = 30;
+    cfg->sample.risk_short_ppm = 1000; // 1/1000 (acordado)
+    cfg->sample.risk_over_ppm = 50000; // 5 % (acordado)
+    cfg->sample.bag_sd_cg = 0;         // sin medir todavía
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -75,4 +83,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
         config_defaults_recipe(cfg, i);
     config_defaults_wifi(cfg);
     config_defaults_counter(cfg);
+    config_defaults_sample(cfg);
 }

@@ -79,6 +79,8 @@ WEIGH_SOURCES = [
     ROOT / "src/lib/weigh_core/sample_stats.cpp",
     ROOT / "src/lib/weigh_core/count_model.cpp",
     ROOT / "src/lib/weigh_core/sampler.cpp",
+    ROOT / "src/lib/weigh_core/session.cpp",
+    ROOT / "src/modules/ui/sampling_screen.cpp",
 ]
 
 BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "ui", "recipe", "wifi", "counter"]

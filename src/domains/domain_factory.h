@@ -5,7 +5,7 @@
 // Restablecimiento de fábrica (comando FACTORY, solo por consola).
 //
 //   FACTORY            toda la configuración guardada vuelve a sus valores por defecto
-//   FACTORY <DOMAIN>   solo la de un dominio: CUSTOM, OUT, SENSOR, MOTOR,
+//   FACTORY <DOMAIN>   solo la de un dominio: CUSTOM, OUT, SENSOR,
 //                      CONSOLE, SPLASH, RECIPE (las cuatro recetas), WIFI o
 //                      COUNTER (entradas asignadas)
 //

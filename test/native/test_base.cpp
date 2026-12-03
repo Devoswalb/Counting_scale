@@ -24,10 +24,6 @@
 #include "config/sensors.h"
 #include "domains/domain_sensor.h"
 #include "modules/sensor/sensor.h"
-#include "config/motors.h"
-#include "domains/domain_motor.h"
-#include "modules/motor/motor.h"
-#include "support/fake_stepper.h"
 #include "core/help/command_help.h"
 #include "domains/domain_custom.h"
 #include "domains/domain_recipe.h"
@@ -884,7 +880,7 @@ static void test_sensors()
     const uint8_t limit_pin = SENSOR_TABLE[LIMIT].pin;
     const uint8_t pot_pin = SENSOR_TABLE[POT].pin;
     const uint8_t an2_pin = SENSOR_TABLE[AN2].pin;
-    check(SENSOR_COUNT == 6 && !sensor_is_analog(LIMIT) && sensor_is_analog(POT), "tabla de sensores");
+    check(SENSOR_COUNT == 4 && !sensor_is_analog(LIMIT) && sensor_is_analog(POT), "tabla de sensores");
 
     fake_now = 10000;
     input_level[limit_pin] = HIGH; // activo en bajo: reposo
@@ -1027,197 +1023,6 @@ static void test_sensor_domain()
     check(!sensor_get_monitor(2), "STOP SENSOR lo detiene");
 }
 
-// Ciclo completo de 1 ms: sensores (finales de carrera) y luego motores.
-static void tick(unsigned long ms)
-{
-    for (unsigned long i = 0; i < ms; i++)
-    {
-        fake_now++;
-        sensor_update();
-        motor_update();
-    }
-}
-
-static void setup_motors()
-{
-    fake_now = 100000;
-    fake_stepper_reset();
-    input_level[PIN_HOME1] = HIGH; // finales de carrera en reposo (activos en bajo)
-    input_level[PIN_HOME2] = HIGH;
-    sensor_init();
-    motor_init();
-}
-
-static void test_motors()
-{
-    setup_motors();
-    const uint8_t M = 0;
-    check(MOTOR_COUNT == 2 && motor_valid(0) && motor_valid(1) && !motor_valid(2), "dos motores");
-    check(fake_steppers[0].attached && fake_steppers[1].attached, "drivers conectados");
-    check(motor_get_speed(M) == 800 && motor_get_accel(M) == 2000 && motor_get_home_dir(M) == -1,
-          "valores por defecto");
-    check(motor_get_state(M) == MotorState::IDLE && !motor_is_homed(M), "arranca en reposo y sin referencia");
-
-    // Velocidad y aceleración
-    check(!motor_set_speed(M, 0) && !motor_set_speed(M, MOTOR_MAX_SPEED + 1), "SPEED fuera de rango");
-    check(!motor_set_accel(M, 0) && !motor_set_accel(M, MOTOR_MAX_ACCEL + 1), "ACCEL fuera de rango");
-    check(motor_set_speed(M, 1200) && motor_set_accel(M, 3000), "SPEED y ACCEL válidos");
-
-    // Movimiento absoluto
-    check(motor_move_to(M, 500) && motor_get_state(M) == MotorState::MOVING, "POS 500 en marcha");
-    check(fake_steppers[M].target == 500 && fake_steppers[M].speed == 1200 && fake_steppers[M].accel == 3000,
-          "destino, velocidad y aceleración aplicados");
-    fake_stepper_finish(M);
-    tick(1);
-    check(motor_get_state(M) == MotorState::IDLE && motor_get_position(M) == 500, "llega a 500 y queda en reposo");
-    check(!motor_move_to(M, MOTOR_POS_LIMIT + 1) && !motor_move_to(M, -MOTOR_POS_LIMIT - 1), "POS fuera de rango");
-
-    // Movimiento relativo encadenado: se suma al destino en curso
-    check(motor_move(M, -200) && fake_steppers[M].target == 300, "MOVE -200 desde 500");
-    check(motor_move(M, 100) && fake_steppers[M].target == 400, "MOVE +100 encadenado al destino 300");
-    fake_stepper_finish(M);
-    tick(1);
-    check(motor_get_position(M) == 400, "posición final 400");
-
-    // Giro continuo y parada con rampa
-    check(motor_run(M, 1) && motor_get_state(M) == MotorState::RUNNING && fake_steppers[M].run_dir == 1,
-          "RUN 1 gira hacia +");
-    check(!motor_run(M, 2), "RUN fuera de -1..1");
-    check(motor_run(M, 0) && fake_steppers[M].decel_stops == 1, "RUN 0 para con rampa");
-    tick(1);
-    check(motor_get_state(M) == MotorState::IDLE, "tras la rampa, reposo");
-
-    // Protección de fin de recorrido (final de carrera en dirección -1)
-    check(motor_run(M, -1), "RUN -1 hacia el final de carrera");
-    input_level[PIN_HOME1] = LOW;
-    tick(5); // antirrebote de 3 ms
-    check(motor_limit_active(M), "final de carrera activo");
-    check(motor_get_state(M) == MotorState::IDLE && fake_steppers[M].force_stops == 1,
-          "parada en seco al llegar al final de carrera");
-    check(!motor_run(M, -1) && !motor_move(M, -10), "no se puede seguir hacia el final de carrera");
-    check(motor_move(M, 50) && motor_get_state(M) == MotorState::MOVING, "alejarse está permitido");
-    fake_stepper_finish(M);
-    tick(1);
-
-    // Homing con el final de carrera ya activo: origen inmediato
-    check(motor_home(M, -1) && motor_is_homed(M) && motor_get_position(M) == 0, "ya sobre el final: POS 0");
-
-    // Homing completo: velocidad limitada y origen al encontrar el final
-    input_level[PIN_HOME1] = HIGH;
-    tick(5);
-    check(motor_move_to(M, 3000), "alejarse antes del homing");
-    fake_stepper_finish(M);
-    tick(1);
-    check(motor_set_speed(M, 5000), "SPEED 5000");
-    check(motor_home(M, -1) && motor_get_state(M) == MotorState::HOMING && !motor_is_homed(M),
-          "HOME -1 en marcha, sin referencia");
-    check(fake_steppers[M].speed == MOTOR_HOME_MAX_SPEED, "homing limitado a MOTOR_HOME_MAX_SPEED");
-    check(fake_steppers[M].target == 3000 - MOTOR_HOME_MAX_STEPS, "homing con recorrido máximo");
-    check(!motor_move(M, 10) && !motor_run(M, 1) && !motor_home(M, -1), "durante el homing no se aceptan movimientos");
-    fake_stepper_advance(M, 1000);
-    input_level[PIN_HOME1] = LOW;
-    tick(5);
-    check(motor_get_state(M) == MotorState::IDLE && motor_is_homed(M) && motor_get_position(M) == 0,
-          "final encontrado: POS 0 y con referencia");
-    check(fake_steppers[M].speed == 5000, "tras el homing se restaura la velocidad");
-
-    // Homing fallido: recorre el máximo sin encontrar el final
-    input_level[PIN_HOME1] = HIGH;
-    tick(5);
-    check(motor_move_to(M, 100), "alejarse");
-    fake_stepper_finish(M);
-    tick(1);
-    reset_console_capture();
-    check(motor_home(M, -1), "HOME -1");
-    fake_stepper_finish(M);
-    tick(1);
-    check(motor_get_state(M) == MotorState::IDLE && !motor_is_homed(M) && console_error_count() == 1,
-          "homing sin final de carrera: error y sin referencia");
-    check(!motor_home(M, 0) && !motor_home(M, 2), "HOME solo admite +1 / -1");
-
-    // Homing hacia +1 cambia la dirección protegida
-    check(motor_home(M, 1) && motor_get_home_dir(M) == 1, "HOME 1 guarda la dirección");
-    check(motor_stop(M) && motor_get_state(M) == MotorState::IDLE && !motor_is_homed(M),
-          "STOP aborta el homing y deja el motor sin referencia");
-
-    // Origen manual
-    check(motor_set_origin(M, 1234) && motor_get_position(M) == 1234 && motor_is_homed(M), "ORIGIN 1234");
-    check(motor_move_to(M, 2000) && !motor_set_origin(M, 0), "ORIGIN rechazado en marcha");
-
-    // Estado seguro: los dos motores en seco
-    check(motor_run(1, 1), "MOTOR 1 en marcha");
-    const unsigned stops0 = fake_steppers[0].force_stops, stops1 = fake_steppers[1].force_stops;
-    motor_stop_all();
-    check(fake_steppers[0].force_stops == stops0 + 1 && fake_steppers[1].force_stops == stops1 + 1 &&
-              motor_get_state(0) == MotorState::IDLE && motor_get_state(1) == MotorState::IDLE,
-          "stop_all detiene en seco los dos motores");
-
-    check(!motor_move(2, 10) && !motor_home(2, 1) && motor_get_position(2) == 0, "id inexistente");
-}
-
-static void test_motor_domain()
-{
-    setup_motors();
-    const DomainOps *ops = domain_motor_ops();
-    check(ops && ops->handle && ops->get && ops->safe_stop, "MOTOR registra handle, get y safe_stop");
-
-    fake_config.motor[1].speed = 1500;
-    fake_config.motor[1].accel = 4000;
-    fake_config.motor[1].home_dir = 1;
-    fake_config.motor[0].speed = 800;
-    fake_config.motor[0].accel = 2000;
-    fake_config.motor[0].home_dir = -1;
-    domain_motor_init();
-    int32_t value = 0;
-    check(ops->get(1, PARAM_SPEED, &value) && value == 1500, "SPEED de arranque desde la configuración");
-    check(ops->get(1, PARAM_ACCEL, &value) && value == 4000, "ACCEL de arranque");
-    check(ops->get(1, PARAM_HOME, &value) && value == 1, "dirección de homing de arranque");
-
-    Event evt = {};
-    evt.domain = DOMAIN_MOTOR;
-    evt.type = EVT_SET;
-    evt.id = 1;
-    evt.param = PARAM_POS;
-    evt.value = -700;
-    machine_motor_handle(evt);
-    check(fake_steppers[1].target == -700 && ops->get(1, PARAM_STATE, &value) &&
-              value == static_cast<int32_t>(MotorState::MOVING),
-          "SET MOTOR 1 POS -700");
-
-    evt.type = EVT_STOP;
-    evt.param = PARAM_UNKNOW;
-    evt.value = 0;
-    machine_motor_handle(evt);
-    tick(1);
-    check(motor_get_state(1) == MotorState::IDLE, "STOP MOTOR 1");
-
-    evt.type = EVT_START;
-    machine_motor_handle(evt);
-    check(motor_get_state(1) == MotorState::RUNNING && fake_steppers[1].run_dir == 1, "START MOTOR gira hacia +");
-    ops->safe_stop();
-    check(motor_get_state(1) == MotorState::IDLE, "safe_stop detiene los motores");
-
-    evt.type = EVT_SET;
-    evt.param = PARAM_SPEED;
-    evt.value = 2500;
-    machine_motor_handle(evt);
-    config_saves = 0;
-    evt.type = EVT_SAVE;
-    evt.param = PARAM_UNKNOW;
-    evt.value = 0;
-    machine_motor_handle(evt);
-    check(fake_config.motor[1].speed == 2500 && fake_config.motor[1].accel == 4000 &&
-              fake_config.motor[1].home_dir == 1 && config_saves == 1,
-          "SAVE MOTOR guarda SPEED, ACCEL y dirección de homing");
-
-    reset_console_capture();
-    evt.type = EVT_SET;
-    evt.param = PARAM_STATE;
-    evt.value = 1;
-    machine_motor_handle(evt);
-    check(console_error_count() == 1, "STATE es de solo lectura");
-}
-
 static bool logged(const char *text)
 {
     return console_log.find(text) != std::string::npos;
@@ -1250,22 +1055,26 @@ static void test_help()
     check(logged("SET applies now; SAVE <DOMAIN> <id> keeps it after reboot"), "HELP: explica SAVE");
     check(logged("Syntax: CMD DOMAIN id [PARAM] [value]") && logged("RESET") && logged("HELP [DOMAIN]"),
           "HELP: sintaxis y comandos globales");
-    check(logged("  MOTOR   0..1   START STOP SET GET SAVE  stepper motors"),
-          "HELP: ids y comandos de MOTOR");
+    check(logged("  SENSOR  0..5   GET                      inputs"),
+          "HELP: ids y comandos de SENSOR");
+    check(!logged("stepper"), "HELP: sin motores");
     check(logged("  CLOCK   0      SET GET "), "HELP: CLOCK con un único id y sus comandos");
     check(!logged("SPLASH") && console_error_count() == 0, "HELP: dominios sin capacidades se omiten");
 
     // Detalle de un dominio
     reset_console_capture();
+    command_help_print(DOMAIN_SENSOR);
+    check(logged("SENSOR 0..5: inputs") && logged("  commands: GET\n"),
+          "HELP SENSOR: cabecera y comandos");
+    check(logged("    STATE   0..1 (read-only)"), "HELP SENSOR: rangos y parámetros de solo lectura");
+    check(!logged("    VALUE   "), "HELP SENSOR: solo los parámetros de la tabla");
+    check(logged("  examples:") && logged("GET SENSOR 2 VALUE"), "HELP SENSOR: ejemplos");
+    check(logged("  keep after reboot:\n    SAVE SENSOR <id>   stores LOW / HIGH (analog)"),
+          "HELP SENSOR: cómo guardar");
+
+    reset_console_capture();
     command_help_print(DOMAIN_MOTOR);
-    check(logged("MOTOR 0..1: stepper motors") && logged("  commands: START STOP SET GET SAVE"),
-          "HELP MOTOR: cabecera y comandos");
-    check(logged("    STATE   0..3 (read-only)") && logged("    SPEED   1..50000\n"),
-          "HELP MOTOR: rangos y parámetros de solo lectura");
-    check(!logged("    ACCEL   "), "HELP MOTOR: solo los parámetros de la tabla");
-    check(logged("  examples:") && logged("SET MOTOR 0 MOVE 200"), "HELP MOTOR: ejemplos");
-    check(logged("  keep after reboot:\n    SAVE MOTOR <id>    stores SPEED, ACCEL and HOME dir"),
-          "HELP MOTOR: cómo guardar");
+    check(console_error_count() == 1 && logged("No help for MOTOR"), "HELP MOTOR: dominio eliminado");
 
     reset_console_capture();
     command_help_print(DOMAIN_MENU);
@@ -1521,7 +1330,7 @@ static void test_factory()
 
     // Un dominio: su sección; otro dominio no confirma el anterior
     factory_resets = restarts = 0;
-    push_and_run(EVT_FACTORY, DOMAIN_MOTOR);
+    push_and_run(EVT_FACTORY, DOMAIN_OUTPUT);
     push_and_run(EVT_FACTORY, DOMAIN_SPLASH);
     check(factory_resets == 0, "confirmar con otro dominio no ejecuta el primero");
     push_and_run(EVT_FACTORY, DOMAIN_SPLASH);
@@ -1531,14 +1340,17 @@ static void test_factory()
     reset_console_capture();
     push_and_run(EVT_FACTORY, DOMAIN_CLOCK);
     check(console_error_count() == 1 && logged("CLOCK has no stored config"), "FACTORY CLOCK rechazado");
+    reset_console_capture();
+    push_and_run(EVT_FACTORY, DOMAIN_MOTOR);
+    check(console_error_count() == 1 && logged("MOTOR has no stored config"), "FACTORY MOTOR rechazado: sin motores");
 
     // Fallo de escritura: no reinicia
     factory_resets = restarts = 0;
     factory_write_ok = false;
     reset_console_capture();
-    push_and_run(EVT_FACTORY, DOMAIN_MOTOR);
-    push_and_run(EVT_FACTORY, DOMAIN_MOTOR);
-    check(factory_resets == 1 && factory_key == "motor" && restarts == 0 && console_error_count() == 1,
+    push_and_run(EVT_FACTORY, DOMAIN_OUTPUT);
+    push_and_run(EVT_FACTORY, DOMAIN_OUTPUT);
+    check(factory_resets == 1 && factory_key == "out" && restarts == 0 && console_error_count() == 1,
           "escritura fallida: aviso y sin reinicio");
     factory_write_ok = true;
 
@@ -1651,12 +1463,11 @@ static void test_recipe_parse()
     check(recipe_parse_step("WAIT 500", &step) == STEP_WAIT_TIME && step.value == 500, "WAIT <ms>");
     check(recipe_parse_step("wait sensor 2 1", &step) == STEP_WAIT_SENSOR && step.id == 2 && step.value == 1,
           "WAIT SENSOR <id> <estado>, sin distinguir mayúsculas");
-    check(recipe_parse_step("WAIT MOTOR 1", &step) == STEP_WAIT_MOTOR && step.id == 1, "WAIT MOTOR <id>");
     check(recipe_parse_step("SET OUT 0 STATE 1", &step) == STEP_COMMAND, "comando de consola");
 
     reset_console_capture();
     const char *bad[] = {"WAIT", "WAIT -1", "WAIT 3600001", "WAIT SENSOR 9 1", "WAIT SENSOR 0 2",
-                         "WAIT MOTOR 2", "WAIT MOTOR 0 5", "START", "STOP", "START RECIPE 1", "HELP",
+                         "WAIT MOTOR 0", "WAIT MOTOR 2", "WAIT MOTOR 0 5", "START", "STOP", "START RECIPE 1", "HELP",
                          "FACTORY MOTOR", "NADA 1 2", ""};
     bool all_rejected = true;
     for (const char *text : bad)
@@ -1734,9 +1545,8 @@ static void test_recipe_edit()
     check(r.count == 0, "DELETE 0 vacía la receta");
 }
 
-// Dominios simulados para las esperas: estado de sensores y motores a mano.
+// Dominio simulado para las esperas: estado de los sensores a mano.
 static int32_t sim_sensor[6];
-static int32_t sim_motor[2];
 static void sim_handle(const Event &) {}
 static bool sim_sensor_get(uint8_t id, ParamType p, int32_t *out)
 {
@@ -1745,15 +1555,7 @@ static bool sim_sensor_get(uint8_t id, ParamType p, int32_t *out)
     *out = sim_sensor[id];
     return true;
 }
-static bool sim_motor_get(uint8_t id, ParamType p, int32_t *out)
-{
-    if (p != PARAM_STATE || id >= 2)
-        return false;
-    *out = sim_motor[id];
-    return true;
-}
 static const DomainOps SIM_SENSOR_OPS = {sim_handle, sim_sensor_get, nullptr};
-static const DomainOps SIM_MOTOR_OPS = {sim_handle, sim_motor_get, nullptr};
 
 static void recipe_loop(int times = 1)
 {
@@ -1789,13 +1591,11 @@ static void test_recipe_run()
     output_init();
     machine_register_domain(DOMAIN_OUTPUT, domain_output_ops());
     machine_register_domain(DOMAIN_SENSOR, &SIM_SENSOR_OPS);
-    machine_register_domain(DOMAIN_MOTOR, &SIM_MOTOR_OPS);
     machine_register_domain(DOMAIN_RECIPE, domain_recipe_ops());
     memset(sim_sensor, 0, sizeof(sim_sensor));
-    memset(sim_motor, 0, sizeof(sim_motor));
     fake_now = 10000;
 
-    put_recipe(0, {"SET OUT 0 STATE 1", "WAIT 100", "WAIT SENSOR 2 1", "SET OUT 0 STATE 0", "WAIT MOTOR 0"}, 2);
+    put_recipe(0, {"SET OUT 0 STATE 1", "WAIT 100", "WAIT SENSOR 2 1", "SET OUT 0 STATE 0", "WAIT SENSOR 3 1"}, 2);
     int32_t value = 0;
     reset_console_capture();
     machine_recipe_handle(recipe_event(EVT_START, 0));
@@ -1816,9 +1616,8 @@ static void test_recipe_run()
     check(recipe_runner_step() == 3, "paso 3: esperando al sensor");
     check(machine_get_param(DOMAIN_RECIPE, 0, PARAM_STEP, &value) && value == 3, "GET RECIPE 0 STEP");
     sim_sensor[2] = 1;
-    sim_motor[0] = 1; // motor en marcha
     recipe_loop(3);
-    check(out0_state() == 0 && recipe_runner_step() == 5, "pasos 4 y 5: salida apagada, esperando al motor");
+    check(out0_state() == 0 && recipe_runner_step() == 5, "pasos 4 y 5: salida apagada, esperando al sensor 3");
 
     reset_console_capture();
     machine_recipe_handle(recipe_event(EVT_SET, 0, PARAM_ADD, 0, "WAIT 1"));
@@ -1827,7 +1626,7 @@ static void test_recipe_run()
     machine_recipe_handle(recipe_event(EVT_START, 1));
     check(console_error_count() == 1, "solo una receta a la vez");
 
-    sim_motor[0] = 0;
+    sim_sensor[3] = 1;
     recipe_loop(2);
     check(recipe_runner_cycle() == 2 && recipe_runner_step() == 2 && out0_state() == 1,
           "segundo ciclo: vuelve a empezar por el paso 1");
@@ -2037,11 +1836,11 @@ static void test_status_report()
     check(s.find("\"state\":\"IDLE\"") != std::string::npos && s.find("\"fault\":\"NONE\"") != std::string::npos &&
               s.find("\"recipe\":null") != std::string::npos,
           "estado general");
-    check(s.find("{\"id\":0,\"name\":\"MOTOR1\"") != std::string::npos &&
+    check(s.find("motors") == std::string::npos &&
               s.find("{\"id\":1,\"name\":\"SENS2\"") != std::string::npos &&
               s.find("{\"id\":0,\"name\":\"RELAY1\",\"pwm\":false") != std::string::npos &&
               s.find("{\"id\":1,\"name\":\"PWM1\",\"pwm\":true") != std::string::npos,
-          "motores, sensores y salidas con sus nombres de config/");
+          "sensores y salidas con sus nombres de config/, sin motores");
 
     machine_register_domain(DOMAIN_COUNTER, domain_counter_ops());
     sensor_init();
@@ -2182,7 +1981,6 @@ static void test_dashboard()
         input_level[def.pin] = HIGH;
     sensor_init();
     output_init();
-    motor_init();
     counter_init();
     fake_wifi_reset();
     net_init();
@@ -2194,7 +1992,7 @@ static void test_dashboard()
     check(strcmp(view.lines[0], "IDLE") == 0, "producción: estado sin receta");
     check(strcmp(view.lines[1], "Contador sin asignar") == 0 && view.lines[2][0] == '\0',
           "producción: sin contador asignado");
-    check(strcmp(view.lines[3], "M0 - M1 -") == 0, "producción: motores parados, sin WiFi ni telnet");
+    check(view.lines[3][0] == '\0', "producción: sin WiFi ni telnet");
 
     check(counter_assign(1, 1) && counter_set_value(1, 123456), "contador 1 sobre SENS2");
     dashboard_render(DASH_PRODUCTION, &view);
@@ -2214,11 +2012,11 @@ static void test_dashboard()
 
     dashboard_render(DASH_IO, &view);
     check_widths(view, "E/S: 4 líneas de 20 como máximo");
-    check(strcmp(view.lines[0], "IN 0 0 0 0 0 0") == 0, "E/S: estado de las 6 entradas");
+    check(strcmp(view.lines[0], "IN 0 0 0 0") == 0, "E/S: estado de las 4 entradas");
     check(strcmp(view.lines[1], "OUT 0 0") == 0, "E/S: salidas apagadas");
     check(strncmp(view.lines[2], "S2 ", 3) == 0 && strstr(view.lines[2], "% S3 ") && strstr(view.lines[2], "mV"),
           "E/S: analógicas con su unidad");
-    check(strcmp(view.lines[3], "P0 0 P1 0") == 0, "E/S: posición de los motores");
+    check(view.lines[3][0] == '\0', "E/S: sin motores, cuarta línea libre");
     output_set_duty(1, 45);
     output_start(1);
     output_set_state(0, 1);
@@ -2243,7 +2041,7 @@ static void test_dashboard()
     dashboard_render(DASH_SYSTEM, &view);
     check(strcmp(view.lines[1], "Senal -61dBm  Tel:no") == 0, "sistema: telnet sin sesión");
     dashboard_render(DASH_PRODUCTION, &view);
-    check(strcmp(view.lines[3], "M0 - M1 -         W") == 0, "producción: indicador W con WiFi");
+    check(strcmp(view.lines[3], "                  W") == 0, "producción: indicador W con WiFi");
     net_stop();
     telnet_set_password("");
 
@@ -2475,11 +2273,6 @@ int main(int argc, char **argv)
     {
         test_sensors();
         test_sensor_domain();
-    }
-    if (strcmp(group, "all") == 0 || strcmp(group, "motor") == 0)
-    {
-        test_motors();
-        test_motor_domain();
     }
     if (strcmp(group, "all") == 0 || strcmp(group, "input") == 0)
     {

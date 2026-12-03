@@ -2,16 +2,16 @@
 ***** ESTRUCTURA *****
 
 app        → arranque y bucle: inicializa en orden y conecta todo (app_init / app_run)
-config     → pines, tablas de actuadores / sensores / motores y configuración guardable
+config     → pines, tablas de actuadores / sensores y configuración guardable
 core       → núcleo: cola de eventos, FSM (estados, despacho, OK/ERR), modelo del
              lenguaje (tipos, nombres, capacidades, validación) y HELP
 domains    → traducen eventos a llamadas de módulo; uno por dominio del lenguaje
 input      → generan eventos: consola serie (parser), encoder, teclado y el
              ejecutor de recetas (input/recipe)
-modules    → funcionalidades: motor, sensor, output, clock, ui, console,
+modules    → funcionalidades: sensor, output, clock, ui, console,
              persistence, status_led, safety (E-STOP), system, net (WiFi,
              dashboard web informativo y consola telnet con contraseña), counter (contadores asignables a entradas)
-drivers    → hardware: stepper, salidas, RTC, LCD 20x4 u OLED 128x64 (detección
+drivers    → hardware: salidas, RTC, LCD 20x4 u OLED 128x64 (detección
              automática, config/display.h), LED, buzzer, NVS, WiFi
 platform   → base: bus I2C y transporte serie
 lib        → utilidades genéricas: crc32, fecha y hora, aceleración del encoder
@@ -50,10 +50,10 @@ página, pulsar abre el menú (vuelve solo tras 30 s sin tocarlo).
 
     1 Producción   estado y receta (R0 paso/total c ciclo/total), contador
                    principal (el primero con entrada asignada), ritmo en u/min
-                   (media del último minuto), motores e indicadores W (WiFi)
+                   (media del último minuto) e indicadores W (WiFi)
                    y T (sesión telnet). Con FAULT o E-STOP: motivo y qué hacer.
     2 E/S          entradas (0/1), salidas (PWM con su nivel), analógicas con
-                   su unidad y posición de los motores.
+                   su unidad.
     3 Sistema      IP o estado de la WiFi, señal y telnet, tiempo encendido y
                    hora (si el reloj está ajustado), motivo del último reinicio
                    (termina en '!' si fue anómalo: BROWNOUT, watchdog...).

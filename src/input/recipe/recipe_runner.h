@@ -8,7 +8,6 @@
 // Un paso es un comando de consola o una espera:
 //   WAIT <ms>                    pausa (0..3600000 ms)
 //   WAIT SENSOR <id> <0|1>       hasta que el sensor tenga ese estado
-//   WAIT MOTOR <id>              hasta que el motor termine (estado IDLE)
 //
 // - Un comando pasa al siguiente paso cuando la FSM lo da por ejecutado (OK);
 //   si falla, la receta se aborta con paro seguro.
@@ -22,14 +21,13 @@ typedef enum
     STEP_INVALID = 0,
     STEP_COMMAND,
     STEP_WAIT_TIME,
-    STEP_WAIT_SENSOR,
-    STEP_WAIT_MOTOR
+    STEP_WAIT_SENSOR
 } RecipeStepKind;
 
 typedef struct
 {
     RecipeStepKind kind;
-    uint8_t id;    // sensor o motor
+    uint8_t id;    // sensor
     int32_t value; // ms o estado esperado
 } RecipeStep;
 

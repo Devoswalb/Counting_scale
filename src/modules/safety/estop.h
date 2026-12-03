@@ -7,7 +7,7 @@
 // el pin pasa a HIGH y la máquina entra en E-STOP (fallo seguro).
 //
 // IMPORTANTE: esta entrada solo informa al firmware. La parada de emergencia
-// real debe cortar la alimentación de los motores por hardware.
+// real debe cortar la alimentación de los actuadores por hardware.
 
 void estop_init(void);
 void estop_update(void);

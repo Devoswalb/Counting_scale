@@ -1,6 +1,5 @@
 #include "menu_table.h"
 #include "config/actuators.h"
-#include "config/motors.h"
 #include "config/sensors.h"
 #include "config/machine_config.h"
 
@@ -26,15 +25,7 @@
 const char unit_ms[] PROGMEM = "ms";
 const char unit_percent[] PROGMEM = "%";
 
-const char label_motor[] PROGMEM = "Motor";
 const char label_system[] PROGMEM = "System";
-const char label_speed[] PROGMEM = "Speed";
-const char label_stop[] PROGMEM = "Stop";
-const char label_motor_pos[] PROGMEM = "Pos";
-const char label_move_fwd[] PROGMEM = "Move +200";
-const char label_move_back[] PROGMEM = "Move -200";
-const char label_home[] PROGMEM = "Home";
-const char unit_hz[] PROGMEM = "Hz";
 const char label_back[] PROGMEM = "< Back";
 const char label_reset[] PROGMEM = "Reset";
 const char label_clock[] PROGMEM = "Clock";
@@ -59,17 +50,12 @@ const char label_day[] PROGMEM = "Day";
 const char label_hour[] PROGMEM = "Hour";
 const char label_minute[] PROGMEM = "Minute";
 const char label_second[] PROGMEM = "Second";
-const char label_motor0[] PROGMEM = "Motor 0";
-const char label_motor1[] PROGMEM = "Motor 1";
-const char label_accel[] PROGMEM = "Accel";
 const char label_stop_all[] PROGMEM = "Stop all";
 const char label_relay_time[] PROGMEM = "R1 time";
 const char label_relay_duty[] PROGMEM = "R1 duty";
 const char label_relay_blink_on[] PROGMEM = "R1 blink ON";
 const char label_relay_blink_off[] PROGMEM = "R1 blink OFF";
 const char label_pwm_on[] PROGMEM = "PWM1 ON";
-const char label_home1[] PROGMEM = "HOME1";
-const char label_home2[] PROGMEM = "HOME2";
 const char label_recipes[] PROGMEM = "Recipes";
 const char label_recipe0[] PROGMEM = "Start recipe 0";
 const char label_recipe1[] PROGMEM = "Start recipe 1";
@@ -87,23 +73,10 @@ const char label_resume[] PROGMEM = "Resume";
 const char label_pause[] PROGMEM = "Pause";
 
 // La tabla nombra instancias por número: comprobar que existen.
-static_assert(MOTOR_COUNT == 2, "menu_table: el menú Motor tiene un submenú por motor (Motor 0 y Motor 1)");
 static_assert(ACTUATOR_COUNT >= 2, "menu_table: Outputs usa OUT 0 (RELAY1) y OUT 1 (PWM1)");
 static_assert(CONFIG_RECIPE_COUNT == 4, "menu_table: Recipes tiene un elemento por receta");
 static_assert(CONFIG_COUNTER_COUNT == 4, "menu_table: Counters tiene un submenú por contador");
-static_assert(SENSOR_COUNT > SENSOR_ID_HOME2, "menu_table: Sensors muestra los sensores 0..3, HOME1 y HOME2");
-
-// Submenú de un motor: los mismos ítems, cambia la instancia `n`.
-// Usa los ids first_id .. first_id + 7.
-#define MOTOR_MENU(menu_id, first_id, n)                                                                                                                      \
-    {(first_id) + 0, menu_id, MENU_ITEM_PARAM, label_speed, unit_hz, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_SPEED), TOK_NUM(0)}}, \
-    {(first_id) + 1, menu_id, MENU_ITEM_PARAM, label_accel, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_ACCEL), TOK_NUM(0)}}, \
-    {(first_id) + 2, menu_id, MENU_ITEM_VALUE, label_motor_pos, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_POS), TOK_NUM(0)}}, \
-    {(first_id) + 3, menu_id, MENU_ITEM_COMMAND, label_move_fwd, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_MOVE), TOK_NUM(200)}}, \
-    {(first_id) + 4, menu_id, MENU_ITEM_COMMAND, label_move_back, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_MOVE), TOK_NUM(-200)}}, \
-    {(first_id) + 5, menu_id, MENU_ITEM_COMMAND, label_home, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n), TOK_PARAM(PARAM_HOME), TOK_NUM(-1)}}, \
-    {(first_id) + 6, menu_id, MENU_ITEM_COMMAND, label_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_MOTOR), TOK_NUM(n)}}, \
-    {(first_id) + 7, menu_id, MENU_ITEM_BACK, label_back}
+static_assert(SENSOR_COUNT >= 4, "menu_table: Sensors muestra los sensores 0..3");
 
 // Submenú de un contador: cuenta en vivo, entrada (sensor, -1 = ninguna),
 // borrar, reanudar y pausar. Usa los ids first_id .. first_id + 5.
@@ -119,15 +92,7 @@ static_assert(SENSOR_COUNT > SENSOR_ID_HOME2, "menu_table: Sensors muestra los s
 // Los ids no tienen que ser consecutivos; el orden de las filas es el del menú.
 const MenuItem menu_table[] PROGMEM =
     {
-        {0, 255, MENU_ITEM_SUBMENU, label_motor},
         {2, 255, MENU_ITEM_SUBMENU, label_system},
-
-        // Motores (config/motors.h): un submenú por motor
-        {41, 0, MENU_ITEM_SUBMENU, label_motor0},
-        {42, 0, MENU_ITEM_SUBMENU, label_motor1},
-        {5, 0, MENU_ITEM_BACK, label_back},
-        MOTOR_MENU(41, 60, 0),
-        MOTOR_MENU(42, 70, 1),
 
         // Sistema: parar todo (STOP global) y rearmar tras FAULT / E-STOP
         {4, 2, MENU_ITEM_COMMAND, label_stop_all, NO_UNIT, {TOK_CMD(EVT_STOP)}},
@@ -167,8 +132,6 @@ const MenuItem menu_table[] PROGMEM =
         {32, 29, MENU_ITEM_VALUE, label_sens2, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(1), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {33, 29, MENU_ITEM_VALUE, label_pot1, unit_percent, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(2), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
         {34, 29, MENU_ITEM_VALUE, label_an2, unit_mv, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(3), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
-        {48, 29, MENU_ITEM_VALUE, label_home1, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(SENSOR_ID_HOME1), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
-        {49, 29, MENU_ITEM_VALUE, label_home2, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(SENSOR_ID_HOME2), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {35, 29, MENU_ITEM_COMMAND, label_reset_count1, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
         {36, 29, MENU_ITEM_BACK, label_back},
 

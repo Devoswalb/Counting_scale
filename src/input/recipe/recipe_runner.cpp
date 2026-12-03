@@ -38,7 +38,7 @@ static bool id_in_range(DomainType domain, int32_t id)
 
 static RecipeStepKind wait_usage(void)
 {
-    Console_Print(MSG_ERR, "Usage: WAIT <ms> | WAIT SENSOR <id> <0|1> | WAIT MOTOR <id>");
+    Console_Print(MSG_ERR, "Usage: WAIT <ms> | WAIT SENSOR <id> <0|1>");
     return STEP_INVALID;
 }
 
@@ -57,13 +57,6 @@ static RecipeStepKind parse_wait(char *words[], int count, RecipeStep *out)
         out->kind = STEP_WAIT_SENSOR;
         out->id = static_cast<uint8_t>(a);
         out->value = b;
-        return out->kind;
-    }
-    if (count == 3 && strcmp(words[1], "MOTOR") == 0 && utils_parse_int32(words[2], &a) &&
-        id_in_range(DOMAIN_MOTOR, a))
-    {
-        out->kind = STEP_WAIT_MOTOR;
-        out->id = static_cast<uint8_t>(a);
         return out->kind;
     }
     return wait_usage();
@@ -176,7 +169,6 @@ static void run_step(void)
         break;
     case STEP_WAIT_TIME:
     case STEP_WAIT_SENSOR:
-    case STEP_WAIT_MOTOR:
         wait_step = parsed;
         wait_since = millis();
         phase = PHASE_WAITING;
@@ -196,8 +188,6 @@ static bool wait_done(void)
         return millis() - wait_since >= static_cast<uint32_t>(wait_step.value);
     case STEP_WAIT_SENSOR:
         return machine_get_param(DOMAIN_SENSOR, wait_step.id, PARAM_STATE, &value) && value == wait_step.value;
-    case STEP_WAIT_MOTOR:
-        return machine_get_param(DOMAIN_MOTOR, wait_step.id, PARAM_STATE, &value) && value == 0;
     default:
         return true;
     }

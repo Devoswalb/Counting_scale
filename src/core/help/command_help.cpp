@@ -20,18 +20,6 @@ static const EventType LISTED_CMDS[] = {EVT_START, EVT_STOP, EVT_SET, EVT_GET, E
 // Textos por dominio (el resto sale de la tabla de capacidades)
 //------------------------------------------------------------
 
-static const char *const MOTOR_EXAMPLES[] = {
-    "SET MOTOR 0 SPEED 800  steps/s",
-    "SET MOTOR 0 ACCEL 2000 steps/s2",
-    "SET MOTOR 0 MOVE 200   relative steps",
-    "SET MOTOR 0 POS 0      absolute position",
-    "SET MOTOR 0 RUN -1     continuous, RUN 0 stops",
-    "SET MOTOR 0 HOME -1    seek limit switch, POS=0",
-    "SET MOTOR 0 ORIGIN 0   set position, no motion",
-    "GET MOTOR 0            summary",
-    nullptr,
-};
-
 static const char *const SENSOR_EXAMPLES[] = {
     "GET SENSOR 2           summary",
     "GET SENSOR 2 VALUE",
@@ -85,8 +73,6 @@ static const char *const RECIPE_EXAMPLES[] = {
     "SET RECIPE 0 ADD \"SET OUT 0 STATE 1\"",
     "SET RECIPE 0 ADD \"WAIT 500\"     ms",
     "SET RECIPE 0 ADD \"WAIT SENSOR 0 1\"",
-    "SET RECIPE 0 ADD \"SET MOTOR 0 MOVE 200\"",
-    "SET RECIPE 0 ADD \"WAIT MOTOR 0\"  until done",
     "SET RECIPE 0 STEP 2 \"WAIT 800\"  replace",
     "SET RECIPE 0 INSERT 1 \"...\"     insert",
     "SET RECIPE 0 DELETE 3     (0 = all)",
@@ -124,8 +110,6 @@ typedef struct
 
 // Orden en que aparecen en HELP. MENU (teclas del encoder) y SYSTEM no se listan.
 static const DomainHelp DOMAIN_HELP[] = {
-    {DOMAIN_MOTOR, "stepper motors (A4988)", BIT64(PARAM_STATE), MOTOR_EXAMPLES,
-     "SAVE MOTOR <id>    stores SPEED, ACCEL and HOME dir"},
     {DOMAIN_SENSOR, "inputs", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE), SENSOR_EXAMPLES,
      "SAVE SENSOR <id>   stores LOW / HIGH (analog)"},
     {DOMAIN_OUTPUT, "actuators", 0, OUTPUT_EXAMPLES,
@@ -207,7 +191,7 @@ static void print_overview(void)
         format_cmds(caps, cmds, sizeof(cmds));
         Console_Print(MSG_OUT, "  %-7s %-6s %-24s %s", domain_toString(h.domain), ids, cmds, h.summary);
     }
-    Console_Print(MSG_OUT, "Example: HELP MOTOR");
+    Console_Print(MSG_OUT, "Example: HELP SENSOR");
 }
 
 static void print_domain(DomainType domain)

@@ -10,7 +10,6 @@ src/
 │   ├── display.h
 │   ├── machine_config.cpp
 │   ├── machine_config.h
-│   ├── motors.h
 │   ├── pins.h
 │   └── sensors.h
 ├── core/
@@ -52,8 +51,6 @@ src/
 │   ├── domain_custom.h
 │   ├── domain_factory.cpp
 │   ├── domain_factory.h
-│   ├── domain_motor.cpp
-│   ├── domain_motor.h
 │   ├── domain_output.cpp
 │   ├── domain_output.h
 │   ├── domain_recipe.cpp
@@ -85,9 +82,6 @@ src/
 │   ├── rtc/
 │   │   ├── rtc_chip.cpp
 │   │   └── rtc_chip.h
-│   ├── stepper/
-│   │   ├── stepper_driver.cpp
-│   │   └── stepper_driver.h
 │   ├── storage/
 │   │   ├── storage_driver.cpp
 │   │   └── storage_driver.h
@@ -148,9 +142,6 @@ src/
 │   ├── led/
 │   │   ├── status_led.cpp
 │   │   └── status_led.h
-│   ├── motor/
-│   │   ├── motor.cpp
-│   │   └── motor.h
 │   ├── net/
 │   │   ├── console_session.cpp
 │   │   ├── console_session.h

@@ -51,7 +51,7 @@ typedef enum
 typedef struct
 {
     EventType type;    // Qué ocurrió
-    DomainType domain; // MOTOR, LED, SENSOR
+    DomainType domain; // SENSOR, OUT, CLOCK...
     uint8_t id;        // Instancia Quién lo generó / a quién aplica
     ParamType param;   // SPEED, POSITION, ...
     int32_t value;     // Dato asociado

@@ -56,7 +56,7 @@ bool evaluate_command(Token *tokens, int token_count, Event *out)
         out->domain = DOMAIN_SYSTEM;
         return true;
 
-    case 2: // HELP MOTOR | FACTORY MOTOR: dominio sin id
+    case 2: // HELP SENSOR | FACTORY SENSOR: dominio sin id
         if ((out->type != EVT_HELP && out->type != EVT_FACTORY) || tokens[1].type != TOKEN_DOMAIN)
             return false;
         out->domain = tokens[1].domain;

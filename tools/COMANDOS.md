@@ -15,8 +15,8 @@ detalle de un dominio, con rangos y ejemplos.
 COMANDO DOMINIO id [PARÁMETRO] [valor]
 ```
 
-- No distingue mayúsculas: `set motor 0 speed 800` = `SET MOTOR 0 SPEED 800`.
-- `id` es el número de instancia (motor 0, sensor 3...). Los dominios con una
+- No distingue mayúsculas: `set out 0 duty 50` = `SET OUT 0 DUTY 50`.
+- `id` es el número de instancia (salida 0, sensor 3...). Los dominios con una
   sola instancia usan siempre `0`.
 - Valores: números enteros (con signo), textos entre comillas (`"Linea A"`,
   hasta 40 caracteres), fechas (`2026-11-19`) y horas (`10:30:00`).
@@ -29,7 +29,7 @@ COMANDO DOMINIO id [PARÁMETRO] [valor]
 |---|---|
 | `SET` | Cambia un valor o lanza una acción. Se aplica al momento |
 | `GET` | Consulta. Sin parámetro, resumen; con parámetro, `DOMINIO id PARÁMETRO=valor` |
-| `START` / `STOP` | Arranca o para (la máquina, un motor, una receta...) |
+| `START` / `STOP` | Arranca o para (la máquina, una salida, una receta...) |
 | `SAVE` | Guarda la configuración de ese dominio para que se conserve al reiniciar |
 | `RESET` | Rearma la máquina tras FAULT o E-STOP |
 | `HELP` | Ayuda |
@@ -67,8 +67,8 @@ se escribe directamente con `SAVE`, y el reloj lo mantiene el RTC.
 `SPLASH`, `RECIPE` (editar; arrancar exige IDLE), `WIFI`, `COUNTER` y el menú.
 Lo demás responde `[ERR] Blocked in <estado>: send RESET`.
 
-**Paro seguro**: `STOP`, FAULT y E-STOP detienen en seco todos los motores,
-apagan todas las salidas y abortan la receta en curso.
+**Paro seguro**: `STOP`, FAULT y E-STOP apagan todas las salidas y abortan la
+receta en curso.
 
 ---
 
@@ -87,49 +87,14 @@ apagan todas las salidas y abortan la receta en curso.
 
 `FACTORY` pide confirmación: hay que repetir el mismo comando antes de 10 s.
 No se acepta en RUNNING (enviar `STOP` antes). Dominios con configuración
-guardada: `CUSTOM`, `OUT`, `SENSOR`, `MOTOR`, `CONSOLE`, `SPLASH`, `RECIPE`
+guardada: `CUSTOM`, `OUT`, `SENSOR`, `CONSOLE`, `SPLASH`, `RECIPE`
 (las 4 recetas), `WIFI`, `COUNTER`.
 
 ---
 
 ## 4. Dominios
 
-### MOTOR: motores paso a paso (A4988), id 0..1
-
-| Parámetro | Rango | Efecto |
-|---|---|---|
-| `SPEED` | 1..50000 pasos/s | Velocidad máxima |
-| `ACCEL` | 1..1000000 pasos/s² | Aceleración y frenado |
-| `POS` | ±10000000 | Ir a una posición absoluta |
-| `MOVE` | ±10000000 | Moverse esa cantidad de pasos (relativo) |
-| `RUN` | -1, 0, 1 | Giro continuo en un sentido; `0` para con rampa |
-| `HOME` | -1, 1 | Buscar el final de carrera en ese sentido; al encontrarlo, posición = 0 |
-| `ORIGIN` | ±10000000 | Fijar la posición actual sin moverse (solo en reposo) |
-| `STATE` | solo lectura | 0 IDLE, 1 MOVING, 2 RUNNING, 3 HOMING |
-
-| Comando | Efecto |
-|---|---|
-| `START MOTOR n` | Giro continuo hacia + (= `RUN 1`) |
-| `STOP MOTOR n` | Parar con rampa |
-| `GET MOTOR n` | `MOTOR 0 MOTOR1 IDLE POS=0 TARGET=0 SPEED=800 ACCEL=2000 HOMED=0 LIMIT=0 HOME_DIR=-1` |
-| `SAVE MOTOR n` | Guarda SPEED, ACCEL y el sentido de HOME |
-
-Notas:
-- El homing va como máximo a 1000 pasos/s y recorre como mucho 200000 pasos.
-- Las cantidades son pasos del driver: con micropasos (1/8, 1/16) una vuelta
-  son más pasos.
-- `SET MOTOR ... POS/MOVE/RUN/HOME` responden en cuanto el movimiento empieza,
-  no cuando termina (en una receta, usar `WAIT MOTOR`).
-
-```
-SET MOTOR 0 SPEED 800
-SET MOTOR 0 HOME -1
-SET MOTOR 0 POS 1600
-SET MOTOR 0 RUN 1
-STOP MOTOR 0
-```
-
-### SENSOR: entradas, id 0..5
+### SENSOR: entradas, id 0..3
 
 | id | Nombre | Tipo | Pin |
 |---|---|---|---|
@@ -137,8 +102,6 @@ STOP MOTOR 0
 | 1 | SENS2 | Digital | GPIO35 |
 | 2 | POT1 | Analógica, 0..100 % | GPIO36 (VP) |
 | 3 | AN2 | Analógica, 0..3300 mV | GPIO39 (VN) |
-| 4 | HOME1 | Digital (final de carrera motor 0) | GPIO13 |
-| 5 | HOME2 | Digital (final de carrera motor 1) | GPIO14 |
 
 | Parámetro | Rango | Efecto |
 |---|---|---|
@@ -182,7 +145,7 @@ cuenta no se guarda: vuelve a 0 al reiniciar.
 
 | Parámetro | Rango | Efecto |
 |---|---|---|
-| `INPUT` | -1..5 | Sensor que cuenta (-1 = ninguno). Asignar pone la cuenta a 0 |
+| `INPUT` | -1..3 | Sensor que cuenta (-1 = ninguno). Asignar pone la cuenta a 0 |
 | `VALUE` | 0..1000000 | Cuenta; `SET ... VALUE 0` la borra |
 | `STATE` | solo lectura | 1 contando, 0 en pausa |
 
@@ -287,10 +250,9 @@ escribieran por la consola, uno tras otro, con esperas entre ellos.
 
 | Paso | Efecto |
 |---|---|
-| Un comando | Cualquier comando de dominio: `SET OUT 0 STATE 1`, `SET MOTOR 0 MOVE 200`... |
+| Un comando | Cualquier comando de dominio: `SET OUT 0 STATE 1`, `SET OUT 1 DUTY 40`... |
 | `WAIT <ms>` | Pausa de 0..3600000 ms (1 hora) |
 | `WAIT SENSOR <id> <0\|1>` | Espera a que el sensor tenga ese estado |
-| `WAIT MOTOR <id>` | Espera a que el motor termine (estado IDLE) |
 
 No se admiten como paso: los comandos generales (`START`, `STOP`, `RESET`,
 `GET` sin dominio), los del dominio `RECIPE`, `HELP` y `FACTORY`.
@@ -328,8 +290,6 @@ También desde el menú de la pantalla: **Recipes → Start recipe 0..3** y
 Cómo avanza:
 1. Ejecuta un paso por vuelta del programa principal.
 2. Un **comando** pasa al siguiente paso cuando la máquina lo da por ejecutado.
-   Los movimientos de motor se dan por ejecutados al empezar: para esperar a
-   que terminen, añadir `WAIT MOTOR`.
 3. Un **WAIT** retiene la receta hasta que se cumple.
 4. Al terminar el último paso empieza el ciclo siguiente; tras el último ciclo
    la máquina vuelve a IDLE **sin tocar las salidas**: quedan como las dejó la
@@ -344,15 +304,15 @@ started`, `done`...), en `GET RECIPE n`, en el dashboard de la pantalla
 | Causa | Qué pasa |
 |---|---|
 | Termina los ciclos | Vuelve a IDLE; salidas como estén |
-| `STOP RECIPE n` o `STOP` | Paro seguro (motores parados, salidas apagadas) y IDLE |
+| `STOP RECIPE n` o `STOP` | Paro seguro (salidas apagadas) y IDLE |
 | E-STOP o FAULT | Paro seguro; la receta se aborta |
 | Un paso falla (rechazado o bloqueado) | Paro seguro: `[ERR] RECIPE 0 aborted at step 3: command failed` |
 | La máquina sale de RUNNING por otro motivo | La receta se detiene |
 
 ### 5.5 Precauciones
 
-- **Los WAIT no tienen tiempo máximo.** Si el sensor nunca cambia o el motor
-  no termina, la receta queda esperando hasta que se pare con `STOP`.
+- **Los WAIT no tienen tiempo máximo.** Si el sensor nunca cambia, la receta
+  queda esperando hasta que se pare con `STOP`.
 - **La consola sigue activa durante la receta**: un comando escrito a mano se
   ejecuta en medio de ella.
 - **Un paso no puede llevar comillas**: no caben comandos con texto
@@ -363,17 +323,13 @@ started`, `done`...), en `GET RECIPE n`, en el dashboard de la pantalla
 
 ### 5.6 Ejemplos
 
-**Banda transportadora: avanzar hasta detectar un producto, marcarlo y seguir
-(sin fin)**
+**Marcado: esperar un producto en SENS2, dar un pulso al relé y seguir (sin fin)**
 
 ```
 SET RECIPE 0 DELETE 0
-SET RECIPE 0 ADD "SET MOTOR 0 SPEED 800"
-SET RECIPE 0 ADD "SET MOTOR 0 RUN 1"
 SET RECIPE 0 ADD "WAIT SENSOR 1 1"
-SET RECIPE 0 ADD "SET MOTOR 0 RUN 0"
-SET RECIPE 0 ADD "WAIT MOTOR 0"
 SET RECIPE 0 ADD "SET OUT 0 PULSE 200"
+SET RECIPE 0 ADD "WAIT SENSOR 1 0"
 SET RECIPE 0 ADD "WAIT 500"
 SET RECIPE 0 CYCLES 0
 SAVE RECIPE 0
@@ -382,26 +338,24 @@ START RECIPE 0
 
 Con `SET COUNTER 0 INPUT 1` el contador lleva la cuenta de productos.
 
-**Posicionado con referencia: buscar el origen, ir a una posición, activar la
-salida 1 s y volver (10 veces)**
+**Secuencia temporizada: encender el relé 1 s, la salida PWM al 40 % durante
+2 s y apagar (10 veces)**
 
 ```
 SET RECIPE 1 DELETE 0
-SET RECIPE 1 ADD "SET MOTOR 0 HOME -1"
-SET RECIPE 1 ADD "WAIT MOTOR 0"
-SET RECIPE 1 ADD "SET MOTOR 0 POS 1600"
-SET RECIPE 1 ADD "WAIT MOTOR 0"
 SET RECIPE 1 ADD "SET OUT 0 STATE 1"
 SET RECIPE 1 ADD "WAIT 1000"
 SET RECIPE 1 ADD "SET OUT 0 STATE 0"
-SET RECIPE 1 ADD "SET MOTOR 0 POS 0"
-SET RECIPE 1 ADD "WAIT MOTOR 0"
+SET RECIPE 1 ADD "SET OUT 1 DUTY 40"
+SET RECIPE 1 ADD "START OUT 1"
+SET RECIPE 1 ADD "WAIT 2000"
+SET RECIPE 1 ADD "STOP OUT 1"
 SET RECIPE 1 CYCLES 10
 SAVE RECIPE 1
 ```
 
 Para corregir un paso: `GET RECIPE 1` muestra los números y
-`SET RECIPE 1 STEP 3 "SET MOTOR 0 POS 2000"` lo sustituye.
+`SET RECIPE 1 STEP 2 "WAIT 1500"` lo sustituye.
 
 ---
 
@@ -409,8 +363,7 @@ Para corregir un paso: `GET RECIPE 1` muestra los números y
 
 | Elemento | Límite |
 |---|---|
-| Motores | 2 (id 0..1) |
-| Sensores | 6 (id 0..5) |
+| Sensores | 4 (id 0..3) |
 | Salidas | 2 (id 0..1) |
 | Contadores | 4 (id 0..3), hasta 1000000 |
 | Recetas | 4 × 24 pasos de 40 caracteres |
@@ -420,6 +373,6 @@ Para corregir un paso: `GET RECIPE 1` muestra los números y
 | Clave WiFi | 8..40 caracteres o red abierta |
 | Contraseña telnet | 8..32 caracteres sin espacios |
 
-Las tablas de motores, sensores y salidas están en `src/config/` (motors.h,
-sensors.h, actuators.h): cambiar el hardware de un proyecto es editar esas
+Las tablas de sensores y salidas están en `src/config/` (sensors.h,
+actuators.h): cambiar el hardware de un proyecto es editar esas
 tablas.

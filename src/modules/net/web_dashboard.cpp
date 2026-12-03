@@ -33,7 +33,6 @@ header a{color:var(--run);text-decoration:none;font-weight:500}header a:hover{te
 <span class="badge" id="state">…</span></header>
 <main>
 <section><h2>General</h2><table id="general"></table></section>
-<section><h2>Motores</h2><table><thead><tr><th>Motor</th><th>Estado</th><th class="n">Posición</th><th class="n">Velocidad</th></tr></thead><tbody id="motors"></tbody></table></section>
 <section><h2>Sensores</h2><table><thead><tr><th>Sensor</th><th>Estado</th><th class="n">Valor</th><th class="n">Cuenta</th></tr></thead><tbody id="sensors"></tbody></table></section>
 <section><h2>Salidas</h2><table><thead><tr><th>Salida</th><th>Estado</th><th class="n">Duty</th></tr></thead><tbody id="outputs"></tbody></table></section>
 <section><h2>Contadores</h2><table><thead><tr><th>Contador</th><th>Entrada</th><th class="n">Cuenta</th><th>Estado</th></tr></thead><tbody id="counters"></tbody></table></section>
@@ -49,7 +48,6 @@ async function tick(){try{const r=await fetch('/api/status',{cache:'no-store'});
 $('err').style.display='none';const b=$('state');b.textContent=d.state;b.className='badge '+d.state;
 fill('general',[['Firmware',d.fw],['Fallo',d.fault],['Reloj',d.clock||'sin ajustar'],
 ['Receta',d.recipe?('Receta '+d.recipe.id+' · paso '+d.recipe.step):'ninguna'],['En marcha desde',dur(d.uptime)],['WiFi',d.wifi.rssi+' dBm']]);
-fill('motors',d.motors.map(m=>[m.name,m.state,m.pos,m.speed]));
 fill('sensors',d.sensors.map(s=>[s.name,dot(s.state),s.value+(s.unit?' '+s.unit:''),s.count]));
 fill('outputs',d.outputs.map(o=>[o.name,dot(o.state),o.pwm?o.duty+' %':'—']));
 fill('counters',d.counters.map(c=>['C'+c.id,c.input<0?'—':c.input_name,c.value,c.input<0?'—':(c.running?'contando':'en pausa')]));

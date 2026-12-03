@@ -8,9 +8,9 @@
 // página; pulsar abre el menú (modules/ui/ui.cpp).
 //
 // 1 Producción: estado y receta, contador principal (el primero con entrada
-//   asignada), su ritmo, motores e indicadores W (WiFi) y T (sesión telnet).
+//   asignada), su ritmo e indicadores W (WiFi) y T (sesión telnet).
 //   Con FAULT o E-STOP, el motivo y qué hacer ocupan las líneas 1-3.
-// 2 E/S: entradas, salidas, valores analógicos y posición de los motores.
+// 2 E/S: entradas, salidas y valores analógicos.
 // 3 Sistema: red, señal y telnet, tiempo encendido y hora, motivo del último
 //   reinicio.
 

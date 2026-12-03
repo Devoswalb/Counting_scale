@@ -7,7 +7,7 @@
 // Configuración persistente por secciones (una clave de NVS por sección):
 //   cust   textos CUSTOM          out    actuadores
 //   sens   umbrales de sensores
-//   motor  motores                cons   consola
+//   cons   consola
 //   splash pantalla inicial      rcp0..rcp3  recetas
 //   wifi   red WiFi                cnt    entradas de los contadores
 //

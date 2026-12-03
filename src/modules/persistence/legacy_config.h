@@ -31,7 +31,12 @@ typedef struct
     OutputConfig led[2]; // LEDs: eliminados, se ignoran al importar
     OutputConfig out[CONFIG_OUTPUT_COUNT];
     SensorConfig sensor[CONFIG_SENSOR_COUNT];
-    MotorConfig motor[CONFIG_MOTOR_COUNT];
+    struct
+    {
+        uint32_t speed;
+        uint32_t accel;
+        int8_t home_dir;
+    } motor[2]; // motores: eliminados, se ignoran al importar
 } LegacyMachineConfigV5;
 
 typedef struct

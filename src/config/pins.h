@@ -40,16 +40,13 @@ constexpr uint8_t PIN_SENSOR2 = 35; // digital (pull-up externa)
 constexpr uint8_t PIN_SENSOR3 = 36; // analógica (ADC1_CH0, "VP")
 constexpr uint8_t PIN_SENSOR4 = 39; // analógica (ADC1_CH3, "VN")
 
-// --- Motores paso a paso (A4988), máximo 2 (ver config/motors.h) ---
-constexpr uint8_t PIN_MOTOR_ENABLE = 23; // compartido, activo en bajo
-constexpr uint8_t PIN_MOTOR1_STEP = 18;
-constexpr uint8_t PIN_MOTOR1_DIR = 19;
-constexpr uint8_t PIN_MOTOR2_STEP = 16;
-constexpr uint8_t PIN_MOTOR2_DIR = 17;
+// --- Balanza: amplificador HX711 de la célula de carga (antes motor 1) ---
+constexpr uint8_t PIN_HX711_DOUT = 19; // dato (entrada)
+constexpr uint8_t PIN_HX711_SCK = 18;  // reloj (salida)
 
-// Finales de carrera de los motores (contacto a GND, pull-up interno).
-// El GPIO 14 emite una señal durante el arranque: por eso se usa como entrada.
-constexpr uint8_t PIN_HOME1 = 13;
-constexpr uint8_t PIN_HOME2 = 14;
+// --- Pulsador o pedal opcional (antes HOME1): contacto a GND, pull-up interno ---
+constexpr uint8_t PIN_PEDAL = 13;
 
-// GPIO libre: 27 (antes LED ERROR). Para más E/S: expansor MCP23017 en el bus I2C.
+// GPIO libres: 14, 16, 17, 23 y 27. El 14 emite una señal durante el arranque:
+// usarlo solo como entrada. 16 y 17 están reservados para el estado del
+// cargador de la batería (futuro). Para más E/S: expansor MCP23017 en el bus I2C.

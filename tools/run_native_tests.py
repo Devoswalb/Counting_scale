@@ -32,9 +32,6 @@ SOURCES = [
     ROOT / "src/domains/domain_output.cpp",
     ROOT / "src/modules/sensor/sensor.cpp",
     ROOT / "src/domains/domain_sensor.cpp",
-    ROOT / "test/native/support/fake_stepper.cpp",
-    ROOT / "src/modules/motor/motor.cpp",
-    ROOT / "src/domains/domain_motor.cpp",
     ROOT / "src/domains/domain_custom.cpp",
     ROOT / "src/config/machine_config.cpp",
     ROOT / "src/modules/ui/splash.cpp",
@@ -75,7 +72,7 @@ CONSOLE_SOURCES = [
     ROOT / "src/lib/utils/utils.cpp",
 ]
 
-BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "motor", "ui", "recipe", "wifi", "counter"]
+BASE_GROUPS = ["numbers", "ids", "led", "input", "fsm", "clock", "output", "sensor", "ui", "recipe", "wifi", "counter"]
 
 
 def find_msvc():

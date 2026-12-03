@@ -7,12 +7,10 @@
 #include <string.h>
 
 #include "config/machine_config.h"
-#include "config/motors.h"
 #include "config/sensors.h"
 #include "core/fsm/machine.h"
 #include "input/recipe/recipe_runner.h"
 #include "modules/counter/counter.h"
-#include "modules/motor/motor.h"
 #include "modules/net/console_session.h"
 #include "modules/net/net.h"
 #include "modules/net/telnet_console.h"
@@ -134,22 +132,11 @@ int main_counter(void)
     return -1;
 }
 
-// Motores (velocidad real o '-' en reposo) e indicadores de red.
-void motors_line(char *out)
+// Indicadores de red, a la derecha.
+void indicators_line(char *out)
 {
-    Line line;
-    for (uint8_t i = 0; i < MOTOR_COUNT; i++)
-    {
-        const char *sep = i ? " " : "";
-        if (motor_get_state(i) == MotorState::IDLE)
-            line.add("%sM%u -", sep, static_cast<unsigned>(i));
-        else
-            line.add("%sM%u %ld%s", sep, static_cast<unsigned>(i),
-                     static_cast<long>(labs(static_cast<long>(motor_get_current_speed(i)))),
-                     MOTOR_COUNT == 1 ? "p/s" : "");
-    }
     const char indicators[3] = {net_state() == NET_CONNECTED ? 'W' : ' ', session_authenticated() ? 'T' : ' ', '\0'};
-    left_right(out, line.text, indicators);
+    left_right(out, "", indicators);
 }
 
 void page_production(MenuView *view)
@@ -191,7 +178,7 @@ void page_production(MenuView *view)
             left_right(view->lines[2], counter_running(c) ? "Ritmo" : "Pausa", rate);
         }
     }
-    motors_line(view->lines[3]);
+    indicators_line(view->lines[3]);
 }
 
 void page_io(MenuView *view)
@@ -229,12 +216,6 @@ void page_io(MenuView *view)
             break;
     }
     memcpy(view->lines[2], analog.text, analog.len + 1);
-
-    // Posición de los motores (pasos).
-    Line pos;
-    for (uint8_t i = 0; i < MOTOR_COUNT; i++)
-        pos.add("%sP%u %ld", i ? " " : "", static_cast<unsigned>(i), static_cast<long>(motor_get_position(i)));
-    memcpy(view->lines[3], pos.text, pos.len + 1);
 }
 
 void page_system(MenuView *view)

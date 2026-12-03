@@ -265,7 +265,7 @@ void menu_render(MenuView *view)
         strcpy_P(label, (PGM_P)item.label);
 
         // PARAM: editable. VALUE con comando asociado: solo lectura.
-        // (Un VALUE sin comando, como "Speed" del menú Motor, muestra solo el texto.)
+        // (Un VALUE sin comando muestra solo el texto.)
         const bool shows_value =
             item.type == MENU_ITEM_PARAM ||
             (item.type == MENU_ITEM_VALUE && menu_item_token_count(&item) > 0);

@@ -30,17 +30,6 @@ void config_defaults_sensor(MachineConfig *cfg)
     }
 }
 
-void config_defaults_motor(MachineConfig *cfg)
-{
-    memset(cfg->motor, 0, sizeof(cfg->motor));
-    for (uint8_t i = 0; i < CONFIG_MOTOR_COUNT; i++)
-    {
-        cfg->motor[i].speed = 800;
-        cfg->motor[i].accel = 2000;
-        cfg->motor[i].home_dir = -1;
-    }
-}
-
 void config_defaults_console(MachineConfig *cfg)
 {
     memset(&cfg->console, 0, sizeof(cfg->console));
@@ -80,7 +69,6 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_custom(cfg);
     config_defaults_output(cfg);
     config_defaults_sensor(cfg);
-    config_defaults_motor(cfg);
     config_defaults_console(cfg);
     config_defaults_splash(cfg);
     for (uint8_t i = 0; i < CONFIG_RECIPE_COUNT; i++)

@@ -11,11 +11,11 @@ El ejecutor utiliza un compilador instalado: g++, clang++ o Visual C++ Build Too
 placa. Los ejecutables y objetos quedan en `.pio/tests/native/`.
 
 Se compilan tres ejecutables: `test_base` (lenguaje de comandos, FSM, LED de estado,
-reloj, actuadores, sensores y motores), `test_persistence` (configuración por
+reloj, actuadores y sensores), `test_persistence` (configuración por
 secciones sobre una NVS simulada en memoria) y `test_console` (niveles de la
 consola, prompt y dominio CONSOLE). Pueden ejecutarse grupos concretos con
 `--group numbers`, `ids`, `led` (LED de estado), `input`, `fsm`, `clock`, `output`, `sensor`,
-`motor`, `ui` (pantalla inicial), `recipe`, `wifi`, `counter`, `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
+`ui` (pantalla inicial), `recipe`, `wifi`, `counter`, `persistence` o `console`. Siempre se compilan los archivos de producción utilizados en las
 pruebas, sin mantener copias de su implementación.
 
 Cobertura actual:
@@ -32,15 +32,14 @@ Cobertura actual:
 - HELP (resumen y detalle por dominio) y FACTORY (confirmación, plazo, estados,
   fallo de escritura).
 - Reloj (fechas, formatos, registros del RTC), actuadores digitales y PWM,
-  sensores (antirrebote, escalado, histéresis, contador) y motores (límites,
-  homing, finales de carrera) con sus dominios.
+  sensores (antirrebote, escalado, histéresis, contador) con sus dominios.
 - Driver LED original (TIME/DUTY, reaplicación en marcha) y patrón del LED de
   estado en cada estado de la máquina.
 - Pantalla inicial (tiempo, contenido, dominio SPLASH), formato de las líneas
   del menú, elección de pantalla (OLED / LCD) por dirección I2C y páginas del
   dashboard (producción, E/S, sistema).
 - Recetas: análisis de pasos, edición (ADD, STEP, INSERT, DELETE, CYCLES, SAVE),
-  ejecución completa con esperas por tiempo, sensor y motor durante varios ciclos,
+  ejecución completa con esperas por tiempo y sensor durante varios ciclos,
   paso fallido, STOP, FAULT y reglas de arranque.
 - Persistencia por secciones sobre una NVS simulada: primera carga, escritura
   solo de lo que cambia, daño aislado, versiones, tamaños, importación del
@@ -56,7 +55,7 @@ Cobertura actual:
   clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
   web se sustituyen por dobles.
 
-GPIO, reloj, puerto serie, motores (FastAccelStepper) y NVS se sustituyen por
+GPIO, reloj, puerto serie y NVS se sustituyen por
 dobles en `native/`; el resto es el código de producción. Quedan fuera:
 
 - la tabla de capacidades real y la tabla del menú: usan inicializadores

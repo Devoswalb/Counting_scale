@@ -40,7 +40,6 @@ static const Section SECTIONS[] = {
     {"cust", CONFIG_VER_CUSTOM, offsetof(MachineConfig, customer), MEMBER_SIZE(MachineConfig, customer), config_defaults_custom},
     {"out", CONFIG_VER_OUTPUT, offsetof(MachineConfig, out), MEMBER_SIZE(MachineConfig, out), config_defaults_output},
     {"sens", CONFIG_VER_SENSOR, offsetof(MachineConfig, sensor), MEMBER_SIZE(MachineConfig, sensor), config_defaults_sensor},
-    {"motor", CONFIG_VER_MOTOR, offsetof(MachineConfig, motor), MEMBER_SIZE(MachineConfig, motor), config_defaults_motor},
     {"cons", CONFIG_VER_CONSOLE, offsetof(MachineConfig, console), MEMBER_SIZE(MachineConfig, console), config_defaults_console},
     {"splash", CONFIG_VER_SPLASH, offsetof(MachineConfig, splash), MEMBER_SIZE(MachineConfig, splash), config_defaults_splash},
     RECIPE_SECTION("rcp0", 0),
@@ -56,14 +55,14 @@ static_assert(CONFIG_RECIPE_COUNT == 4, "Una fila RECIPE_SECTION por receta en S
 
 // Claves de secciones que ya no existen: se borran al arrancar.
 static const char *const OBSOLETE_KEYS[] = {
-    "led", // LEDs de prueba (sustituidos por el LED de estado, sin configuración)
+    "led",   // LEDs de prueba (sustituidos por el LED de estado, sin configuración)
+    "motor", // motores paso a paso (eliminados en la balanza)
 };
 constexpr size_t SECTION_MAX_DATA = 1024;
 
 static_assert(MEMBER_SIZE(MachineConfig, customer) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, out) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, sensor) <= SECTION_MAX_DATA &&
-                  MEMBER_SIZE(MachineConfig, motor) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, console) <= SECTION_MAX_DATA &&
                   MEMBER_SIZE(MachineConfig, splash) <= SECTION_MAX_DATA &&
                   sizeof(RecipeConfig) <= SECTION_MAX_DATA &&
@@ -213,7 +212,6 @@ static bool legacy_import(void)
         memcpy(current_config.customer, src->config.customer, sizeof(current_config.customer));
         memcpy(current_config.out, src->config.out, sizeof(current_config.out));
         memcpy(current_config.sensor, src->config.sensor, sizeof(current_config.sensor));
-        memcpy(current_config.motor, src->config.motor, sizeof(current_config.motor));
         for (size_t i = 0; i < SECTION_COUNT; i++)
         {
             saved_valid[i] = false; // forzar la escritura de todas las secciones

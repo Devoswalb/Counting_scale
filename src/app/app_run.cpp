@@ -11,7 +11,6 @@
 #include "modules/led/status_led.h"
 #include "input/recipe/recipe_runner.h"
 #include "modules/net/net.h"
-#include "modules/motor/motor.h"
 #include "modules/output/output.h"
 #include "modules/safety/estop.h"
 #include "modules/sensor/sensor.h"
@@ -27,7 +26,6 @@ void app_run()
     // Entradas.
     sensor_update();
     counter_update(); // suma las activaciones recién leídas
-    motor_update(); // reacciona a los finales de carrera recién leídos
     serial_update();
     encoder_update();
     keypad_tick();

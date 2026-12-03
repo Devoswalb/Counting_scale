@@ -6,7 +6,6 @@
 
 #include "config/actuators.h"
 #include "config/machine_config.h"
-#include "config/motors.h"
 #include "config/sensors.h"
 #include "core/fsm/machine.h"
 #include "modules/system/system.h"
@@ -36,8 +35,6 @@ struct Writer
             len += static_cast<size_t>(n);
     }
 };
-
-const char *const MOTOR_STATES[] = {"IDLE", "MOVING", "RUNNING", "HOMING"};
 
 int32_t get(DomainType domain, uint8_t id, ParamType param, int32_t fallback = 0)
 {
@@ -89,16 +86,7 @@ size_t status_report_json(char *out, size_t size)
     add_clock(w);
     add_recipe(w);
 
-    w.add("\"motors\":[");
-    for (uint8_t i = 0; i < MOTOR_COUNT; i++)
-    {
-        const int32_t st = get(DOMAIN_MOTOR, i, PARAM_STATE);
-        w.add("%s{\"id\":%u,\"name\":\"%s\",\"state\":\"%s\",\"pos\":%ld,\"speed\":%ld}", i ? "," : "",
-              static_cast<unsigned>(i), MOTOR_TABLE[i].name, (st >= 0 && st <= 3) ? MOTOR_STATES[st] : "?",
-              static_cast<long>(get(DOMAIN_MOTOR, i, PARAM_POS)), static_cast<long>(get(DOMAIN_MOTOR, i, PARAM_SPEED)));
-    }
-
-    w.add("],\"sensors\":[");
+    w.add("\"sensors\":[");
     for (uint8_t i = 0; i < SENSOR_COUNT; i++)
     {
         w.add("%s{\"id\":%u,\"name\":\"%s\",\"state\":%ld,\"value\":%ld,\"count\":%ld,\"unit\":\"%s\"}", i ? "," : "",

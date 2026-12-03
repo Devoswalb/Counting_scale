@@ -67,7 +67,7 @@ static SectionStatus status_of(const char *key)
     return SECTION_DEFAULTS;
 }
 
-static const char *const KEYS[] = {"cust", "out", "sens", "motor", "cons", "splash", "rcp0", "rcp1", "rcp2", "rcp3", "wifi", "cnt"};
+static const char *const KEYS[] = {"cust", "out", "sens", "cons", "splash", "rcp0", "rcp1", "rcp2", "rcp3", "wifi", "cnt"};
 
 static unsigned total_writes()
 {
@@ -83,7 +83,7 @@ static void test_first_boot_and_reload()
     check(persistence_init(), "NVS vacía: arranque correcto");
     const MachineConfig *cfg = machine_config_get();
     check(strcmp(cfg->customer[0], "--") == 0 && cfg->out[0].duty == 50 && cfg->out[1].time_ms == 1000 &&
-              cfg->sensor[2].high == SENSOR_TABLE[2].default_high && cfg->motor[1].speed == 800,
+              cfg->sensor[2].high == SENSOR_TABLE[2].default_high,
           "valores por defecto en todas las secciones");
     bool all_written = true;
     for (const char *k : KEYS)
@@ -124,24 +124,25 @@ static void test_isolated_damage()
     fake_storage_reset();
     persistence_init();
     machine_config_edit()->out[1].time_ms = 4321;
-    machine_config_edit()->motor[0].speed = 2500;
+    machine_config_edit()->sensor[2].high = 2500;
     utils_strcopy_safe(machine_config_edit()->customer[3], "Linea A", sizeof(MachineConfig::customer[3]));
     machine_config_mark_dirty();
     machine_config_save();
 
-    // Dañar un byte de datos de la sección motor
-    std::vector<uint8_t> &motor = fake_storage_blob("motor");
-    motor[sizeof(SectionHeader)] ^= 0xFF;
+    // Dañar un byte de datos de la sección sens
+    std::vector<uint8_t> &sens = fake_storage_blob("sens");
+    sens[sizeof(SectionHeader)] ^= 0xFF;
     console_errors = 0;
     persistence_init();
     const MachineConfig *cfg = machine_config_get();
-    check(status_of("motor") == SECTION_DEFAULTS && cfg->motor[0].speed == 800 && console_errors == 1,
-          "sección motor dañada: solo ella vuelve a los valores por defecto");
+    check(status_of("sens") == SECTION_DEFAULTS && cfg->sensor[2].high == SENSOR_TABLE[2].default_high &&
+              console_errors == 1,
+          "sección sens dañada: solo ella vuelve a los valores por defecto");
     check(cfg->out[1].time_ms == 4321 && strcmp(cfg->customer[3], "Linea A") == 0 &&
               status_of("out") == SECTION_LOADED && status_of("cust") == SECTION_LOADED,
           "las demás secciones se conservan");
-    // 1 al arrancar + 1 al guardar la velocidad + 1 al repararla
-    check(fake_storage_writes("motor") == 3, "la sección dañada se reescribe");
+    // 1 al arrancar + 1 al guardar el umbral + 1 al repararla
+    check(fake_storage_writes("sens") == 3, "la sección dañada se reescribe");
 
     // Bloque truncado
     fake_storage_blob("cust").resize(5);
@@ -199,9 +200,9 @@ static void put_legacy(const char *key, uint32_t counter, const char *text, bool
     // slot.config.led: LEDs eliminados, se ignoran al importar
     memcpy(slot.config.out, defaults.out, sizeof(slot.config.out));
     memcpy(slot.config.sensor, defaults.sensor, sizeof(slot.config.sensor));
-    memcpy(slot.config.motor, defaults.motor, sizeof(slot.config.motor));
+    // slot.config.motor: motores eliminados, se ignoran al importar
     utils_strcopy_safe(slot.config.customer[0], text, sizeof(slot.config.customer[0]));
-    slot.config.motor[1].accel = 7777;
+    slot.config.sensor[3].low = 7777;
     slot.header.magic = LEGACY_CONFIG_MAGIC;
     slot.header.version = LEGACY_CONFIG_VERSION;
     slot.header.size = sizeof(LegacyMachineConfigV5);
@@ -219,7 +220,7 @@ static void test_legacy_import()
     put_legacy(LEGACY_SLOT_B_KEY, 2, "NEWER", true);
     check(persistence_init(), "arranque con formato anterior");
     const MachineConfig *cfg = machine_config_get();
-    check(strcmp(cfg->customer[0], "NEWER") == 0 && cfg->motor[1].accel == 7777,
+    check(strcmp(cfg->customer[0], "NEWER") == 0 && cfg->sensor[3].low == 7777,
           "se importa la copia más reciente (mayor contador)");
     check(cfg->console.level == CONSOLE_DEFAULT_LEVEL && cfg->splash.time_ms == 2000 &&
               strcmp(cfg->splash.line1, "Firmware V100") == 0,
@@ -265,19 +266,21 @@ static void test_factory_reset()
 {
     fake_storage_reset();
     persistence_init();
-    machine_config_edit()->motor[0].speed = 2500;
+    machine_config_edit()->sensor[2].high = 2500;
     machine_config_edit()->console.level = 0;
     machine_config_mark_dirty();
     machine_config_save();
-    const unsigned motor_writes = fake_storage_writes("motor");
+    const unsigned sens_writes = fake_storage_writes("sens");
     const unsigned cons_writes = fake_storage_writes("cons");
 
-    check(persistence_reset("motor"), "reset de una sección");
-    check(machine_config_get()->motor[0].speed == 800 && machine_config_get()->console.level == 0 &&
-              fake_storage_writes("motor") == motor_writes + 1 && fake_storage_writes("cons") == cons_writes,
+    check(persistence_reset("sens"), "reset de una sección");
+    check(machine_config_get()->sensor[2].high == SENSOR_TABLE[2].default_high &&
+              machine_config_get()->console.level == 0 && fake_storage_writes("sens") == sens_writes + 1 &&
+              fake_storage_writes("cons") == cons_writes,
           "solo esa sección vuelve a los valores por defecto y se escribe");
     persistence_init();
-    check(machine_config_get()->motor[0].speed == 800 && machine_config_get()->console.level == 0,
+    check(machine_config_get()->sensor[2].high == SENSOR_TABLE[2].default_high &&
+              machine_config_get()->console.level == 0,
           "el reset queda guardado");
 
     check(persistence_reset(nullptr), "reset de todas las secciones");
@@ -323,6 +326,12 @@ static void test_obsolete_keys()
     fake_storage_put("led", old_section, sizeof(old_section));
     persistence_init();
     check(!fake_storage_has("led"), "la clave de una sección eliminada se borra al arrancar");
+
+    // Sección de los motores, eliminada en la balanza: se borra al arrancar
+    const uint8_t old_motor[4] = {1, 2, 3, 4};
+    fake_storage_put("motor", old_motor, sizeof(old_motor));
+    persistence_init();
+    check(!fake_storage_has("motor"), "la clave motor de una NVS antigua se borra al arrancar");
 }
 
 static void test_storage_failures()
@@ -330,7 +339,7 @@ static void test_storage_failures()
     fake_storage_reset();
     fake_storage_set_available(false);
     check(!persistence_init(), "sin NVS: persistence_init devuelve false");
-    check(machine_config_get()->motor[0].speed == 800, "sin NVS: valores por defecto en RAM");
+    check(machine_config_get()->sensor[2].high == SENSOR_TABLE[2].default_high, "sin NVS: valores por defecto en RAM");
     machine_config_edit()->out[0].duty = 10;
     machine_config_mark_dirty();
     check(!machine_config_save(), "sin NVS: guardar falla");

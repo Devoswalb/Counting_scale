@@ -8,3 +8,6 @@
 .vscode/*
 wokwi/
 
+
+# Generado por tools/gen_command_guide.py
+src/modules/net/command_guide_html.h

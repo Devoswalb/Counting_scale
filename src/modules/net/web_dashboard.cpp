@@ -3,6 +3,7 @@
 #include <WebServer.h>
 
 #include "status_report.h"
+#include "command_guide_html.h" // generado desde tools/COMANDOS.md (tools/gen_command_guide.py)
 
 static WebServer server(80);
 static bool running = false;
@@ -26,8 +27,9 @@ th{color:var(--mut);font-weight:500;border-top:0}td.n{text-align:right;font-vari
 .badge{padding:4px 12px;border-radius:99px;color:#fff;font-weight:600}.IDLE{background:var(--ok)}.RUNNING{background:var(--run)}
 .FAULT,.E-STOP{background:var(--bad)}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--line)}
 .on{background:var(--ok)}.mut{color:var(--mut)}#err{color:var(--warn);display:none}
+header a{color:var(--run);text-decoration:none;font-weight:500}header a:hover{text-decoration:underline}
 </style></head><body>
-<header><h1>Estado de la máquina</h1><span id="err">Sin conexión con el equipo</span>
+<header><h1>Estado de la máquina</h1><a href="/help">Comandos</a><span id="err">Sin conexión con el equipo</span>
 <span class="badge" id="state">…</span></header>
 <main>
 <section><h2>General</h2><table id="general"></table></section>
@@ -71,6 +73,13 @@ static void handle_status(void)
     server.send(200, "application/json", json);
 }
 
+// Guía de comandos: HTML ya comprimido, se envía tal cual desde la flash.
+static void handle_help(void)
+{
+    server.sendHeader("Content-Encoding", "gzip");
+    server.send_P(200, "text/html; charset=utf-8", (PGM_P)COMMAND_GUIDE_GZ, COMMAND_GUIDE_GZ_LEN);
+}
+
 static void handle_not_found(void)
 {
     server.send(404, "text/plain", "Not found");
@@ -85,6 +94,7 @@ void web_dashboard_start(void)
     {
         server.on("/", HTTP_GET, handle_page);
         server.on("/api/status", HTTP_GET, handle_status);
+        server.on("/help", HTTP_GET, handle_help);
         server.onNotFound(handle_not_found);
         routes = true;
     }

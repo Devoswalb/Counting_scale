@@ -222,8 +222,9 @@ Sin `SAVE`: el RTC conserva la hora. Sin RTC, la hora ajustada se pierde al rein
 | `GET WIFI 0` | Estado, IP, señal, MAC, dirección del dashboard y de telnet |
 | `SAVE WIFI 0` | Guarda SSID, PASS y si conecta al arrancar |
 
-Con conexión: dashboard en `http://<IP>/` y estado en JSON en
-`http://<IP>/api/status` (solo lectura). Si la red no aparece o se pierde, se
+Con conexión: dashboard en `http://<IP>/`, esta guía en `http://<IP>/help`
+(enlace "Comandos" del dashboard) y estado en JSON en
+`http://<IP>/api/status` (todo de solo lectura). Si la red no aparece o se pierde, se
 reintenta cada 10 s; la máquina funciona igual con o sin red.
 
 ```

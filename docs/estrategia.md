@@ -92,8 +92,8 @@ En lugar de `σ̂` se usa una **cota superior conservadora** `σ_sup`:
 P(k | W)  ∝  N( W ;  k·μ̂ ,  k·σ_sup²·(1 + k/m) + σ_bolsa² + σ_balanza² )
 ```
 
-El nivel de confianza de `σ_sup` está **(por confirmar)**; la propuesta es el
-95 %, con la distribución chi-cuadrado.
+El nivel de confianza de `σ_sup` es el **95 %** (acordado el 2026-12-03), con
+la distribución chi-cuadrado.
 
 Este modelo supone que los pesos de las piezas siguen una distribución normal.
 Se comprobará con los datos de la fase 2. Como cada muestreo corresponde a un
@@ -136,8 +136,8 @@ Los parámetros se cambian en el menú sin contraseña ni mínimo bloqueado.
   - la **certeza para la cantidad objetivo**: la probabilidad de que un paquete
     de `objetivo` piezas resulte **conforme** con los riesgos fijados, calculada
     con `σ_sup`;
-  - la **cantidad máxima viable**: el paquete más grande que se podría contar
-    con esos riesgos.
+  - la **cantidad máxima viable**: el paquete más grande cuya certeza llega al
+    **95 %** (acordado el 2026-12-03) con esos riesgos.
 - **Mínimo de piezas: 20.** El equipo no deja terminar el muestreo antes,
   porque `σ̂` no sería fiable.
 - **Al terminar**, el equipo comprueba el límite de 2000 g y resume el
@@ -151,6 +151,11 @@ Los parámetros se cambian en el menú sin contraseña ni mínimo bloqueado.
     no hay referencia, hace falta un cuidado especial.
   - **Piezas fuera de rango:** se avisa, y el operario decide si la pieza se
     descarta o cuenta.
+  - **Márgenes configurables** (acordado el 2026-12-03): un salto entre
+    `Pieza min` y `Pieza max` (de fábrica, 50 % y 150 % de la mediana) es una
+    pieza; hasta `Doble max` (250 %) se pregunta "¿doble?"; fuera de esos
+    márgenes, "fuera de rango". Los tres se cambian en el menú Muestreo y se
+    guardan con los demás ajustes.
 - La **muestra debe salir de las piezas del mismo operario** que se van a
   empacar.
 
@@ -182,6 +187,16 @@ una, el equipo calcula `σ_bolsa` y la guarda. Si no se hace, se usa un valor de
 menú.
 
 ### 3.6 Tiempos del proceso
+
+**Producción** (dato del 2026-12-03): de **100 a 120 paquetes de cada
+producto** seguidos. **Sin pedal:** cada pesada se toma sola cuando la lectura
+se estabiliza.
+
+Con tandas de ese tamaño, un muestreo de 40 a 60 piezas (2 a 3 minutos) sale a
+1–2 s por paquete. Compensa hacerlo largo: vale para toda la tanda. Una
+verificación de 1 de cada 100 equivale a una por tanda, de media; al azar,
+algunas tandas no tendrán ninguna **(a decidir en la fase 4 si se exige al
+menos una por tanda)**.
 
 **Muestreo.** Cada pieza supone ponerla, esperar a que la lectura se estabilice
 (del orden de 0,5 a 1 s) y tomar la siguiente: entre 2 y 3 s por pieza, que se
@@ -395,7 +410,15 @@ ejemplo, 1 de cada 1 o 1 de cada 5) durante una campaña limitada.
   real es de unos 0,02–0,05 g, así que el segundo decimal no es estable. Los
   registros guardan 0,01 g para el análisis.
 - **Muestreo:** HX711 a 80 muestras/s, para que la detección de estabilidad
-  tenga suficientes lecturas.
+  tenga suficientes lecturas. Muchos módulos vienen a 10/s (pin `RATE` a GND):
+  el firmware mide el ritmo al arrancar y se adapta (8 lecturas en 300 ms a
+  80/s; 5 lecturas en unos 400 ms a 10/s), pero cada pieza tarda más en
+  registrarse. Conviene poner `RATE` a VCC.
+- **Calibración implementada (fase 1):** tarar en vacío, poner la pesa y
+  `Calibrar` con sus gramos (`SET SCALE 0 CAL 200`); `Guardar calibr.` la
+  conserva. Con la célula conectada al revés el factor sale negativo y se lee
+  bien igualmente. Al encender, la primera lectura estable se toma como cero si
+  está a menos de 200 g del cero calibrado.
 - **El recuento y el CV no dependen de la calibración absoluta.** Los dos son
   cocientes, así que un error del factor de escala se cancela. Lo que importa
   es la **linealidad**, el **ruido** y la **estabilidad del cero**.
@@ -477,8 +500,7 @@ Al quitar los motores quedan libres los GPIO 16, 17, 18, 19, 23 (motores), 13 y
 |---|---|---|---|
 | HX711 DOUT | 19 | Motor 1 DIR | |
 | HX711 SCK | 18 | Motor 1 STEP | |
-| Pulsador o pedal (opcional) | 13 | HOME1 | Tiene pull-up interno |
-| Libre | 14, 16, 17, 23, 27 | | El 14 emite una señal al arrancar: solo como entrada |
+| Libre | 13, 14, 16, 17, 23, 27 | | Sin pedal (2026-12-03). El 14 emite una señal al arrancar: solo como entrada |
 | I2C (pantalla, RTC) | 21 / 22 | igual | Sin cambio |
 | Encoder A / B / pulsador | 32 / 33 / 25 | igual | Sin cambio |
 | Zumbador | 26 | igual | Sin cambio |
@@ -538,12 +560,10 @@ tiempo por paquete y la proporción de paquetes que hay que corregir.
 
 - El modelo de certeza (sección 3.1) es una propuesta inicial que se validará
   con los datos de la fase 2.
-- Nivel de confianza de `σ_sup` (propuesta: 95 %).
 - Variación de peso de las bolsas, y si se mide con el equipo o se introduce a
   mano.
-- Tiempos del proceso (sección 3.6).
+- Tiempos reales del muestreo y de cada pesada (sección 3.6), en la fase 2.
 - Frecuencia y duración de la verificación reforzada tras un fallo.
-- Lectura del HX711: en una tarea FreeRTOS propia o con interrupción, según la
-  duración medida del bucle principal (inventario, sección 5).
-- Pines del HX711 (19/18) y del pedal (13): hoy los ocupan los motores y HOME1,
-  y quedan libres al quitarlos.
+- Lectura del HX711: hoy se consulta desde el bucle principal (una conversión
+  por vuelta). Si el bucle tarda más que el periodo del HX711 se pierden
+  lecturas; pasar a una tarea FreeRTOS propia si se mide que ocurre.

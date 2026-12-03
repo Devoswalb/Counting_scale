@@ -51,6 +51,10 @@ typedef enum
     PARAM_ROVER,     // riesgo_regalo, ppm
     PARAM_BAGSD,     // variación del peso de las bolsas, centésimas de gramo
     PARAM_ACCEPT,    // respuesta a la pregunta del muestreo: 1 contar, 0 descartar
+    PARAM_DOUBLE,    // muestreo: límite de la pieza doble, % de la mediana
+    PARAM_CAL,       // calibrar la balanza con una masa conocida, en gramos
+    PARAM_FACTOR,    // factor de la balanza, cuentas por kg
+    PARAM_RAW,       // lectura en bruto del ADC (cuentas)
     PARAM_COUNT
 } ParamType;
 

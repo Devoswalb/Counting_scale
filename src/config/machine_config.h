@@ -17,7 +17,8 @@
 #define CONFIG_VER_RECIPE 1
 #define CONFIG_VER_WIFI 1
 #define CONFIG_VER_COUNTER 1
-#define CONFIG_VER_SAMPLE 1
+#define CONFIG_VER_SAMPLE 2 // v2: márgenes de las preguntas del muestreo
+#define CONFIG_VER_SCALE 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -92,7 +93,19 @@ typedef struct
     uint32_t risk_short_ppm; // riesgo_corto en partes por millón (1000 = 1/1000)
     uint32_t risk_over_ppm;  // riesgo_regalo en partes por millón
     uint16_t bag_sd_cg;      // variación del peso de las bolsas, en centésimas de gramo
+    uint16_t piece_lo_pct;   // pieza aceptada entre piece_lo_pct y piece_hi_pct
+    uint16_t piece_hi_pct;   //   (en % de la mediana de las piezas)
+    uint16_t double_hi_pct;  // probable doble: de piece_hi_pct a double_hi_pct
 } SampleConfig;
+
+// Calibración de la balanza (célula de carga + HX711).
+typedef struct
+{
+    float counts_per_g; // factor: cuentas del ADC por gramo (negativo si la célula va al revés)
+    float zero_counts;  // cuentas con la bandeja vacía
+    uint16_t cal_mass_g; // última masa de calibración
+    uint8_t calibrated;  // 0 = factor por defecto, sin calibrar
+} ScaleConfig;
 
 typedef struct
 {
@@ -105,6 +118,7 @@ typedef struct
     WifiConfig wifi;                           // red WiFi
     CounterConfig counter;                     // entradas de los contadores
     SampleConfig sample;                       // objetivo y riesgos del conteo por peso
+    ScaleConfig scale;                         // calibración de la balanza
 } MachineConfig;
 
 // Valores por defecto de toda la configuración o de una sección.
@@ -118,3 +132,4 @@ void config_defaults_recipe(MachineConfig *cfg, uint8_t index); // una receta va
 void config_defaults_wifi(MachineConfig *cfg);
 void config_defaults_counter(MachineConfig *cfg);
 void config_defaults_sample(MachineConfig *cfg);
+void config_defaults_scale(MachineConfig *cfg);

@@ -94,6 +94,8 @@ static const char *const WIFI_EXAMPLES[] = {
 static const char *const SCALE_EXAMPLES[] = {
     "GET SCALE 0              net weight, stable, source",
     "SET SCALE 0 TARE 1       zero the current reading",
+    "SET SCALE 0 CAL 200      calibrate with 200 g (tare empty first)",
+    "GET SCALE 0 RAW          ADC counts",
     "SET SCALE 0 ADD 12000    simulator: put 12 g on the plate",
     nullptr,
 };
@@ -105,6 +107,7 @@ static const char *const SAMPLE_EXAMPLES[] = {
     "STOP SAMPLE 0            finish (min 20 pieces)",
     "GET SAMPLE 0             mean, CV, certainty, max",
     "SET SAMPLE 0 RSHORT 1000 short risk, ppm (1/1000)",
+    "SET SAMPLE 0 HIGH 150    ask above 150 % of the median",
     nullptr,
 };
 
@@ -145,10 +148,10 @@ static const DomainHelp DOMAIN_HELP[] = {
      "SAVE WIFI 0        stores SSID, PASS and AUTO (connect at boot)"},
     {DOMAIN_COUNTER, "input counters (not saved)", BIT64(PARAM_STATE), COUNTER_EXAMPLES,
      "SAVE COUNTER <id>  stores INPUT; the count restarts at 0"},
-    {DOMAIN_SCALE, "load cell scale", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE), SCALE_EXAMPLES,
-     "no SAVE yet (calibration comes with the HX711)"},
+    {DOMAIN_SCALE, "load cell scale", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_RAW), SCALE_EXAMPLES,
+     "SAVE SCALE 0       stores the calibration (FACTOR and zero)"},
     {DOMAIN_SAMPLE, "piece sampling", BIT64(PARAM_STATE) | BIT64(PARAM_COUNTER), SAMPLE_EXAMPLES,
-     "SAVE SAMPLE 0      stores TARGET, RSHORT, ROVER and BAGSD"},
+     "SAVE SAMPLE 0      stores TARGET, risks, BAGSD and LOW / HIGH / DOUBLE"},
 };
 
 //------------------------------------------------------------

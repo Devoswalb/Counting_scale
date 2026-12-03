@@ -49,6 +49,7 @@ static const Section SECTIONS[] = {
     {"wifi", CONFIG_VER_WIFI, offsetof(MachineConfig, wifi), MEMBER_SIZE(MachineConfig, wifi), config_defaults_wifi},
     {"cnt", CONFIG_VER_COUNTER, offsetof(MachineConfig, counter), MEMBER_SIZE(MachineConfig, counter), config_defaults_counter},
     {"smp", CONFIG_VER_SAMPLE, offsetof(MachineConfig, sample), MEMBER_SIZE(MachineConfig, sample), config_defaults_sample},
+    {"scl", CONFIG_VER_SCALE, offsetof(MachineConfig, scale), MEMBER_SIZE(MachineConfig, scale), config_defaults_scale},
 };
 
 constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);

@@ -19,6 +19,8 @@ static void print_sample(void)
                   STATE_NAMES[static_cast<int>(s.state())], static_cast<unsigned>(s.pieces()),
                   static_cast<unsigned>(cfg.target), static_cast<unsigned long>(cfg.risk_short_ppm),
                   static_cast<unsigned long>(cfg.risk_over_ppm), static_cast<unsigned>(cfg.bag_sd_cg));
+    Console_Print(MSG_OUT, "  LOW=%u%% HIGH=%u%% DOUBLE=%u%% of the median", static_cast<unsigned>(cfg.piece_lo_pct),
+                  static_cast<unsigned>(cfg.piece_hi_pct), static_cast<unsigned>(cfg.double_hi_pct));
     if (m.summary.m >= 2)
         Console_Print(MSG_OUT, "  mean=%.3f g sd=%.3f g sd_sup=%.3f g CV=%.2f%% certainty=%.2f%% max=%ld%s%s",
                       m.summary.mean_g, m.summary.sd_g, m.summary.sd_sup_g, m.summary.cv * 100.0,
@@ -34,6 +36,30 @@ static void apply(void)
     machine_config_mark_dirty();
     sampling_apply_config();
     print_sample();
+}
+
+// Márgenes de las preguntas: LOW < 100 < HIGH < DOUBLE (en % de la mediana).
+static void set_margin(ParamType param, int32_t value)
+{
+    const SampleConfig &now = machine_config_get()->sample;
+    uint16_t lo = now.piece_lo_pct, hi = now.piece_hi_pct, dbl = now.double_hi_pct;
+    if (param == PARAM_LOW)
+        lo = static_cast<uint16_t>(value);
+    else if (param == PARAM_HIGH)
+        hi = static_cast<uint16_t>(value);
+    else
+        dbl = static_cast<uint16_t>(value);
+    if (!(lo < 100 && hi > 100 && dbl > hi))
+    {
+        Console_Print(MSG_ERR, "SAMPLE: needs LOW < 100 < HIGH < DOUBLE (now %u / %u / %u)", static_cast<unsigned>(lo),
+                      static_cast<unsigned>(hi), static_cast<unsigned>(dbl));
+        return;
+    }
+    SampleConfig &cfg = machine_config_edit()->sample;
+    cfg.piece_lo_pct = lo;
+    cfg.piece_hi_pct = hi;
+    cfg.double_hi_pct = dbl;
+    apply();
 }
 
 static void handle_set(const Event &evt)
@@ -61,12 +87,18 @@ static void handle_set(const Event &evt)
         cfg.bag_sd_cg = static_cast<uint16_t>(evt.value);
         apply();
         break;
+    case PARAM_LOW:
+    case PARAM_HIGH:
+    case PARAM_DOUBLE:
+        set_margin(evt.param, evt.value);
+        break;
     case PARAM_STATE:
     case PARAM_COUNTER:
         Console_Print(MSG_ERR, "SAMPLE: STATE and COUNT are read-only");
         break;
     default:
-        Console_Print(MSG_ERR, "Usage: SET SAMPLE 0 ACCEPT 1|0 | TARGET <n> | RSHORT <ppm> | ROVER <ppm> | BAGSD <cg>");
+        Console_Print(MSG_ERR, "Usage: SET SAMPLE 0 ACCEPT 1|0 | TARGET <n> | RSHORT <ppm> | ROVER <ppm> | BAGSD <cg>"
+                               " | LOW / HIGH / DOUBLE <%%>");
         break;
     }
 }
@@ -149,6 +181,15 @@ static bool sample_get(uint8_t id, ParamType param, int32_t *out)
         return true;
     case PARAM_BAGSD:
         *out = cfg.bag_sd_cg;
+        return true;
+    case PARAM_LOW:
+        *out = cfg.piece_lo_pct;
+        return true;
+    case PARAM_HIGH:
+        *out = cfg.piece_hi_pct;
+        return true;
+    case PARAM_DOUBLE:
+        *out = cfg.double_hi_pct;
         return true;
     default:
         return false;

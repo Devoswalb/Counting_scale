@@ -23,8 +23,8 @@
 //   deshace (el operario la quitó); si no, se avisa y no cambia la muestra.
 //
 // Mientras hay una pregunta pendiente, la muestra no cambia; el operario
-// responde con resolve(). Los márgenes son una primera versión, a ajustar con
-// los datos de la fase 2.
+// responde con resolve(). single_lo, single_hi y double_hi se configuran desde
+// el menú (SET SAMPLE 0 LOW / HIGH / DOUBLE, en % de la mediana).
 
 namespace weigh
 {
@@ -73,6 +73,10 @@ public:
 
     // Responde a la pregunta pendiente (SUSPECT_*). Devuelve false si no hay.
     bool resolve(Decision decision);
+
+    // Cambia los márgenes; vale para las piezas siguientes, la muestra se conserva.
+    void set_config(const SamplerConfig &config) { config_ = config; }
+    const SamplerConfig &config() const { return config_; }
 
     bool pending() const { return pending_; }
     float pending_weight() const { return pending_g_; }

@@ -85,6 +85,11 @@ void sampling_apply_config(void)
     risks.over_max = cfg.risk_over_ppm / 1e6;
     weigh::ModelConfig model = session.config().model;
     model.sd_bag_g = cfg.bag_sd_cg / 100.0;
+    weigh::SamplerConfig sampler = session.config().sampler;
+    sampler.single_lo = cfg.piece_lo_pct / 100.0f;
+    sampler.single_hi = cfg.piece_hi_pct / 100.0f;
+    sampler.double_hi = cfg.double_hi_pct / 100.0f;
+    session.set_sampler_config(sampler);
     session.set_risks(risks);
     session.set_model_config(model);
     session.set_target(cfg.target);

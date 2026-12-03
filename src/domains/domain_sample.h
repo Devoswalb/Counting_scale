@@ -16,7 +16,10 @@
 //   SET SAMPLE 0 RSHORT <ppm>   riesgo_corto (1000 = 1/1000)
 //   SET SAMPLE 0 ROVER <ppm>    riesgo_regalo (50000 = 5 %)
 //   SET SAMPLE 0 BAGSD <cg>     variación del peso de las bolsas (centésimas de g)
-//   SAVE SAMPLE 0               guarda TARGET, RSHORT, ROVER y BAGSD
+//   SET SAMPLE 0 LOW <%>        pieza aceptada desde LOW % de la mediana (50)
+//   SET SAMPLE 0 HIGH <%>       hasta HIGH % (150); más, se pregunta
+//   SET SAMPLE 0 DOUBLE <%>     hasta DOUBLE % se pregunta "doble?" (250); más, "fuera de rango"
+//   SAVE SAMPLE 0               guarda TARGET, RSHORT, ROVER, BAGSD, LOW, HIGH y DOUBLE
 //
 // Permitido también en FAULT y E-STOP: no mueve nada.
 

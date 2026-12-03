@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "drivers/hx711/hx711_protocol.h"
+#include "lib/weigh_core/calibration.h"
 #include "lib/weigh_core/count_model.h"
 #include "lib/weigh_core/sample_stats.h"
 #include "lib/weigh_core/sampler.h"
@@ -471,6 +473,161 @@ static void test_screen()
     check(strcmp(l[0], "Piezas 500 Obj 2000") == 0 && fits(l), "500 piezas y objetivo 2000 caben");
 }
 
+// --- Márgenes configurables del muestreo -----------------------------------------
+
+static void test_sampler_margins()
+{
+    SampleStats st;
+    Sampler s(&st);
+    s.start(0.0f);
+    s.on_stable(10.0f);
+    s.on_stable(20.0f);
+    s.on_stable(30.0f);
+    check(s.on_stable(44.0f) == SampleEvent::PIECE_ACCEPTED, "14 g con mediana 10 y márgenes de fábrica: pieza");
+    s.on_stable(30.0f); // retirada
+
+    SamplerConfig c = s.config();
+    c.single_hi = 1.2f;
+    s.set_config(c);
+    check(s.pieces() == 3, "cambiar los márgenes conserva la muestra");
+    check(s.on_stable(44.0f) == SampleEvent::SUSPECT_DOUBLE, "HIGH 120 %: 14 g pregunta");
+    s.resolve(Decision::DISCARD);
+    s.on_stable(30.0f);
+
+    c.double_hi = 1.3f;
+    s.set_config(c);
+    check(s.on_stable(44.0f) == SampleEvent::SUSPECT_RANGE, "DOUBLE 130 %: 14 g fuera de rango");
+    s.resolve(Decision::DISCARD);
+    s.on_stable(30.0f);
+
+    c.single_lo = 0.8f;
+    s.set_config(c);
+    check(s.on_stable(37.0f) == SampleEvent::SUSPECT_RANGE, "LOW 80 %: 7 g fuera de rango");
+    s.resolve(Decision::DISCARD);
+
+    // A través de la sesión.
+    SamplingSession ses;
+    ses.start(true, 0.0f);
+    ses.on_stable(10.0f);
+    ses.on_stable(20.0f);
+    ses.on_stable(30.0f);
+    SamplerConfig sc = ses.config().sampler;
+    sc.single_hi = 1.2f;
+    ses.set_sampler_config(sc);
+    check(ses.pieces() == 3 && ses.on_stable(44.0f) == SampleEvent::SUSPECT_DOUBLE &&
+              ses.state() == SessionState::PENDING,
+          "sesión: márgenes nuevos sin perder la muestra");
+}
+
+// --- Protocolo del HX711 ---------------------------------------------------------
+
+// HX711 simulado: presenta el bit siguiente en cada flanco de subida de SCK.
+static struct
+{
+    uint32_t word;
+    int pulses;
+    bool sck;
+    bool dout;
+} fake;
+
+static void fake_sck(bool high)
+{
+    if (high && !fake.sck)
+    {
+        const int bit = 23 - fake.pulses;
+        fake.dout = bit >= 0 && ((fake.word >> bit) & 1u);
+        fake.pulses++;
+    }
+    fake.sck = high;
+}
+
+static bool fake_dout() { return fake.dout; }
+
+static int32_t fake_read(uint32_t word, Hx711Gain gain)
+{
+    fake.word = word;
+    fake.pulses = 0;
+    fake.sck = false;
+    const Hx711Io io = {fake_sck, fake_dout, nullptr};
+    return hx711_shift_in(io, gain);
+}
+
+static void test_hx711_protocol()
+{
+    check(hx711_sign_extend(0x000001) == 1 && hx711_sign_extend(0xFFFFFF) == -1, "complemento a dos de 24 bits");
+    check(hx711_sign_extend(0x800000) == HX711_MIN && hx711_sign_extend(0x7FFFFF) == HX711_MAX, "extremos");
+    check(fake_read(0x123456, Hx711Gain::A128) == 0x123456 && fake.pulses == 25 && !fake.sck,
+          "lectura canal A 128: 25 pulsos, SCK termina en bajo");
+    check(fake_read(0xFEDCBA, Hx711Gain::B32) == static_cast<int32_t>(0xFFFEDCBA) && fake.pulses == 26,
+          "negativo y canal B: 26 pulsos");
+    check(fake_read(0x000000, Hx711Gain::A64) == 0 && fake.pulses == 27, "canal A 64: 27 pulsos");
+    check(hx711_saturated(fake_read(0x7FFFFF, Hx711Gain::A128)) && hx711_saturated(fake_read(0x800000, Hx711Gain::A128)),
+          "saturación arriba y abajo");
+    check(!hx711_saturated(fake_read(0x7FFFFE, Hx711Gain::A128)), "justo debajo del máximo: válido");
+}
+
+// --- Calibración -----------------------------------------------------------------
+
+static void test_calibration()
+{
+    // Célula real: 1100 cuentas/g, bandeja vacía en 50 000 cuentas.
+    const float TRUE_F = 1100.0f, TRUE_ZERO = 50000.0f;
+    auto counts = [&](float g, float sign) { return static_cast<int32_t>(TRUE_ZERO + sign * g * TRUE_F); };
+
+    ScaleCalibration cal; // por defecto: 1000 cuentas/g, cero 0
+    const float tare = cal_grams(cal, counts(0, 1));
+    check(near(tare, 50.0, 1e-3), "sin calibrar: la bandeja vacía lee 50 g");
+    const float net = cal_grams(cal, counts(500, 1)) - tare;
+    check(cal_update(&cal, tare, net, 500.0f, 2000.0f) == CalResult::OK, "calibración con 500 g");
+    check(near(cal.counts_per_g, TRUE_F, 0.01) && near(cal.zero_counts, TRUE_ZERO, 0.5), "factor y cero");
+    check(near(cal_grams(cal, counts(500, 1)), 500.0, 1e-3) && near(cal_grams(cal, counts(12.5f, 1)), 12.5, 1e-3) &&
+              near(cal_grams(cal, counts(0, 1)), 0.0, 1e-3),
+          "tras calibrar lee 0, 12,5 y 500 g");
+
+    ScaleCalibration inv;
+    const float tare_i = cal_grams(inv, counts(0, -1));
+    const float net_i = cal_grams(inv, counts(1000, -1)) - tare_i;
+    check(cal_update(&inv, tare_i, net_i, 1000.0f, 2000.0f) == CalResult::OK && inv.counts_per_g < 0 &&
+              near(cal_grams(inv, counts(250, -1)), 250.0, 1e-3),
+          "célula al revés: factor negativo, lectura correcta");
+
+    ScaleCalibration bad;
+    check(cal_update(&bad, 0, 30, 30.0f, 2000.0f) == CalResult::MASS_OUT_OF_RANGE, "masa de 30 g: demasiado poca");
+    check(cal_update(&bad, 0, 2500, 2500.0f, 2000.0f) == CalResult::MASS_OUT_OF_RANGE, "masa por encima de la capacidad");
+    check(cal_update(&bad, 0, 5, 500.0f, 2000.0f) == CalResult::TOO_LITTLE, "lectura casi sin cambio: ¿sin masa?");
+    bad.counts_per_g = 40000.0f;
+    check(cal_update(&bad, 0, 2000, 500.0f, 2000.0f) == CalResult::FACTOR_OUT_OF_RANGE && bad.counts_per_g == 40000.0f,
+          "factor absurdo: rechazado y sin cambios");
+
+    check(cal_power_on_zero_ok(false, 900.0f, 200.0f), "sin calibrar: cero al encender siempre");
+    check(cal_power_on_zero_ok(true, -150.0f, 200.0f) && !cal_power_on_zero_ok(true, 250.0f, 200.0f),
+          "calibrada: cero al encender solo cerca del cero");
+}
+
+static void test_stability_rates()
+{
+    const StabilityConfig fast = stability_for_rate(80.0f);
+    check(fast.window_ms == 300 && fast.min_samples == 8, "80/s: 300 ms y 8 muestras");
+    const StabilityConfig slow = stability_for_rate(10.0f);
+    check(slow.window_ms == 360 && slow.min_samples == 5, "10/s: 360 ms y 5 muestras");
+    check(stability_for_rate(1.0f).window_ms == 720, "ritmo absurdo: se limita a 5/s");
+
+    // A 10/s con retraso irregular del bucle: estable a la 5.ª-6.ª muestra.
+    StabilityDetector d(slow), d_default;
+    int became = -1, became_default = -1;
+    for (int i = 0; i < 12; i++)
+    {
+        const uint32_t t = 1000 + i * 100 + (i % 3) * 7;
+        const float g = 12.0f + ((i % 2) ? 0.05f : -0.05f);
+        if (d.add(t, g) && became < 0)
+            became = i;
+        if (d_default.add(t, g) && became_default < 0)
+            became_default = i;
+    }
+    check(became >= 4 && became <= 5, "10/s con su ajuste: estable en ~0,5 s");
+    check(became_default < 0, "10/s con el ajuste de 80/s: nunca estable (por eso se mide el ritmo)");
+}
+
 int main(int, char **)
 {
     test_normal();
@@ -484,6 +641,10 @@ int main(int, char **)
     test_end_to_end();
     test_session();
     test_screen();
+    test_sampler_margins();
+    test_hx711_protocol();
+    test_calibration();
+    test_stability_rates();
     printf("%u comprobaciones, %u fallos (weigh)\n", checks, failures);
     return failures || checks == 0 ? 1 : 0;
 }

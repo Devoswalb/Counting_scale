@@ -69,6 +69,11 @@ src/
 │   ├── buzzer/
 │   │   ├── buzzer.cpp
 │   │   └── buzzer.h
+│   ├── hx711/
+│   │   ├── hx711.cpp
+│   │   ├── hx711.h
+│   │   ├── hx711_protocol.cpp
+│   │   └── hx711_protocol.h
 │   ├── lcd_driver/
 │   │   ├── lcd_driver.cpp
 │   │   └── lcd_driver.h
@@ -129,6 +134,8 @@ src/
 │   │   ├── utils.cpp
 │   │   └── utils.h
 │   └── weigh_core/
+│       ├── calibration.cpp
+│       ├── calibration.h
 │       ├── count_model.cpp
 │       ├── count_model.h
 │       ├── sample_stats.cpp

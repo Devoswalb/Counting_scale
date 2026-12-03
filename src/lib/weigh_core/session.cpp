@@ -114,6 +114,12 @@ void SamplingSession::set_model_config(const ModelConfig &model)
     recompute();
 }
 
+void SamplingSession::set_sampler_config(const SamplerConfig &sampler)
+{
+    config_.sampler = sampler;
+    sampler_.set_config(sampler);
+}
+
 void SamplingSession::recompute()
 {
     SessionMetrics m;

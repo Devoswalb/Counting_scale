@@ -61,7 +61,13 @@ Cobertura actual:
 - Sesión de muestreo: espera del cero, mínimo de piezas, preguntas pendientes,
   recálculo al cambiar el objetivo o los riesgos, avisos de capacidad, de
   piezas ligeras y de primeras piezas incoherentes, y la pantalla del muestreo
-  (textos y líneas de 20 caracteres como máximo).
+  (textos y líneas de 20 caracteres como máximo); márgenes configurables de
+  las preguntas.
+- HX711 y calibración: protocolo serie con un HX711 simulado (bits, signo,
+  pulsos de ganancia, saturación), calibración con masa conocida (también con
+  la célula al revés y casos rechazados), cero al encender y detección de
+  lecturas estables a 10 y 80 lecturas/s. El driver con pines y el módulo de
+  balanza dependen de Arduino y se prueban en el equipo.
 - WiFi: conexión, reintentos, pérdida de red, dominio WIFI (validación, la
   clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
   web se sustituyen por dobles.

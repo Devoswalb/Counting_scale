@@ -72,6 +72,7 @@ public:
     void set_target(int32_t target);
     void set_risks(const Risks &risks);
     void set_model_config(const ModelConfig &model);
+    void set_sampler_config(const SamplerConfig &sampler); // márgenes de las preguntas
 
     SessionState state() const { return state_; }
     const SessionMetrics &metrics() const { return metrics_; }

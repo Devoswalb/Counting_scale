@@ -80,6 +80,8 @@ WEIGH_SOURCES = [
     ROOT / "src/lib/weigh_core/count_model.cpp",
     ROOT / "src/lib/weigh_core/sampler.cpp",
     ROOT / "src/lib/weigh_core/session.cpp",
+    ROOT / "src/lib/weigh_core/calibration.cpp",
+    ROOT / "src/drivers/hx711/hx711_protocol.cpp",
     ROOT / "src/modules/ui/sampling_screen.cpp",
 ]
 

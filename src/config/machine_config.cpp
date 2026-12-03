@@ -69,6 +69,17 @@ void config_defaults_sample(MachineConfig *cfg)
     cfg->sample.risk_short_ppm = 1000; // 1/1000 (acordado)
     cfg->sample.risk_over_ppm = 50000; // 5 % (acordado)
     cfg->sample.bag_sd_cg = 0;         // sin medir todavía
+    cfg->sample.piece_lo_pct = 50;
+    cfg->sample.piece_hi_pct = 150;
+    cfg->sample.double_hi_pct = 250;
+}
+
+void config_defaults_scale(MachineConfig *cfg)
+{
+    cfg->scale.counts_per_g = 1000.0f; // orientativo hasta calibrar
+    cfg->scale.zero_counts = 0.0f;
+    cfg->scale.cal_mass_g = 200; // la pesa disponible
+    cfg->scale.calibrated = 0;
 }
 
 void machine_config_set_defaults(MachineConfig *cfg)
@@ -84,4 +95,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_wifi(cfg);
     config_defaults_counter(cfg);
     config_defaults_sample(cfg);
+    config_defaults_scale(cfg);
 }

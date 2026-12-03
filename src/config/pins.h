@@ -44,9 +44,8 @@ constexpr uint8_t PIN_SENSOR4 = 39; // analógica (ADC1_CH3, "VN")
 constexpr uint8_t PIN_HX711_DOUT = 19; // dato (entrada)
 constexpr uint8_t PIN_HX711_SCK = 18;  // reloj (salida)
 
-// --- Pulsador o pedal opcional (antes HOME1): contacto a GND, pull-up interno ---
-constexpr uint8_t PIN_PEDAL = 13;
+// Sin pedal (2026-12-03): cada pesada se toma al estabilizarse.
 
-// GPIO libres: 14, 16, 17, 23 y 27. El 14 emite una señal durante el arranque:
+// GPIO libres: 13, 14, 16, 17, 23 y 27. El 14 emite una señal durante el arranque:
 // usarlo solo como entrada. 16 y 17 están reservados para el estado del
 // cargador de la batería (futuro). Para más E/S: expansor MCP23017 en el bus I2C.

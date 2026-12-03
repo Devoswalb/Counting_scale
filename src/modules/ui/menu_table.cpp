@@ -85,6 +85,14 @@ const char label_save_settings[] PROGMEM = "Guardar ajustes";
 const char unit_ppm[] PROGMEM = "ppm";
 const char unit_cg[] PROGMEM = "cg";
 const char unit_mg[] PROGMEM = "mg";
+const char unit_g[] PROGMEM = "g";
+const char label_piece_lo[] PROGMEM = "Pieza min";
+const char label_piece_hi[] PROGMEM = "Pieza max";
+const char label_double_hi[] PROGMEM = "Doble max";
+const char label_scale[] PROGMEM = "Balanza";
+const char label_calibrate[] PROGMEM = "Calibrar";
+const char label_raw[] PROGMEM = "ADC";
+const char label_save_cal[] PROGMEM = "Guardar calibr.";
 
 // La tabla nombra instancias por número: comprobar que existen.
 static_assert(ACTUATOR_COUNT >= 2, "menu_table: Outputs usa OUT 0 (RELAY1) y OUT 1 (PWM1)");
@@ -117,8 +125,21 @@ const MenuItem menu_table[] PROGMEM =
         {137, 130, MENU_ITEM_PARAM, label_risk_short, unit_ppm, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_RSHORT), TOK_NUM(0)}},
         {138, 130, MENU_ITEM_PARAM, label_risk_over, unit_ppm, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_ROVER), TOK_NUM(0)}},
         {139, 130, MENU_ITEM_PARAM, label_bag_sd, unit_cg, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_BAGSD), TOK_NUM(0)}},
+        {142, 130, MENU_ITEM_PARAM, label_piece_lo, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_LOW), TOK_NUM(0)}},
+        {143, 130, MENU_ITEM_PARAM, label_piece_hi, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_HIGH), TOK_NUM(0)}},
+        {144, 130, MENU_ITEM_PARAM, label_double_hi, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_DOUBLE), TOK_NUM(0)}},
         {140, 130, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
         {141, 130, MENU_ITEM_BACK, label_back},
+
+        // Balanza (domains/domain_scale.h): ids 150..159. Calibrar: tarar en
+        // vacío, poner la masa conocida y elegir sus gramos.
+        {150, 255, MENU_ITEM_SUBMENU, label_scale},
+        {151, 150, MENU_ITEM_VALUE, label_weight, unit_mg, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
+        {152, 150, MENU_ITEM_COMMAND, label_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
+        {153, 150, MENU_ITEM_PARAM, label_calibrate, unit_g, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_CAL), TOK_NUM(0)}},
+        {154, 150, MENU_ITEM_COMMAND, label_save_cal, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0)}},
+        {155, 150, MENU_ITEM_VALUE, label_raw, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_RAW), TOK_NUM(0)}},
+        {156, 150, MENU_ITEM_BACK, label_back},
 
         {2, 255, MENU_ITEM_SUBMENU, label_system},
 

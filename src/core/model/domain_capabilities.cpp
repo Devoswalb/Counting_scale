@@ -320,10 +320,14 @@ static const DomainCapabilities domain_table[] =
             BIT64(PARAM_STATE) |
             BIT64(PARAM_VALUE) |
             BIT64(PARAM_ADD) |
-            BIT64(PARAM_TARE),
+            BIT64(PARAM_TARE) |
+            BIT64(PARAM_CAL) |
+            BIT64(PARAM_FACTOR) |
+            BIT64(PARAM_RAW),
             .supported_cmds_mask =
             BIT32(EVT_SET) |
-            BIT32(EVT_GET),
+            BIT32(EVT_GET) |
+            BIT32(EVT_SAVE),
             .param_ranges =
             {
                 [PARAM_UNKNOW] = PARAM_UNUSED,
@@ -360,7 +364,15 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_PASS] = PARAM_UNUSED,
                 [PARAM_INPUT] = PARAM_UNUSED,
                 [PARAM_TARGET] = PARAM_UNUSED,
-                [PARAM_TARE] = {.min = 1, .max = 1, .max_step = 0, .has_range = true}},
+                [PARAM_TARE] = {.min = 1, .max = 1, .max_step = 0, .has_range = true},
+                [PARAM_RSHORT] = PARAM_UNUSED,
+                [PARAM_ROVER] = PARAM_UNUSED,
+                [PARAM_BAGSD] = PARAM_UNUSED,
+                [PARAM_ACCEPT] = PARAM_UNUSED,
+                [PARAM_DOUBLE] = PARAM_UNUSED,
+                [PARAM_CAL] = {.min = 50, .max = 2000, .max_step = 50, .has_range = true},
+                [PARAM_FACTOR] = {.min = -50000000, .max = 50000000, .max_step = 0, .has_range = true},
+                [PARAM_RAW] = {.min = -8388608, .max = 8388607, .max_step = 0, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}},
         // DOMMAIN SAMPLE ***
         {
@@ -372,7 +384,10 @@ static const DomainCapabilities domain_table[] =
             BIT64(PARAM_RSHORT) |
             BIT64(PARAM_ROVER) |
             BIT64(PARAM_BAGSD) |
-            BIT64(PARAM_ACCEPT),
+            BIT64(PARAM_ACCEPT) |
+            BIT64(PARAM_LOW) |
+            BIT64(PARAM_HIGH) |
+            BIT64(PARAM_DOUBLE),
             .supported_cmds_mask =
             BIT32(EVT_START) |
             BIT32(EVT_STOP) |
@@ -395,8 +410,8 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_PULSE] = PARAM_UNUSED,
                 [PARAM_VALUE] = PARAM_UNUSED,
                 [PARAM_COUNTER] = {.min = 0, .max = 500, .max_step = 0, .has_range = true},
-                [PARAM_LOW] = PARAM_UNUSED,
-                [PARAM_HIGH] = PARAM_UNUSED,
+                [PARAM_LOW] = {.min = 10, .max = 95, .max_step = 5, .has_range = true},
+                [PARAM_HIGH] = {.min = 105, .max = 300, .max_step = 5, .has_range = true},
                 [PARAM_ACCEL] = PARAM_UNUSED,
                 [PARAM_POS] = PARAM_UNUSED,
                 [PARAM_MOVE] = PARAM_UNUSED,
@@ -419,7 +434,8 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_RSHORT] = {.min = 1, .max = 500000, .max_step = 100, .has_range = true},
                 [PARAM_ROVER] = {.min = 1, .max = 1000000, .max_step = 1000, .has_range = true},
                 [PARAM_BAGSD] = {.min = 0, .max = 5000, .max_step = 10, .has_range = true},
-                [PARAM_ACCEPT] = {.min = 0, .max = 1, .max_step = 1, .has_range = true}},
+                [PARAM_ACCEPT] = {.min = 0, .max = 1, .max_step = 1, .has_range = true},
+                [PARAM_DOUBLE] = {.min = 110, .max = 500, .max_step = 10, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}},
 };
 

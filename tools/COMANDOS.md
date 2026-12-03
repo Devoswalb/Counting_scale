@@ -89,7 +89,7 @@ receta en curso.
 `FACTORY` pide confirmación: hay que repetir el mismo comando antes de 10 s.
 No se acepta en RUNNING (enviar `STOP` antes). Dominios con configuración
 guardada: `CUSTOM`, `OUT`, `SENSOR`, `CONSOLE`, `SPLASH`, `RECIPE`
-(las 4 recetas), `WIFI`, `COUNTER`, `SAMPLE`.
+(las 4 recetas), `WIFI`, `COUNTER`, `SAMPLE`, `SCALE`.
 
 ---
 
@@ -162,21 +162,46 @@ unidades por minuto.
 ### SCALE: balanza, id 0
 
 Peso neto (tras la tara) y si la lectura está estable: variación de menos de
-0,3 g durante 300 ms. Mientras no haya HX711, la balanza es un simulador con
-ruido y oscilación al poner peso.
+0,3 g durante 300 ms (con el HX711 a 80 lecturas/s) o unos 400 ms (a 10/s).
+
+Al arrancar busca el HX711 (DOUT en GPIO 19, SCK en GPIO 18) durante 1,5 s. Si
+no responde, usa un **simulador** con ruido y oscilación al poner peso, y lo
+avisa por consola. Después mide el ritmo de lectura y toma como cero la
+primera lectura estable (si está a menos de 200 g del cero calibrado).
 
 | Parámetro | Rango | Efecto |
 |---|---|---|
 | `TARE` | 1 | Pone el peso actual a cero (bandeja o bolsa vacía) |
+| `CAL` | 50..2000 g | Calibra con una masa conocida (ver abajo) |
+| `FACTOR` | ±50000000 | Factor en cuentas del ADC por kg; para restaurar uno conocido |
 | `ADD` | ±3000000 mg | Solo simulador: añade (o quita) peso a la bandeja |
 | `VALUE` | solo lectura | Peso neto en mg |
-| `STATE` | solo lectura | 1 estable, 0 en movimiento |
+| `STATE` | solo lectura | 1 estable, 0 en movimiento o con fallo |
+| `RAW` | solo lectura | Lectura del ADC en cuentas |
 
 | Comando | Efecto |
 |---|---|
-| `GET SCALE 0` | `SCALE 0 12.03 g STABLE SIM` |
+| `GET SCALE 0` | `SCALE 0 12.03 g STABLE HX711` y, debajo, `RAW`, `FACTOR` y `RATE` |
 | `SET SCALE 0 TARE 1` | Tara |
+| `SET SCALE 0 CAL 200` | Calibra con la pesa de 200 g |
+| `SAVE SCALE 0` | Guarda la calibración (factor y cero) |
 | `SET SCALE 0 ADD 12000` | Simulador: pone una pieza de 12 g |
+
+`GET SCALE 0` añade `UNCALIBRATED` mientras no se haya calibrado, `NO_DATA`
+si el HX711 deja de responder durante 1 s y `SATURATED` si el ADC llega a un
+extremo (célula sobrecargada o mal conectada). Con un fallo no hay lecturas
+estables; se recupera solo.
+
+**Calibración** (menú **Balanza** o consola):
+
+1. Bandeja vacía y estable: `SET SCALE 0 TARE 1`.
+2. Poner la masa conocida y esperar a que se estabilice.
+3. `SET SCALE 0 CAL <gramos>`: el peso pasa a leer esa masa. Si la célula está
+   conectada al revés, el factor sale negativo y se lee bien igualmente.
+4. `SAVE SCALE 0` para conservarla tras reiniciar.
+
+Se rechaza si la lectura no es estable, si apenas cambió con la masa o si el
+factor resultante es absurdo (célula mal conectada).
 
 ### SAMPLE: muestreo pieza a pieza, id 0
 
@@ -198,6 +223,9 @@ hay que empezar de nuevo.
 | `RSHORT` | 1..500000 ppm | riesgo_corto: probabilidad máxima de dar por bueno un paquete con menos piezas (1000 = 1/1000) |
 | `ROVER` | 1..1000000 ppm | riesgo_regalo: probabilidad máxima de que sobren piezas (50000 = 5 %) |
 | `BAGSD` | 0..5000 cg | Variación (desviación típica) del peso de las bolsas, en centésimas de gramo |
+| `LOW` | 10..95 % | Salto mínimo para contar una pieza, en % de la mediana (50) |
+| `HIGH` | 105..300 % | Salto máximo para contar una pieza (150); por encima se pregunta |
+| `DOUBLE` | 110..500 % | Hasta aquí se pregunta "¿doble?" (250); más, "fuera de rango" |
 | `ACCEPT` | 0..1 | Respuesta a la pregunta: 1 contar, 0 descartar |
 | `STATE` | solo lectura | 0 sin muestra, 1 esperando el cero, 2 en curso, 3 pregunta pendiente, 4 terminado |
 | `COUNT` | solo lectura | Piezas en la muestra |
@@ -207,10 +235,11 @@ hay que empezar de nuevo.
 | `START SAMPLE 0` | Empieza un muestreo (descarta el anterior). Toma como cero la bandeja vacía |
 | `STOP SAMPLE 0` | Termina el muestreo (mínimo 20 piezas y sin pregunta pendiente) |
 | `GET SAMPLE 0` | Estado, piezas, media, desviación, CV, certeza y cantidad máxima viable |
-| `SAVE SAMPLE 0` | Guarda `TARGET`, `RSHORT`, `ROVER` y `BAGSD` (no la muestra) |
+| `SAVE SAMPLE 0` | Guarda `TARGET`, `RSHORT`, `ROVER`, `BAGSD`, `LOW`, `HIGH` y `DOUBLE` (no la muestra) |
 
 Cambiar el objetivo, los riesgos o la variación de las bolsas recalcula la
-certeza sin repetir la muestra. El menú **Muestreo** tiene las mismas
+certeza sin repetir la muestra. Los márgenes deben cumplir
+`LOW < 100 < HIGH < DOUBLE` y valen para las piezas siguientes. El menú **Muestreo** tiene las mismas
 opciones; la pantalla del muestreo aparece al iniciarlo y se queda con el
 resultado hasta pulsar una tecla.
 
@@ -422,7 +451,7 @@ Para corregir un paso: `GET RECIPE 1` muestra los números y
 | Sensores | 4 (id 0..3) |
 | Salidas | 2 (id 0..1) |
 | Contadores | 4 (id 0..3), hasta 1000000 |
-| Balanza | 2000 g |
+| Balanza | 2000 g; calibración con 50..2000 g |
 | Muestreo | 20 a 500 piezas, de 9 g como mínimo |
 | Recetas | 4 × 24 pasos de 40 caracteres |
 | Textos en comandos | 40 caracteres |

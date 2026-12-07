@@ -78,6 +78,9 @@ Cobertura actual:
   faltan y sobran, correcciones encima de la balanza, cierre al retirar,
   verificación (coincide, falla, refuerzo), frecuencias al azar, pesadas
   entregadas al registro en su momento, parada y muestreo nuevo, y su pantalla.
+- Conteo a granel (en `test_weigh_core`): muestra en bloque (rechazos),
+  varianza, ampliación de la muestra y su techo, estimación con margen de un
+  montón, bandeja vacía, fuera de capacidad, aviso del objetivo y su pantalla.
 - WiFi: conexión, reintentos, pérdida de red, dominio WIFI (validación, la
   clave nunca se muestra) y JSON del dashboard; el driver WiFi y el servidor
   web se sustituyen por dobles.

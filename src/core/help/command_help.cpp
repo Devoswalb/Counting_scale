@@ -121,6 +121,17 @@ static const char *const PACK_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const BULK_EXAMPLES[] = {
+    "START BULK 0             count small pieces in bulk",
+    "SET BULK 0 TARE 1        tare with the empty tray",
+    "SET BULK 0 PIECES 30     the 30 pieces on the tray are the sample",
+    "SET BULK 0 TARGET 5000   warn when 5000 are surely there (0 = off)",
+    "SET BULK 0 CV 20         assumed piece CV, tenths of % (2.0 %)",
+    "GET BULK 0               estimate, margin and sample",
+    "STOP BULK 0              finish",
+    nullptr,
+};
+
 static const char *const LOG_EXAMPLES[] = {
     "GET LOG 1                piece rows (0 sessions, 2 packages)",
     "SET LOG 1 DELETE 1       delete the table (download it first)",
@@ -169,6 +180,8 @@ static const DomainHelp DOMAIN_HELP[] = {
      "SAVE SCALE 0       stores the calibration (FACTOR and zero)"},
     {DOMAIN_PACK, "package counting", BIT64(PARAM_STATE) | BIT64(PARAM_COUNTER), PACK_EXAMPLES,
      "SAVE PACK 0        stores VERIFY, VBOOST and VSPAN"},
+    {DOMAIN_BULK, "bulk counting (small pieces)", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_COUNTER), BULK_EXAMPLES,
+     "SAVE BULK 0        stores PIECES, CV, NOISE and TARGET"},
     {DOMAIN_LOG, "field log tables", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_COUNTER), LOG_EXAMPLES,
      "written to flash as they happen"},
     {DOMAIN_SAMPLE, "piece sampling", BIT64(PARAM_STATE) | BIT64(PARAM_COUNTER), SAMPLE_EXAMPLES,

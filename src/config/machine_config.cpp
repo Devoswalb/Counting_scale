@@ -90,6 +90,14 @@ void config_defaults_pack(MachineConfig *cfg)
     cfg->pack.boost_span = 50;
 }
 
+void config_defaults_bulk(MachineConfig *cfg)
+{
+    cfg->bulk.sample_pieces = 30;
+    cfg->bulk.cv_permil = 20; // 2 %: etiquetas troqueladas, sin medir todavía
+    cfg->bulk.noise_mg = 20;  // lectura estable del HX711 (por medir en el equipo)
+    cfg->bulk.target = 0;
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -105,4 +113,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_sample(cfg);
     config_defaults_scale(cfg);
     config_defaults_pack(cfg);
+    config_defaults_bulk(cfg);
 }

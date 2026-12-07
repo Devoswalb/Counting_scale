@@ -8,9 +8,11 @@
 #include "splash.h"
 #include "core/model/key_types.h"
 #include "drivers/buzzer/buzzer.h"
+#include "modules/bulk/bulk_mode.h"
 #include "modules/display/display.h"
 #include "modules/packing/packing.h"
 #include "modules/sampling/sampling.h"
+#include "bulk_screen.h"
 #include "packing_screen.h"
 #include "sampling_screen.h"
 
@@ -42,6 +44,7 @@ static char notice_lines[2][MENU_LINE_LEN];
 // hasta pulsar una tecla). Pasa a primer plano cuando cambia la revisión.
 static uint32_t sampling_seen_revision = 0;
 static uint32_t packing_seen_revision = 0;
+static uint32_t bulk_seen_revision = 0;
 static_assert(MENU_MAX_VISIBLE == SAMPLING_SCREEN_LINES && MENU_LINE_LEN == SAMPLING_SCREEN_WIDTH + 1,
               "La pantalla de muestreo usa las mismas líneas que el menú");
 
@@ -167,10 +170,49 @@ static bool packing_key(int32_t key)
     return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
 }
 
-// Pantalla de trabajo, si hay alguna: el conteo antes que el muestreo.
+static void bulk_render(MenuView *view)
+{
+    memset(view, 0, sizeof(*view));
+    view->count = MENU_MAX_VISIBLE;
+    bulk_screen_format(bulk_counter(), bulk_entry(), view->lines);
+}
+
+// Teclas sobre la pantalla del granel: pulsar tara al empezar y toma la
+// muestra (girar cambia sus piezas); contando, pulsar abre el menú.
+static bool bulk_key(int32_t key)
+{
+    const weigh::BulkState st = bulk_counter().state();
+    if (st == weigh::BulkState::WAIT_ZERO && key == KEY_OK)
+    {
+        bulk_tare();
+        return true;
+    }
+    if (st == weigh::BulkState::WAIT_SAMPLE)
+    {
+        if (key == KEY_DOWN)
+            bulk_entry_step(+1);
+        else if (key == KEY_UP)
+            bulk_entry_step(-1);
+        else if (key == KEY_OK)
+        {
+            const BulkTake r = bulk_take_sample(bulk_entry());
+            if (r == BulkTake::NOT_STABLE)
+                show_notice("Lectura inestable", "Espere y pulse");
+            else if (r == BulkTake::TOO_LIGHT)
+                show_notice("Pieza muy liviana", "Ponga mas piezas");
+        }
+        else
+            return key == KEY_LEFT;
+        return true;
+    }
+    return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
+}
+
+// Pantalla de trabajo, si hay alguna: el conteo antes que el granel y que el
+// muestreo (no conviven: empezar uno para los otros).
 static bool work_screen_wanted(void)
 {
-    return packing_screen_wanted() || sampling_screen_wanted();
+    return packing_screen_wanted() || bulk_screen_wanted() || sampling_screen_wanted();
 }
 
 static void ui_handle(const Event &evt)
@@ -203,6 +245,11 @@ static void ui_handle(const Event &evt)
         if (packing_screen_wanted())
         {
             if (packing_key(evt.value))
+                return;
+        }
+        else if (bulk_screen_wanted())
+        {
+            if (bulk_key(evt.value))
                 return;
         }
         else if (sampling_screen_wanted() && sampling_key(evt.value))
@@ -289,10 +336,13 @@ void ui_update(void)
 
     const uint32_t revision = sampling_revision();
     const uint32_t pack_revision = packing_revision();
-    if (revision != sampling_seen_revision || pack_revision != packing_seen_revision)
+    const uint32_t blk_revision = bulk_revision();
+    if (revision != sampling_seen_revision || pack_revision != packing_seen_revision ||
+        blk_revision != bulk_seen_revision)
     {
         sampling_seen_revision = revision;
         packing_seen_revision = pack_revision;
+        bulk_seen_revision = blk_revision;
         if (work_screen_wanted() && menu_get_state() != MENU_STATE_EDIT)
         {
             notice_active = false;
@@ -315,6 +365,8 @@ void ui_update(void)
         splash_render(&view);
     else if (mode == UI_DASHBOARD && packing_screen_wanted())
         packing_render(&view);
+    else if (mode == UI_DASHBOARD && bulk_screen_wanted())
+        bulk_render(&view);
     else if (mode == UI_DASHBOARD && sampling_screen_wanted())
         sampling_render(&view);
     else if (mode == UI_DASHBOARD)

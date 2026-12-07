@@ -59,6 +59,9 @@ typedef enum
     PARAM_VBOOST,    // conteo: tras un fallo, verificar 1 de cada N
     PARAM_VSPAN,     // conteo: paquetes con verificación reforzada
     PARAM_KREAL,     // conteo: piezas contadas a mano (respuesta a la verificación)
+    PARAM_PIECES,    // granel: piezas de la muestra en bloque
+    PARAM_CV,        // granel: CV supuesto de las piezas, en décimas de %
+    PARAM_NOISE,     // granel: ruido de la balanza, en mg
     PARAM_COUNT
 } ParamType;
 

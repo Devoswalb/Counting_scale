@@ -3,6 +3,7 @@
 #include "config/machine_config.h"
 #include "drivers/buzzer/buzzer.h"
 #include "modules/console/console.h"
+#include "modules/bulk/bulk_mode.h"
 #include "modules/field_log/field_log.h"
 #include "modules/packing/packing.h"
 #include "modules/persistence/persistence.h"
@@ -110,6 +111,7 @@ static void close_log(bool abandoned)
 bool sampling_start(void)
 {
     packing_stop(); // el conteo usa el muestreo anterior: se para
+    bulk_stop();    // la balanza es del muestreo
     close_log(true);
     session.start(scale_is_stable(), scale_stable_g());
     field_log_session_begin();

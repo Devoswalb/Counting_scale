@@ -101,6 +101,15 @@ const char label_packages[] PROGMEM = "Paquetes";
 const char label_verify[] PROGMEM = "Verificar 1 de";
 const char label_vboost[] PROGMEM = "Tras fallo 1 de";
 const char label_vspan[] PROGMEM = "Refuerzo paq.";
+const char label_bulk[] PROGMEM = "Granel";
+const char label_bulk_start[] PROGMEM = "Iniciar granel";
+const char label_bulk_stop[] PROGMEM = "Terminar granel";
+const char label_tray_tare[] PROGMEM = "Tarar bandeja";
+const char label_quantity[] PROGMEM = "Cantidad";
+const char label_sample_pcs[] PROGMEM = "Muestra pz";
+const char label_cv[] PROGMEM = "CV supuesto";
+const char label_noise[] PROGMEM = "Ruido balanza";
+const char unit_tenth_pct[] PROGMEM = "x0.1%";
 
 // La tabla nombra instancias por número: comprobar que existen.
 static_assert(ACTUATOR_COUNT >= 2, "menu_table: Outputs usa OUT 0 (RELAY1) y OUT 1 (PWM1)");
@@ -150,6 +159,19 @@ const MenuItem menu_table[] PROGMEM =
         {167, 160, MENU_ITEM_PARAM, label_vspan, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VSPAN), TOK_NUM(0)}},
         {168, 160, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0)}},
         {169, 160, MENU_ITEM_BACK, label_back},
+
+        // Conteo a granel (domains/domain_bulk.h): ids 170..180
+        {170, 255, MENU_ITEM_SUBMENU, label_bulk},
+        {171, 170, MENU_ITEM_COMMAND, label_bulk_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
+        {172, 170, MENU_ITEM_COMMAND, label_tray_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
+        {173, 170, MENU_ITEM_COMMAND, label_bulk_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
+        {174, 170, MENU_ITEM_VALUE, label_quantity, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
+        {175, 170, MENU_ITEM_PARAM, label_sample_pcs, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_PIECES), TOK_NUM(0)}},
+        {176, 170, MENU_ITEM_PARAM, label_target, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_TARGET), TOK_NUM(0)}},
+        {177, 170, MENU_ITEM_PARAM, label_cv, unit_tenth_pct, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_CV), TOK_NUM(0)}},
+        {178, 170, MENU_ITEM_PARAM, label_noise, unit_mg, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_NOISE), TOK_NUM(0)}},
+        {179, 170, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
+        {180, 170, MENU_ITEM_BACK, label_back},
 
         // Balanza (domains/domain_scale.h): ids 150..159. Calibrar: tarar en
         // vacío, poner la masa conocida y elegir sus gramos.

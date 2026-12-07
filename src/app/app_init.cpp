@@ -17,6 +17,7 @@
 #include "domains/domain_scale.h"
 #include "domains/domain_log.h"
 #include "domains/domain_pack.h"
+#include "domains/domain_bulk.h"
 #include "drivers/buzzer/buzzer.h"
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
@@ -28,6 +29,7 @@
 #include "modules/sensor/sensor.h"
 #include "modules/persistence/persistence.h"
 #include "modules/scale/scale.h"
+#include "modules/bulk/bulk_mode.h"
 #include "modules/field_log/field_log.h"
 #include "modules/packing/packing.h"
 #include "modules/safety/estop.h"
@@ -62,6 +64,7 @@ void app_init()
     field_log_init(); // LittleFS: registro de campo (sin él, el equipo funciona igual)
     domain_sample_init(); // tras la balanza: objetivo y riesgos guardados
     packing_init();       // tras el muestreo: verificación guardada
+    bulk_init();          // conteo a granel: muestra, CV y ruido guardados
     i2c_bus_init();
     clock_init();
 
@@ -79,6 +82,7 @@ void app_init()
     machine_register_domain(DOMAIN_SAMPLE, domain_sample_ops());
     machine_register_domain(DOMAIN_LOG, domain_log_ops());
     machine_register_domain(DOMAIN_PACK, domain_pack_ops());
+    machine_register_domain(DOMAIN_BULK, domain_bulk_ops());
     machine_set_factory_handler(domain_factory_request);
     machine_register_domain(DOMAIN_MENU, ui_ops());
 

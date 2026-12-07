@@ -6,9 +6,11 @@
 #include <stdio.h>
 
 #include "drivers/hx711/hx711_protocol.h"
+#include "lib/weigh_core/bulk.h"
 #include "lib/weigh_core/calibration.h"
 #include "lib/weigh_core/count_model.h"
 #include "lib/weigh_core/packer.h"
+#include "modules/ui/bulk_screen.h"
 #include "modules/ui/packing_screen.h"
 #include <vector>
 #include "lib/weigh_core/sample_stats.h"
@@ -802,6 +804,128 @@ static void test_packing_screen()
     check(strcmp(l[3], "Verif 1/5 (fallo)") == 0, "tras un fallo se ve el refuerzo");
 }
 
+static BulkConfig uniform_labels()
+{
+    BulkConfig c;
+    c.cv = 0.01;
+    c.sd_scale_g = 0.01;
+    return c;
+}
+
+static void test_bulk()
+{
+    BulkCounter b;
+    b.set_config(uniform_labels());
+    check(b.state() == BulkState::IDLE && b.on_stable(6.0f) == BulkEvent::NONE, "granel parado: ignora lecturas");
+    b.start();
+    check(b.state() == BulkState::WAIT_ZERO && b.set_sample(30, 6.0) == SampleCheck::NOT_WAITING,
+          "sin tarar no hay muestra");
+    b.tared();
+    check(b.state() == BulkState::WAIT_SAMPLE, "tarada: espera la muestra");
+    check(b.set_sample(0, 6.0) == SampleCheck::BAD_COUNT, "muestra de 0 piezas: rechazada");
+    check(b.set_sample(30, 0.25) == SampleCheck::TOO_LIGHT, "pieza por debajo del ruido: rechazada");
+    check(b.set_sample(30, 6.0) == SampleCheck::OK && b.state() == BulkState::COUNTING && b.sample_pieces() == 30 &&
+              near(b.piece_g(), 0.2, 1e-12),
+          "muestra de 30 en 6 g: 0,2 g por pieza");
+    check(near(b.variance(30), 30 * 4e-6 * 2 + 1e-4 * 2, 1e-12), "v(k) con la muestra en bloque");
+    check(near(b.piece_rel_error(), sqrt(1e-4 / 30 + (0.01 / 6.0) * (0.01 / 6.0)), 1e-12), "error relativo de μ̂");
+    const BulkEstimate &e0 = b.estimate();
+    check(e0.valid && e0.k_hat == 30 && e0.margin == 0 && e0.p_k_hat > 0.999, "la muestra se cuenta exacta");
+
+    const int32_t limit = b.enlarge_limit();
+    check(limit >= 64 && limit <= 70, "pista de ampliación: unas 68 piezas");
+    check(b.on_stable(12.0f) == BulkEvent::ENLARGED && b.sample_pieces() == 60 && b.enlargements() == 1,
+          "60 piezas con P alta: la muestra crece");
+    check(b.piece_rel_error() < sqrt(1e-4 / 30 + (0.01 / 6.0) * (0.01 / 6.0)), "la muestra ampliada da menos error");
+    check(b.on_stable(18.0f) == BulkEvent::ENLARGED && b.sample_pieces() == 90, "y otra vez a 90");
+    check(b.on_stable(19.1f) == BulkEvent::ESTIMATE && b.sample_pieces() == 90,
+          "lectura entre dos cantidades: no amplía");
+    check(b.on_stable(10.0f) == BulkEvent::ESTIMATE && b.estimate().k_hat == 50 && b.sample_pieces() == 90,
+          "menos piezas que la muestra: solo estima");
+
+    check(b.on_stable(1000.0f) == BulkEvent::ESTIMATE && b.sample_pieces() == 90, "montón grande: no amplía");
+    const BulkEstimate &big = b.estimate();
+    check(big.valid && big.k_hat == 5000 && big.margin >= 8 && big.margin <= 16 && big.p_k_hat < 0.2,
+          "1000 g: unas 5000 piezas ± 12");
+    check(b.enlarge_limit() <= 130, "la ampliación tiene un techo");
+
+    check(b.on_stable(0.02f) == BulkEvent::EMPTY && !b.estimate().valid, "bandeja vacía");
+    check(b.on_stable(2100.0f) == BulkEvent::ESTIMATE && !b.estimate().valid, "fuera de la capacidad");
+    b.stop();
+    check(b.state() == BulkState::IDLE, "detener");
+
+    // Objetivo: aviso una sola vez al alcanzarlo con su margen.
+    BulkConfig tc = uniform_labels();
+    tc.target = 5000;
+    BulkCounter t;
+    t.set_config(tc);
+    t.start();
+    t.tared();
+    t.set_sample(90, 18.0);
+    check(t.on_stable(980.0f) == BulkEvent::ESTIMATE && t.target_status() == TargetStatus::BELOW, "por debajo del objetivo");
+    check(t.on_stable(1000.0f) == BulkEvent::ESTIMATE && t.target_status() == TargetStatus::CLOSE,
+          "justo el objetivo: el margen no lo asegura");
+    check(t.on_stable(1004.0f) == BulkEvent::TARGET_REACHED && t.target_status() == TargetStatus::REACHED,
+          "objetivo asegurado: aviso");
+    check(t.on_stable(1004.4f) == BulkEvent::ESTIMATE, "el aviso no se repite");
+    t.on_stable(980.0f);
+    check(t.on_stable(1004.0f) == BulkEvent::TARGET_REACHED, "tras bajar del objetivo, se avisa otra vez");
+
+    // Valores por defecto (CV 3 %, ruido 50 mg): la muestra de 30 no puede crecer.
+    BulkCounter d;
+    d.start();
+    d.tared();
+    d.set_sample(30, 6.0);
+    check(d.enlarge_limit() == 30, "piezas poco uniformes: sin ampliación");
+    check(d.on_stable(6.2f) == BulkEvent::ESTIMATE && d.sample_pieces() == 30, "31 piezas no amplían");
+}
+
+static void test_bulk_screen()
+{
+    char l[SAMPLING_SCREEN_LINES][SAMPLING_SCREEN_WIDTH + 1];
+    BulkConfig c = uniform_labels();
+    BulkCounter b;
+    b.set_config(c);
+    bulk_screen_format(b, 30, l);
+    check(strcmp(l[0], "Granel") == 0 && strcmp(l[1], "Detenido") == 0, "granel: pantalla parada");
+    b.start();
+    bulk_screen_format(b, 30, l);
+    check(strcmp(l[1], "Vacie la bandeja") == 0 && strcmp(l[2], "Pulsar: tarar") == 0, "granel: tarar");
+    b.tared();
+    bulk_screen_format(b, 30, l);
+    check(strcmp(l[1], "Ponga 30 piezas") == 0 && strcmp(l[3], "Pulsar: tomar") == 0, "granel: muestra");
+    b.set_sample(30, 6.0);
+    bulk_screen_format(b, 30, l);
+    check(strcmp(l[0], "Muestra 30 pz") == 0 && strcmp(l[1], "30 pz 100.0%") == 0 && strcmp(l[2], "6.00 g") == 0 &&
+              strncmp(l[3], "Anada hasta ", 12) == 0,
+          "granel: muestra tomada");
+    b.on_stable(1000.0f);
+    bulk_screen_format(b, 30, l);
+    check(strncmp(l[1], "~5000 +-", 8) == 0 && fits(l), "granel: montón con margen");
+    b.on_stable(0.0f);
+    bulk_screen_format(b, 30, l);
+    check(strcmp(l[1], "Bandeja vacia") == 0, "granel: bandeja vacía");
+
+    c.target = 5000;
+    b.set_config(c);
+    b.on_stable(980.0f);
+    bulk_screen_format(b, 30, l);
+    check(strcmp(l[2], "Faltan 100 de 5000") == 0, "granel: faltan");
+    b.on_stable(1000.0f);
+    bulk_screen_format(b, 30, l);
+    check(strncmp(l[2], "Asegurar: +", 11) == 0, "granel: asegurar el objetivo");
+    b.on_stable(1100.0f);
+    bulk_screen_format(b, 30, l);
+    check(strncmp(l[2], "OBJETIVO OK +", 13) == 0 && fits(l), "granel: objetivo alcanzado");
+
+    BulkCounter d;
+    d.start();
+    d.tared();
+    d.set_sample(30, 6.0);
+    bulk_screen_format(d, 30, l);
+    check(strcmp(l[3], "Pieza 0.2000 g") == 0, "granel: sin ampliación se ve la pieza");
+}
+
 int main(int, char **)
 {
     test_normal();
@@ -821,6 +945,8 @@ int main(int, char **)
     test_stability_rates();
     test_packer();
     test_packing_screen();
+    test_bulk();
+    test_bulk_screen();
     printf("%u comprobaciones, %u fallos (weigh)\n", checks, failures);
     return failures || checks == 0 ? 1 : 0;
 }

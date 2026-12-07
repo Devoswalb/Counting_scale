@@ -41,6 +41,8 @@ src/
 │       ├── token_types.cpp
 │       └── token_types.h
 ├── domains/
+│   ├── domain_bulk.cpp
+│   ├── domain_bulk.h
 │   ├── domain_clock.cpp
 │   ├── domain_clock.h
 │   ├── domain_console.cpp
@@ -147,6 +149,8 @@ src/
 │   │   ├── utils.cpp
 │   │   └── utils.h
 │   └── weigh_core/
+│       ├── bulk.cpp
+│       ├── bulk.h
 │       ├── calibration.cpp
 │       ├── calibration.h
 │       ├── count_model.cpp
@@ -162,6 +166,9 @@ src/
 │       ├── stability.cpp
 │       └── stability.h
 ├── modules/
+│   ├── bulk/
+│   │   ├── bulk_mode.cpp
+│   │   └── bulk_mode.h
 │   ├── clock/
 │   │   ├── clock.cpp
 │   │   └── clock.h
@@ -223,6 +230,8 @@ src/
 │   │   ├── system.cpp
 │   │   └── system.h
 │   └── ui/
+│       ├── bulk_screen.cpp
+│       ├── bulk_screen.h
 │       ├── dashboard.cpp
 │       ├── dashboard.h
 │       ├── menu.cpp

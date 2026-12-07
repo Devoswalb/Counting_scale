@@ -20,6 +20,7 @@
 #define CONFIG_VER_SAMPLE 2 // v2: márgenes de las preguntas del muestreo
 #define CONFIG_VER_SCALE 2 // v2: cal_id
 #define CONFIG_VER_PACK 1
+#define CONFIG_VER_BULK 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -117,6 +118,15 @@ typedef struct
     uint16_t boost_span;   // ...durante estos paquetes
 } PackConfig;
 
+// Conteo a granel de piezas pequeñas (docs/estrategia.md, 5.2).
+typedef struct
+{
+    uint16_t sample_pieces; // piezas de la muestra en bloque (valor inicial del encoder)
+    uint16_t cv_permil;     // CV supuesto de las piezas, en décimas de %
+    uint16_t noise_mg;      // ruido de una lectura estable de la balanza, en mg
+    uint32_t target;        // cantidad objetivo (0 = sin objetivo)
+} BulkConfig;
+
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
@@ -130,6 +140,7 @@ typedef struct
     SampleConfig sample;                       // objetivo y riesgos del conteo por peso
     ScaleConfig scale;                         // calibración de la balanza
     PackConfig pack;                           // verificación del conteo de paquetes
+    BulkConfig bulk;                           // conteo a granel
 } MachineConfig;
 
 // Valores por defecto de toda la configuración o de una sección.
@@ -145,3 +156,4 @@ void config_defaults_counter(MachineConfig *cfg);
 void config_defaults_sample(MachineConfig *cfg);
 void config_defaults_scale(MachineConfig *cfg);
 void config_defaults_pack(MachineConfig *cfg);
+void config_defaults_bulk(MachineConfig *cfg);

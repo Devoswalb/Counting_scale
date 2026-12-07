@@ -4,6 +4,7 @@
 
 #include "config/machine_config.h"
 #include "drivers/buzzer/buzzer.h"
+#include "modules/bulk/bulk_mode.h"
 #include "modules/console/console.h"
 #include "modules/field_log/field_log.h"
 #include "modules/persistence/persistence.h"
@@ -117,6 +118,7 @@ bool packing_start(void)
 {
     if (!counter.start(&sampling_session()))
         return false;
+    bulk_stop();
     sampling_acknowledge(); // la pantalla del conteo sustituye al resultado del muestreo
     revision++;
     Console_Print(MSG_LOG, "PACK started: target %ld. Put an empty bag and tare (SET PACK 0 TARE 1)",

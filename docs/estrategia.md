@@ -283,6 +283,7 @@ los datos de la fase 2.
 | Muestreo | Piezas de una en una, certeza en vivo y fin desde el menú. Incluye la muestra de bolsas opcional. |
 | Conteo de paquetes | Cantidad calculada, certeza, peso, señal de conforme y avisos. **Implementado** (2026-12-03), ver abajo. |
 | Verificación | Dentro del conteo: cada cierto número de paquetes, el equipo pide al operario el **conteo manual** del paquete y lo registra. Genera los datos que validan el método (sección 6.4). |
+| Conteo a granel | Piezas pequeñas y uniformes (etiquetas): muestra en bloque, estimación con margen. **Implementado** (2026-12-06), ver 5.2. |
 | Conteo por saltos | Respaldo (sección 3.4). Solo si la fase 3 lo justifica. |
 
 ### 5.1 Conteo de paquetes (implementado)
@@ -299,6 +300,35 @@ los datos de la fase 2.
   `k̂`: alarma, registro y frecuencia reforzada.
 - Cada pesada se registra cuando ya no puede cambiar (al llegar la siguiente, al
   cerrar o con el conteo manual).
+
+### 5.2 Conteo a granel (implementado)
+
+Para piezas pequeñas y uniformes (etiquetas sueltas), decidido el 2026-12-06.
+Es un modo aparte: no usa el muestreo pieza a pieza, porque una etiqueta pesa
+casi lo mismo que el ruido de la balanza.
+
+- **Muestra en bloque**: `n` piezas contadas a mano, pesadas a la vez:
+  `μ̂ = W_ref / n`. La variación entre piezas no se puede medir así: se usa un
+  **CV supuesto** (configurable, 2 % de fábrica).
+- Varianza de `W − k·μ̂`:
+  `v(k) = k·σ²·(1 + k/n) + σ_bal²·(1 + k²/n²)`, con `σ = CV·μ̂` y `σ_bal` el
+  ruido de una lectura estable (configurable, 20 mg de fábrica, **por medir**).
+- **Ampliación de la muestra**: una lectura con más piezas que la muestra cuya
+  cantidad más probable tiene `P(k̂ | W) ≥ 99 %` pasa a ser la muestra. Se pide
+  el 99 % (no el 95 %) porque un error se arrastra a todas las estimaciones
+  siguientes. La pantalla indica hasta cuántas piezas se puede llegar en cada
+  paso (`σ_k ≤ 0,5 / z₀,₉₉₅`).
+- **Límite físico**: la suma de `k` piezas varía `√k·CV` piezas, así que la
+  cantidad exacta solo se distingue hasta unas `(0,19 / CV)² / 2` piezas. Con
+  CV 1 % la muestra crece hasta unas 150–190; con CV 2 %, apenas pasa de 40–50.
+  Además hace falta `μ̂ ≳ 7·σ_bal`. Más allá, el resultado es una estimación con
+  margen al 95 %, que depende sobre todo del error de `μ̂`
+  (`CV/√n` y `σ_bal/W_ref`): una muestra inicial mayor (100) lo reduce más que
+  la ampliación cuando el CV es alto.
+- Objetivo opcional: aviso cuando `k̂ − margen ≥ objetivo`.
+- **Pendiente**: medir `σ_bal` en el equipo y el CV real de las etiquetas (con
+  una balanza de precisión, o contando a mano montones estimados). El granel no
+  se registra en el registro de campo.
 
 ## 6. Registro de datos de campo
 

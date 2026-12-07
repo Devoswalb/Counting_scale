@@ -20,5 +20,6 @@ typedef enum
     DOMAIN_SAMPLE,   // muestreo pieza a pieza y conteo por peso
     DOMAIN_LOG,      // registro de campo (tablas descargables en CSV)
     DOMAIN_PACK,     // conteo de paquetes
+    DOMAIN_BULK,     // conteo a granel (piezas pequeñas)
     DOMAIN_COUNT
 } DomainType;

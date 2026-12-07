@@ -65,7 +65,7 @@ se escribe directamente con `SAVE`, y el reloj lo mantiene el RTC.
 **En FAULT y E-STOP** solo se aceptan: `GET`, `STOP`, `RESET`, `HELP`,
 `FACTORY` y los dominios que no mueven nada: `SENSOR`, `CLOCK`, `CONSOLE`,
 `SPLASH`, `RECIPE` (editar; arrancar exige IDLE), `WIFI`, `COUNTER`, `SCALE`,
-`SAMPLE`, `PACK`, `LOG` y el menú.
+`SAMPLE`, `PACK`, `BULK`, `LOG` y el menú.
 Lo demás responde `[ERR] Blocked in <estado>: send RESET`.
 
 **Paro seguro**: `STOP`, FAULT y E-STOP apagan todas las salidas y abortan la
@@ -89,7 +89,7 @@ receta en curso.
 `FACTORY` pide confirmación: hay que repetir el mismo comando antes de 10 s.
 No se acepta en RUNNING (enviar `STOP` antes). Dominios con configuración
 guardada: `CUSTOM`, `OUT`, `SENSOR`, `CONSOLE`, `SPLASH`, `RECIPE`
-(las 4 recetas), `WIFI`, `COUNTER`, `SAMPLE`, `SCALE`, `PACK`.
+(las 4 recetas), `WIFI`, `COUNTER`, `SAMPLE`, `SCALE`, `PACK`, `BULK`.
 
 ---
 
@@ -288,6 +288,52 @@ muestreo nuevo para el conteo.
 
 Cada pesada queda en la tabla de paquetes del registro de campo (`LOG 2`),
 con el conteo manual cuando se verificó.
+
+### BULK: conteo a granel, id 0
+
+Para piezas **pequeñas y uniformes** (etiquetas sueltas), sin muestreo pieza a
+pieza: el operario pone una muestra contada a mano **toda a la vez** y después
+montones grandes. El resultado es una **estimación con margen** al 95 %
+(`~5000 +-15 pz`); solo es exacta mientras el margen es 0.
+
+1. **Iniciar granel** (`START BULK 0`). No empieza durante un muestreo.
+2. Bandeja vacía y **pulsar** para tarar (`SET BULK 0 TARE 1`).
+3. Poner las piezas de la muestra (30 de fábrica), **girar** hasta su número y
+   **pulsar** (`SET BULK 0 PIECES 30`). Hace falta una lectura estable.
+4. **Ampliar la muestra** (opcional): añadir piezas poco a poco, sin pasar de
+   lo que indica `Anada hasta N pz`. Cada lectura cuya cantidad es segura al
+   99 % pasa a ser la nueva muestra (un pitido corto) y el error de la pieza
+   baja. Si la línea muestra `Pieza x g`, la muestra ya no puede crecer: las
+   piezas no son lo bastante uniformes o la balanza no da más resolución.
+5. Poner el montón: la pantalla muestra la cantidad y su margen.
+
+Con `TARGET` > 0 la pantalla dice cuántas faltan (`Faltan 240 de 5000`),
+cuántas añadir para asegurarlo (`Asegurar: +12 pz`) y avisa con dos pitidos
+agudos cuando la cantidad menos el margen llega al objetivo (`OBJETIVO OK`).
+
+El margen depende del CV de las piezas, que no se mide (las piezas no se pesan
+de una en una): `CV` es un valor supuesto y conviene que sea **conservador**.
+Con un CV menor que el real, el margen sale corto y la ampliación de la muestra
+puede equivocarse.
+
+| Parámetro | Rango | Efecto |
+|---|---|---|
+| `TARE` | 1 | Tara con la bandeja vacía, al empezar |
+| `PIECES` | 1..1000 | Piezas de la muestra; esperando la muestra, la toma (30) |
+| `TARGET` | 0..100000 | Cantidad objetivo (0 = sin objetivo) |
+| `CV` | 1..200 | CV supuesto de las piezas, en décimas de % (20 = 2 %) |
+| `NOISE` | 1..1000 | Ruido de una lectura estable de la balanza, en mg (20) |
+| `STATE` | solo lectura | 0 parado, 1 esperando tara, 2 esperando la muestra, 3 contando |
+| `VALUE` | solo lectura | Cantidad estimada (0 sin estimación) |
+| `COUNT` | solo lectura | Piezas de la muestra vigente |
+
+| Comando | Efecto |
+|---|---|
+| `START BULK 0` / `STOP BULK 0` | Empezar / terminar |
+| `GET BULK 0` | Estimación, margen, muestra (pieza y su error) y ajustes |
+| `SAVE BULK 0` | Guarda `PIECES`, `CV`, `NOISE` y `TARGET` |
+
+El granel no se guarda en el registro de campo.
 
 ### LOG: registro de campo, id 0..2
 

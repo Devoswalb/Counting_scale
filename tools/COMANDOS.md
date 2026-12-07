@@ -192,6 +192,23 @@ si el HX711 deja de responder durante 1 s y `SATURATED` si el ADC llega a un
 extremo (célula sobrecargada o mal conectada). Con un fallo no hay lecturas
 estables; se recupera solo.
 
+**En Wokwi** el diagrama lleva un `wokwi-hx711` con célula de 5 kg (GPIO 19 y
+18), así que el equipo lo detecta y el simulador (`ADD`) queda desactivado. El
+peso se cambia con el deslizador de la célula (clic sobre ella durante la
+simulación). Esa célula da solo 0..2100 cuentas para 0..5 kg: unos 2,4 g por
+cuenta, demasiado poco para `CAL` (exige al menos 50 cuentas por gramo).
+Fijar el factor a mano:
+
+```
+SET SCALE 0 FACTOR 420
+SAVE SCALE 0
+```
+
+Con 2,4 g de resolución sirve para ver la balanza, el menú y las pantallas,
+pero no para probar el conteo de piezas pequeñas (etiquetas, muestreo fino).
+Para eso, quitar la pieza `cell1` del diagrama: sin HX711, el equipo usa el
+simulador, con resolución de miligramos.
+
 **Calibración** (menú **Balanza** o consola):
 
 1. Bandeja vacía y estable: `SET SCALE 0 TARE 1`.

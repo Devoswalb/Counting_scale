@@ -110,6 +110,13 @@
       "top": 250,
       "left": 110,
       "attrs": { "color": "blue" }
+    },
+    {
+      "type": "wokwi-hx711",
+      "id": "cell1",
+      "top": 120,
+      "left": 250,
+      "attrs": { "type": "5kg" }
     }
   ],
   "connections": [
@@ -154,7 +161,11 @@
     [ "oled1:SDA", "esp:21", "purple", [] ],
     [ "oled1:SCL", "esp:22", "magenta", [] ],
     [ "oled1:VCC", "esp:3V3", "red", [] ],
-    [ "oled1:GND", "esp:GND.2", "black", [] ]
+    [ "oled1:GND", "esp:GND.2", "black", [] ],
+    [ "cell1:DT", "esp:19", "green", [] ],
+    [ "cell1:SCK", "esp:18", "yellow", [] ],
+    [ "cell1:VCC", "esp:3V3", "red", [] ],
+    [ "cell1:GND", "esp:GND.3", "black", [] ]
   ],
   "dependencies": {}
 }

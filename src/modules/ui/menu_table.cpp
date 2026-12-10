@@ -28,6 +28,7 @@ const char unit_percent[] PROGMEM = "%";
 const char label_system[] PROGMEM = "System";
 const char label_back[] PROGMEM = "< Back";
 const char label_reset[] PROGMEM = "Reset";
+const char label_rearm[] PROGMEM = "RESET (rearmar)";
 const char label_clock[] PROGMEM = "Clock";
 const char label_outputs[] PROGMEM = "Outputs";
 const char label_relay_on[] PROGMEM = "Relay1 ON";
@@ -131,6 +132,9 @@ static_assert(SENSOR_COUNT >= 4, "menu_table: Sensors muestra los sensores 0..3"
 // Los ids no tienen que ser consecutivos; el orden de las filas es el del menú.
 const MenuItem menu_table[] PROGMEM =
     {
+        // Primera opción: rearmar tras FAULT / E-STOP sin pasar por la consola.
+        {1, 255, MENU_ITEM_COMMAND, label_rearm, NO_UNIT, {TOK_CMD(EVT_RESET)}},
+
         // Muestreo (domains/domain_sample.h): ids 130..149
         {130, 255, MENU_ITEM_SUBMENU, label_sampling},
         {131, 130, MENU_ITEM_COMMAND, label_sample_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},

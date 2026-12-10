@@ -15,6 +15,7 @@
 #include "modules/console/console.h"
 #include "core/model/domain_types.h"
 #include "core/model/event_types.h"
+#include "core/model/names.h"
 
 #define PARAM_UNUSED {0,0, 0, false}
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
@@ -640,10 +641,26 @@ bool validate_domain_capabilities_table(void)
     size_t table_size =
         sizeof(domain_table) / sizeof(domain_table[0]);
 
-    if (table_size != (DOMAIN_COUNT - 1))
+    // Cada dominio real necesita su fila, una sola. DOMAIN_UNKNOW no es un
+    // dominio y DOMAIN_MOTOR no existe en este equipo (solo lo usan los tests):
+    // ninguno de los dos tiene fila.
+    for (uint8_t d = 0; d < DOMAIN_COUNT; d++)
     {
-        Console_Print(MSG_ERR, "Domain table size mismatch");
-        return false;
+        if (d == DOMAIN_UNKNOW || d == DOMAIN_MOTOR)
+            continue;
+
+        uint8_t rows = 0;
+        for (size_t i = 0; i < table_size; i++)
+        {
+            if (domain_table[i].domain == d)
+                rows++;
+        }
+        if (rows != 1)
+        {
+            Console_Print(MSG_ERR, "Domain %s: %u capability rows (expected 1)",
+                          domain_toString(static_cast<DomainType>(d)), static_cast<unsigned>(rows));
+            return false;
+        }
     }
 
     for (size_t i = 0; i < table_size; i++)

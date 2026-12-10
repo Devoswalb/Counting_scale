@@ -48,7 +48,7 @@ void signal_verdict(Verdict v)
     switch (v)
     {
     case Verdict::CONFORME:
-        buzzer_play(2800, 60, 2);
+        buzzer_ok();
         break;
     case Verdict::FALTAN:
     case Verdict::SOBRAN:
@@ -174,7 +174,7 @@ bool packing_submit(uint16_t k_real)
     revision++;
     if (ev == PackEvent::VERIFY_OK)
     {
-        buzzer_play(2800, 60, 2);
+        buzzer_ok();
         Console_Print(MSG_LOG, "PACK %u verified: %u pcs, OK", static_cast<unsigned>(w.package),
                       static_cast<unsigned>(k_real));
     }

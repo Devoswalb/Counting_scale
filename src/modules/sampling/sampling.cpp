@@ -127,7 +127,7 @@ FinishResult sampling_finish(void)
     if (r == FinishResult::OK)
     {
         close_log(false);
-        buzzer_play(2500, 80, 3);
+        buzzer_ok();
         log_metrics("done");
     }
     return r;

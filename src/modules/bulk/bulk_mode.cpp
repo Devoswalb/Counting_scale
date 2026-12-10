@@ -39,7 +39,7 @@ void on_stable(float grams)
         log_estimate("sample enlarged");
         break;
     case BulkEvent::TARGET_REACHED:
-        buzzer_play(2800, 60, 2);
+        buzzer_ok();
         log_estimate("TARGET reached");
         break;
     case BulkEvent::EMPTY:

@@ -24,5 +24,4 @@ uint16_t packing_entry(void);
 bool packing_submit(uint16_t k_real);
 
 const weigh::PackCounter &packing_counter(void);
-bool packing_screen_wanted(void); // conteo en marcha
 uint32_t packing_revision(void);  // cambia con cada evento (refresca la pantalla)

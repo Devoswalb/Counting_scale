@@ -169,11 +169,6 @@ const weigh::BulkCounter &bulk_counter(void)
     return counter;
 }
 
-bool bulk_screen_wanted(void)
-{
-    return counter.state() != BulkState::IDLE;
-}
-
 uint32_t bulk_revision(void)
 {
     return revision;

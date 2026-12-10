@@ -72,12 +72,8 @@ const char label_input[] PROGMEM = "Input";
 const char label_clear[] PROGMEM = "Clear";
 const char label_resume[] PROGMEM = "Resume";
 const char label_pause[] PROGMEM = "Pause";
-const char label_sampling[] PROGMEM = "Muestreo";
-const char label_sample_start[] PROGMEM = "Iniciar muestreo";
-const char label_sample_stop[] PROGMEM = "Terminar muestreo";
 const char label_target[] PROGMEM = "Objetivo";
 const char label_tare[] PROGMEM = "Tarar";
-const char label_pieces[] PROGMEM = "Piezas";
 const char label_weight[] PROGMEM = "Peso";
 const char label_risk_short[] PROGMEM = "R. corto";
 const char label_risk_over[] PROGMEM = "R. regalo";
@@ -95,10 +91,6 @@ const char label_calibrate[] PROGMEM = "Calibrar";
 const char label_raw[] PROGMEM = "ADC";
 const char label_save_cal[] PROGMEM = "Guardar calibr.";
 const char label_packing[] PROGMEM = "Conteo";
-const char label_pack_start[] PROGMEM = "Iniciar conteo";
-const char label_pack_stop[] PROGMEM = "Terminar conteo";
-const char label_bag_tare[] PROGMEM = "Tarar bolsa";
-const char label_packages[] PROGMEM = "Paquetes";
 const char label_verify[] PROGMEM = "Verificar 1 de";
 const char label_vboost[] PROGMEM = "Tras fallo 1 de";
 const char label_vspan[] PROGMEM = "Refuerzo paq.";
@@ -135,34 +127,24 @@ const MenuItem menu_table[] PROGMEM =
         // Primera opción: rearmar tras FAULT / E-STOP sin pasar por la consola.
         {1, 255, MENU_ITEM_COMMAND, label_rearm, NO_UNIT, {TOK_CMD(EVT_RESET)}},
 
-        // Muestreo (domains/domain_sample.h): ids 130..149
-        {130, 255, MENU_ITEM_SUBMENU, label_sampling},
-        {131, 130, MENU_ITEM_COMMAND, label_sample_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
-        {132, 130, MENU_ITEM_COMMAND, label_sample_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
-        {133, 130, MENU_ITEM_PARAM, label_target, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_TARGET), TOK_NUM(0)}},
-        {134, 130, MENU_ITEM_COMMAND, label_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
-        {135, 130, MENU_ITEM_VALUE, label_pieces, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
-        {136, 130, MENU_ITEM_VALUE, label_weight, unit_mg, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
-        {137, 130, MENU_ITEM_PARAM, label_risk_short, unit_ppm, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_RSHORT), TOK_NUM(0)}},
-        {138, 130, MENU_ITEM_PARAM, label_risk_over, unit_ppm, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_ROVER), TOK_NUM(0)}},
-        {139, 130, MENU_ITEM_PARAM, label_bag_sd, unit_cg, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_BAGSD), TOK_NUM(0)}},
-        {142, 130, MENU_ITEM_PARAM, label_piece_lo, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_LOW), TOK_NUM(0)}},
-        {143, 130, MENU_ITEM_PARAM, label_piece_hi, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_HIGH), TOK_NUM(0)}},
-        {144, 130, MENU_ITEM_PARAM, label_double_hi, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_DOUBLE), TOK_NUM(0)}},
-        {140, 130, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
-        {141, 130, MENU_ITEM_BACK, label_back},
-
-        // Conteo de paquetes (domains/domain_pack.h): ids 160..169
-        {160, 255, MENU_ITEM_SUBMENU, label_packing},
-        {161, 160, MENU_ITEM_COMMAND, label_pack_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0)}},
-        {162, 160, MENU_ITEM_COMMAND, label_bag_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
-        {163, 160, MENU_ITEM_COMMAND, label_pack_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0)}},
-        {164, 160, MENU_ITEM_VALUE, label_packages, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
-        {165, 160, MENU_ITEM_PARAM, label_verify, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VERIFY), TOK_NUM(0)}},
-        {166, 160, MENU_ITEM_PARAM, label_vboost, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VBOOST), TOK_NUM(0)}},
-        {167, 160, MENU_ITEM_PARAM, label_vspan, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VSPAN), TOK_NUM(0)}},
-        {168, 160, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0)}},
-        {169, 160, MENU_ITEM_BACK, label_back},
+        // Conteo (página CONTEO del dashboard: muestreo y conteo de paquetes).
+        // Solo ajustes: empezar, terminar y responder se hace desde la página.
+        // Objetivo, riesgos y márgenes son del muestreo (domains/domain_sample.h);
+        // la verificación, del conteo de paquetes (domains/domain_pack.h).
+        // SAVE guarda todas las secciones cambiadas, también la del conteo.
+        {MENU_ID_COUNT, 255, MENU_ITEM_SUBMENU, label_packing},
+        {133, MENU_ID_COUNT, MENU_ITEM_PARAM, label_target, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_TARGET), TOK_NUM(0)}},
+        {137, MENU_ID_COUNT, MENU_ITEM_PARAM, label_risk_short, unit_ppm, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_RSHORT), TOK_NUM(0)}},
+        {138, MENU_ID_COUNT, MENU_ITEM_PARAM, label_risk_over, unit_ppm, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_ROVER), TOK_NUM(0)}},
+        {139, MENU_ID_COUNT, MENU_ITEM_PARAM, label_bag_sd, unit_cg, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_BAGSD), TOK_NUM(0)}},
+        {165, MENU_ID_COUNT, MENU_ITEM_PARAM, label_verify, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VERIFY), TOK_NUM(0)}},
+        {166, MENU_ID_COUNT, MENU_ITEM_PARAM, label_vboost, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VBOOST), TOK_NUM(0)}},
+        {167, MENU_ID_COUNT, MENU_ITEM_PARAM, label_vspan, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_PACK), TOK_NUM(0), TOK_PARAM(PARAM_VSPAN), TOK_NUM(0)}},
+        {142, MENU_ID_COUNT, MENU_ITEM_PARAM, label_piece_lo, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_LOW), TOK_NUM(0)}},
+        {143, MENU_ID_COUNT, MENU_ITEM_PARAM, label_piece_hi, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_HIGH), TOK_NUM(0)}},
+        {144, MENU_ID_COUNT, MENU_ITEM_PARAM, label_double_hi, unit_percent, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0), TOK_PARAM(PARAM_DOUBLE), TOK_NUM(0)}},
+        {140, MENU_ID_COUNT, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
+        {141, MENU_ID_COUNT, MENU_ITEM_BACK, label_back},
 
         // Conteo a granel (domains/domain_bulk.h): ids 170..180
         {MENU_ID_BULK, 255, MENU_ITEM_SUBMENU, label_bulk},

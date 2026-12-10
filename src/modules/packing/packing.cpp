@@ -119,7 +119,6 @@ bool packing_start(void)
     if (!counter.start(&sampling_session()))
         return false;
     bulk_stop();
-    sampling_acknowledge(); // la pantalla del conteo sustituye al resultado del muestreo
     revision++;
     Console_Print(MSG_LOG, "PACK started: target %ld. Put an empty bag and tare (SET PACK 0 TARE 1)",
                   static_cast<long>(counter.target()));
@@ -193,11 +192,6 @@ bool packing_submit(uint16_t k_real)
 const weigh::PackCounter &packing_counter(void)
 {
     return counter;
-}
-
-bool packing_screen_wanted(void)
-{
-    return counter.state() != PackState::IDLE;
 }
 
 uint32_t packing_revision(void)

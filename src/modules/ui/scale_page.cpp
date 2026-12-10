@@ -3,8 +3,9 @@
 #include <stdio.h>
 #include <string.h>
 #include "menu_format.h"
+#include "page_format.h"
 
-static_assert(SCALE_PAGE_WIDTH < MENU_LINE_LEN, "una línea de la página debe caber en MenuView");
+static_assert(SCALE_PAGE_WIDTH == PAGE_WIDTH, "BALANZA usa el ancho común de las páginas");
 
 static const char *status_text(const ScalePageData &data)
 {
@@ -29,10 +30,8 @@ static const char *status_text(const ScalePageData &data)
 void scale_page_format(const ScalePageData &data, const char *const *labels, unsigned count, int selected,
                        MenuView *view)
 {
-    memset(view, 0, sizeof(*view));
-    view->count = MENU_MAX_VISIBLE;
-
-    menu_format_left_right(view->lines[0], MENU_LINE_LEN, SCALE_PAGE_WIDTH, "BALANZA", status_text(data));
+    page_begin(view);
+    page_title(view, "BALANZA", status_text(data));
 
     switch (data.status)
     {
@@ -53,23 +52,12 @@ void scale_page_format(const ScalePageData &data, const char *const *labels, uns
         break;
     default:
     {
-        menu_format_grams(view->big, sizeof(view->big), data.net_mg);
-        snprintf(view->big_unit, sizeof(view->big_unit), "g");
-        // Para la LCD: el mismo valor en texto, pegado a la derecha.
-        char number[24];
-        snprintf(number, sizeof(number), "%s %s", view->big, view->big_unit);
-        menu_format_left_right(view->lines[1], MENU_LINE_LEN, SCALE_PAGE_WIDTH, "", number);
+        char grams[12];
+        menu_format_grams(grams, sizeof(grams), data.net_mg);
+        page_big(view, grams, "g");
         break;
     }
     }
 
-    unsigned hl_col = 0, hl_len = 0;
-    menu_format_actions(view->lines[3], MENU_LINE_LEN, SCALE_PAGE_WIDTH, labels, count, selected, &hl_col,
-                        &hl_len);
-    if (hl_len > 0)
-    {
-        view->hl_line = 3;
-        view->hl_col = static_cast<uint8_t>(hl_col);
-        view->hl_len = static_cast<uint8_t>(hl_len);
-    }
+    page_actions(view, labels, count, selected);
 }

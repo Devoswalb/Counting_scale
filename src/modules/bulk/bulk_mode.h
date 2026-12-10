@@ -37,5 +37,4 @@ void bulk_set_entry(uint16_t n);
 BulkTake bulk_take_sample(uint16_t n);
 
 const weigh::BulkCounter &bulk_counter(void);
-bool bulk_screen_wanted(void); // granel en marcha
 uint32_t bulk_revision(void);  // cambia con cada evento (refresca la pantalla)

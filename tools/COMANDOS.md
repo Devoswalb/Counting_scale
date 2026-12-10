@@ -244,7 +244,8 @@ de que un paquete del objetivo se cuente bien y la cantidad máxima viable
 (la mayor que se cuenta bien con los riesgos fijados).
 
 Si una pieza pesa como dos, o se sale del rango de las anteriores, el equipo
-pregunta: en el menú, pulsar descarta y mantener pulsado cuenta; por consola,
+pregunta: en la página CONTEO aparece con **Descartar** ya marcada (un pulso
+descarta; girar a **Contar** y pulsar la cuenta); por consola,
 `SET SAMPLE 0 ACCEPT 0|1`. Si las primeras piezas no son coherentes entre sí,
 hay que empezar de nuevo.
 
@@ -270,9 +271,27 @@ hay que empezar de nuevo.
 
 Cambiar el objetivo, los riesgos o la variación de las bolsas recalcula la
 certeza sin repetir la muestra. Los márgenes deben cumplir
-`LOW < 100 < HIGH < DOUBLE` y valen para las piezas siguientes. El menú **Muestreo** tiene las mismas
-opciones; la pantalla del muestreo aparece al iniciarlo y se queda con el
-resultado hasta pulsar una tecla.
+`LOW < 100 < HIGH < DOUBLE` y valen para las piezas siguientes.
+
+**En la pantalla**, el muestreo y el conteo de paquetes son la página
+**CONTEO** del dashboard (la tercera); sus funciones cambian con la etapa y
+el dashboard salta a ella al cambiar de etapa:
+
+| Etapa | Número grande | Funciones |
+|---|---|---|
+| Sin muestra | `----` | **Muestrear**, **Ajustes** |
+| Muestreo | piezas de la muestra; arriba la certeza; debajo el CV (desde la 2.ª pieza) y `Faltan 12` o `Max 800` | **Terminar** (avisa si faltan piezas), **Cancelar** |
+| Pregunta | piezas; arriba `Doble? 1.03 g` | **Descartar** (ya marcada), **Contar** |
+| Muestreo terminado | el objetivo; arriba la certeza | **Iniciar** (el conteo), **Muestrear** |
+| Bolsa | peso en g | **Tarar**, **Terminar** |
+| Sin paquete | paquetes cerrados | **Tarar**, **Fin**, **Ajustes** |
+| Paquete | cantidad; arriba el veredicto | **Terminar**, **Ajustes** |
+| Verificar | piezas contadas a mano | **Listo**, **Cambiar** |
+
+**Ajustes** abre el submenú **Conteo**: objetivo, riesgos, variación de la
+bolsa, verificación (`VERIFY`, `VBOOST`, `VSPAN`) y márgenes del muestreo;
+**Guardar ajustes** guarda todo. En la etapa Muestreo terminado se llega con
+la pulsación larga (menú general > Conteo).
 
 ### PACK: conteo de paquetes, id 0
 
@@ -280,26 +299,28 @@ Cuenta cada paquete por su peso con el modelo del **último muestreo
 terminado**: su objetivo y sus riesgos (`SET SAMPLE 0 TARGET ...`, también si
 se cambian durante el conteo). Sin pedal: cada lectura estable se evalúa sola.
 
-1. **Iniciar conteo** (`START PACK 0`).
-2. Bolsa vacía en la bandeja y **pulsar** para tarar (`SET PACK 0 TARE 1`).
-3. Poner el paquete lleno. La pantalla muestra el resultado y suena una señal:
+1. Con el muestreo terminado, **Iniciar** en la página CONTEO (`START PACK 0`).
+2. Bolsa vacía en la bandeja y **Tarar** (`SET PACK 0 TARE 1`).
+3. Poner el paquete lleno. La página muestra arriba el resultado, en grande la
+   cantidad, y suena una señal:
 
 | Resultado | Pantalla | Señal |
 |---|---|---|
-| Conforme | `**** CONFORME ****` | dos pitidos agudos |
+| Conforme | `CONFORME` | dos pitidos agudos |
 | Faltan / sobran | `FALTAN 2` / `SOBRAN 1` | un pitido grave largo |
-| Dudoso | `DUDOSO: revisar` (cantidad probable, pero se supera un riesgo) | tres pitidos |
-| No válido | `PESO NO VALIDO` (fuera de capacidad o sin modelo) | un pitido muy grave |
+| Dudoso | `Certeza 87.3%` (cantidad probable, pero se supera un riesgo: cuánto fiarse) | tres pitidos |
+| No válido | `NO VALIDO` (fuera de capacidad o sin modelo) | un pitido muy grave |
 
 4. Corregir **con el paquete en la balanza**: cada lectura estable que cambia
    media pieza o más es una nueva pesada del mismo paquete.
 5. Retirar el paquete: queda cerrado. Si toca verificarlo (al azar, 1 de cada
-   `VERIFY`), la pantalla pide **contarlo a mano**: girar hasta el número
-   contado y pulsar (`SET PACK 0 KREAL <n>`). Si no coincide con el calculado,
-   suena una alarma y durante `VSPAN` paquetes se verifica 1 de cada `VBOOST`.
+   `VERIFY`), la página pide **contarlo a mano**. El número parte del
+   calculado: si coincide, **Listo**; si no, **Cambiar**, girar hasta lo
+   contado, pulsar y **Listo** (`SET PACK 0 KREAL <n>`). Si no coincide con
+   el calculado, suena una alarma y durante `VSPAN` paquetes se verifica 1 de
+   cada `VBOOST`.
 
-Pulsar durante el conteo abre el menú (**Conteo > Terminar conteo**). Un
-muestreo nuevo para el conteo.
+**Terminar** (o **Fin**) para el conteo. Un muestreo nuevo para el conteo.
 
 | Parámetro | Rango | Efecto |
 |---|---|---|

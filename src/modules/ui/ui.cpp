@@ -7,6 +7,8 @@
 #include "dashboard.h"
 #include "menu.h"
 #include "menu_table.h"
+#include "bulk_page.h"
+#include "count_page.h"
 #include "scale_page.h"
 #include "splash.h"
 #include "core/model/key_types.h"
@@ -20,9 +22,6 @@
 #include "modules/persistence/persistence.h"
 #include "modules/sampling/sampling.h"
 #include "modules/scale/scale.h"
-#include "bulk_page.h"
-#include "packing_screen.h"
-#include "sampling_screen.h"
 
 #define UI_TIMEOUT_MS 30000    // vuelta al dashboard tras 30 s sin tocar el menú
 #define UI_MIN_RENDER_MS 100   // intervalo mínimo entre redibujados
@@ -45,14 +44,30 @@ static DashboardPage page = DASH_SCALE;
 // Función en pantalla elegida con el encoder (-1: no se está eligiendo).
 static int8_t action_sel = -1;
 
-// Editando el número grande de una página (Granel: piezas de la muestra).
-// value_original: el valor al empezar, para restaurarlo si se cancela.
-static bool value_edit = false;
+// Número grande que se puede editar en una página: las piezas de la muestra
+// (GRANEL) y las contadas a mano al verificar (CONTEO).
+typedef struct
+{
+    DashboardPage page;
+    uint16_t (*get)(void);
+    void (*step)(int32_t delta);
+    bool (*allowed)(void); // la etapa todavía admite la edición
+} ValueTarget;
+
+// Editando (nullptr: no). value_original: el valor al empezar, para
+// restaurarlo si se cancela.
+static const ValueTarget *value_target = nullptr;
 static uint16_t value_original = 0;
 static AccelTracker value_acc = {0, 0, 0, 500};
 
-// Etapa del granel vista en el último refresco: al cambiar, salta a su página.
+// Funciones que piden editar y confirmar: Listo (0) y Cambiar (1).
+#define ACTION_TAKE 0
+#define ACTION_CHANGE 1
+
+// Etapas vistas en el último refresco: al cambiar, salta a su página.
 static weigh::BulkState bulk_seen_state = weigh::BulkState::IDLE;
+static CountStage count_seen_stage = CountStage::NO_SAMPLE;
+
 static bool dirty = true;
 static uint32_t last_activity = 0;
 static uint32_t last_render = 0;
@@ -63,13 +78,10 @@ static bool notice_active = false;
 static uint32_t notice_since = 0;
 static char notice_lines[2][MENU_LINE_LEN];
 
-// Muestreo: su pantalla sustituye al dashboard mientras dura (y al terminar,
-// hasta pulsar una tecla). Pasa a primer plano cuando cambia la revisión.
+// Revisiones de los modos: al cambiar (pieza, pesada, estimación...) se redibuja.
 static uint32_t sampling_seen_revision = 0;
 static uint32_t packing_seen_revision = 0;
 static uint32_t bulk_seen_revision = 0;
-static_assert(MENU_MAX_VISIBLE == SAMPLING_SCREEN_LINES && MENU_LINE_LEN == SAMPLING_SCREEN_WIDTH + 1,
-              "La pantalla de muestreo usa las mismas líneas que el menú");
 
 // Actividad del operario o de la máquina: recupera el brillo de la OLED.
 static void wake(void)
@@ -162,17 +174,25 @@ static void open_settings(uint8_t submenu_id)
     mode = UI_MENU;
 }
 
+static void start_value_edit(const ValueTarget *target)
+{
+    value_original = target->get();
+    value_target = target;
+}
+
+// --- Balanza ---
 static void action_tare(void) { run_command(EVT_SET, DOMAIN_SCALE, 0, PARAM_TARE, 1); }
 static void action_scale_settings(void) { open_settings(MENU_ID_SCALE); }
+
+// --- Granel ---
+static bool bulk_sample_allowed(void) { return bulk_counter().state() == weigh::BulkState::WAIT_SAMPLE; }
+static const ValueTarget BULK_VALUE = {DASH_BULK, bulk_entry, bulk_entry_step, bulk_sample_allowed};
 
 static void action_bulk_start(void) { run_command(EVT_START, DOMAIN_BULK, 0); }
 static void action_bulk_stop(void) { run_command(EVT_STOP, DOMAIN_BULK, 0); }
 static void action_bulk_tare(void) { run_command(EVT_SET, DOMAIN_BULK, 0, PARAM_TARE, 1); }
-static void action_bulk_change(void)
-{
-    value_original = bulk_entry();
-    value_edit = true;
-}
+static void action_bulk_change(void) { start_value_edit(&BULK_VALUE); }
+static void action_bulk_settings(void) { open_settings(MENU_ID_BULK); }
 
 // Toma la muestra con las piezas que se ven; si no se puede, lo avisa.
 static void action_bulk_take(void)
@@ -183,24 +203,72 @@ static void action_bulk_take(void)
     else if (r == BulkTake::TOO_LIGHT)
         show_notice("Pieza muy liviana", "Ponga mas piezas");
 }
-static void action_bulk_settings(void) { open_settings(MENU_ID_BULK); }
 
-static const PageAction SCALE_ACTIONS[] = {
-    {"Tara", action_tare},
-    {"Ajustes", action_scale_settings},
-};
+// --- Conteo: muestreo ---
+static void action_sample_start(void) { run_command(EVT_START, DOMAIN_SAMPLE, 0); }
+static void action_sample_cancel(void) { sampling_cancel(); }
+static void action_sample_discard(void) { sampling_decide(false); }
+static void action_sample_accept(void) { sampling_decide(true); }
+static void action_count_settings(void) { open_settings(MENU_ID_COUNT); }
+
+static void action_sample_finish(void)
+{
+    const weigh::SamplingSession &s = sampling_session();
+    switch (sampling_finish())
+    {
+    case weigh::FinishResult::TOO_FEW:
+    {
+        char line[32];
+        snprintf(line, sizeof(line), "Faltan %u (min %u)", static_cast<unsigned>(s.pieces_missing()),
+                 static_cast<unsigned>(s.config().min_pieces));
+        show_notice("Faltan piezas", line);
+        break;
+    }
+    case weigh::FinishResult::PENDING:
+        show_notice("Pieza dudosa", "Responda primero");
+        break;
+    default:
+        break;
+    }
+}
+
+// --- Conteo: paquetes ---
+static bool pack_verify_allowed(void) { return packing_counter().state() == weigh::PackState::VERIFY; }
+static const ValueTarget PACK_VALUE = {DASH_COUNT, packing_entry, packing_entry_step, pack_verify_allowed};
+
+static void action_pack_start(void) { run_command(EVT_START, DOMAIN_PACK, 0); }
+static void action_pack_stop(void) { run_command(EVT_STOP, DOMAIN_PACK, 0); }
+static void action_pack_tare(void) { run_command(EVT_SET, DOMAIN_PACK, 0, PARAM_TARE, 1); }
+static void action_pack_submit(void) { packing_submit(packing_entry()); }
+static void action_pack_change(void) { start_value_edit(&PACK_VALUE); }
+
+static const PageAction SCALE_ACTIONS[] = {{"Tara", action_tare}, {"Ajustes", action_scale_settings}};
 
 // Granel: las funciones dependen de la etapa.
 static const PageAction BULK_IDLE_ACTIONS[] = {{"Iniciar", action_bulk_start}, {"Ajustes", action_bulk_settings}};
 static const PageAction BULK_ZERO_ACTIONS[] = {{"Tarar", action_bulk_tare}, {"Terminar", action_bulk_stop}};
-// Muestra: Listo la toma con el número que se ve; Cambiar lo edita.
 static const PageAction BULK_SAMPLE_ACTIONS[] = {
     {"Listo", action_bulk_take}, {"Cambiar", action_bulk_change}, {"Fin", action_bulk_stop}};
-#define BULK_SAMPLE_TAKE 0   // índice de Listo
-#define BULK_SAMPLE_CHANGE 1 // índice de Cambiar
 static const PageAction BULK_COUNT_ACTIONS[] = {{"Terminar", action_bulk_stop}, {"Ajustes", action_bulk_settings}};
+
+// Conteo: las funciones dependen de la etapa (count_page.h).
+static const PageAction COUNT_NO_SAMPLE_ACTIONS[] = {{"Muestrear", action_sample_start}, {"Ajustes", action_count_settings}};
+static const PageAction COUNT_SAMPLING_ACTIONS[] = {{"Terminar", action_sample_finish}, {"Cancelar", action_sample_cancel}};
+static const PageAction COUNT_QUESTION_ACTIONS[] = {{"Descartar", action_sample_discard}, {"Contar", action_sample_accept}};
+static const PageAction COUNT_SAMPLED_ACTIONS[] = {{"Iniciar", action_pack_start}, {"Muestrear", action_sample_start}};
+static const PageAction COUNT_BAG_ACTIONS[] = {{"Tarar", action_pack_tare}, {"Terminar", action_pack_stop}};
+static const PageAction COUNT_WAIT_ACTIONS[] = {
+    {"Tarar", action_pack_tare}, {"Fin", action_pack_stop}, {"Ajustes", action_count_settings}};
+static const PageAction COUNT_PACKAGE_ACTIONS[] = {{"Terminar", action_pack_stop}, {"Ajustes", action_count_settings}};
+static const PageAction COUNT_VERIFY_ACTIONS[] = {{"Listo", action_pack_submit}, {"Cambiar", action_pack_change}};
+
 #define MAX_PAGE_ACTIONS 4
 #define ACTIONS(list) (*actions = (list), static_cast<uint8_t>(sizeof(list) / sizeof((list)[0])))
+
+static CountStage current_count_stage(void)
+{
+    return count_stage(sampling_session(), packing_counter());
+}
 
 static uint8_t page_actions(DashboardPage p, const PageAction **actions)
 {
@@ -220,6 +288,26 @@ static uint8_t page_actions(DashboardPage p, const PageAction **actions)
         default:
             return ACTIONS(BULK_IDLE_ACTIONS);
         }
+    case DASH_COUNT:
+        switch (current_count_stage())
+        {
+        case CountStage::SAMPLING:
+            return ACTIONS(COUNT_SAMPLING_ACTIONS);
+        case CountStage::QUESTION:
+            return ACTIONS(COUNT_QUESTION_ACTIONS);
+        case CountStage::SAMPLED:
+            return ACTIONS(COUNT_SAMPLED_ACTIONS);
+        case CountStage::BAG:
+            return ACTIONS(COUNT_BAG_ACTIONS);
+        case CountStage::WAIT_PACKAGE:
+            return ACTIONS(COUNT_WAIT_ACTIONS);
+        case CountStage::PACKAGE:
+            return ACTIONS(COUNT_PACKAGE_ACTIONS);
+        case CountStage::VERIFY:
+            return ACTIONS(COUNT_VERIFY_ACTIONS);
+        default:
+            return ACTIONS(COUNT_NO_SAMPLE_ACTIONS);
+        }
     default:
         *actions = nullptr;
         return 0;
@@ -236,6 +324,21 @@ static uint8_t page_action_labels(DashboardPage p, const char *labels[MAX_PAGE_A
     for (uint8_t i = 0; i < count; i++)
         labels[i] = actions[i].label;
     return count;
+}
+
+// Función marcada al dibujar: editando, Cambiar sigue marcada.
+static int shown_selection(DashboardPage p)
+{
+    if (value_target && value_target->page == p)
+        return ACTION_CHANGE;
+    return action_sel;
+}
+
+// Peso para las etapas que lo muestran: la meseta si es estable.
+static long shown_net_mg(void)
+{
+    const float grams = scale_is_stable() ? scale_stable_g() : scale_net_g();
+    return lroundf(grams * 1000.0f);
 }
 
 static void scale_page_render(MenuView *view)
@@ -261,57 +364,67 @@ static void scale_page_render(MenuView *view)
     // varía dentro de la banda de estabilidad y haría bailar los mg). En
     // movimiento, la última lectura.
     data.stable = scale_is_stable();
-    const float grams = data.stable ? scale_stable_g() : scale_net_g();
-    data.net_mg = lroundf(grams * 1000.0f);
+    data.net_mg = shown_net_mg();
     data.simulated = scale_is_simulated();
-    data.over = grams > SCALE_CAPACITY_G;
+    data.over = data.net_mg > lroundf(SCALE_CAPACITY_G * 1000.0f);
 
     const char *labels[MAX_PAGE_ACTIONS];
     const uint8_t count = page_action_labels(DASH_SCALE, labels);
-    scale_page_format(data, labels, count, action_sel, view);
+    scale_page_format(data, labels, count, shown_selection(DASH_SCALE), view);
 }
 
 static void bulk_page_render(MenuView *view)
 {
     BulkPageData data = {};
-    const float grams = scale_is_stable() ? scale_stable_g() : scale_net_g();
-    data.net_mg = lroundf(grams * 1000.0f);
+    data.net_mg = shown_net_mg();
     data.entry = bulk_entry();
-    data.editing = value_edit;
+    data.editing = value_target == &BULK_VALUE;
     data.target = machine_config_get()->bulk.target;
 
     const char *labels[MAX_PAGE_ACTIONS];
     const uint8_t count = page_action_labels(DASH_BULK, labels);
-    // Editando, la función Cambiar sigue marcada.
-    bulk_page_format(bulk_counter(), data, labels, count, value_edit ? BULK_SAMPLE_CHANGE : action_sel, view);
+    bulk_page_format(bulk_counter(), data, labels, count, shown_selection(DASH_BULK), view);
 }
 
-// Teclas mientras se edita el número de la página (Granel: piezas de la
-// muestra). Girar cambia el valor; pulsar lo confirma y deja marcada Listo
-// (otro pulso toma la muestra); la pulsación larga cancela y restaura.
+static void count_page_render(MenuView *view)
+{
+    CountPageData data = {};
+    data.net_mg = shown_net_mg();
+    data.entry = packing_entry();
+    data.editing = value_target == &PACK_VALUE;
+
+    const char *labels[MAX_PAGE_ACTIONS];
+    const uint8_t count = page_action_labels(DASH_COUNT, labels);
+    count_page_format(sampling_session(), packing_counter(), data, labels, count, shown_selection(DASH_COUNT),
+                      view);
+}
+
+// Teclas mientras se edita el número de la página. Girar cambia el valor;
+// pulsar lo confirma y deja marcada Listo (otro pulso lo usa); la pulsación
+// larga cancela y restaura el anterior.
 static void value_edit_key(int32_t key)
 {
     if (key == KEY_DOWN || key == KEY_UP)
     {
         const int step = accel_update(&value_acc, static_cast<uint8_t>(key), 1, UI_VALUE_STEP_MAX);
-        bulk_entry_step(key == KEY_DOWN ? step : -step);
+        value_target->step(key == KEY_DOWN ? step : -step);
     }
     else if (key == KEY_OK || key == KEY_RIGHT)
     {
-        value_edit = false;
-        action_sel = BULK_SAMPLE_TAKE;
+        value_target = nullptr;
+        action_sel = ACTION_TAKE;
     }
     else if (key == KEY_LONG || key == KEY_LEFT)
     {
-        bulk_set_entry(value_original);
-        value_edit = false;
+        value_target->step(static_cast<int32_t>(value_original) - static_cast<int32_t>(value_target->get()));
+        value_target = nullptr;
     }
 }
 
 // Teclas sobre una página con funciones. Devuelve true si la tecla se consumió.
 static bool page_action_key(int32_t key)
 {
-    if (value_edit)
+    if (value_target)
     {
         value_edit_key(key);
         return true;
@@ -358,80 +471,25 @@ static void on_state_change(MachineState previous, MachineState current)
     splash_finish();
     notice_active = false;
     action_sel = -1;
-    value_edit = false;
+    value_target = nullptr;
     wake();
     mode = UI_DASHBOARD; // mostrar el nuevo estado de inmediato
     if (current == MS_FAULT || current == MS_ESTOP)
-        page = DASH_PRODUCTION; // el motivo y qué hacer están en la página 1
+        page = DASH_PRODUCTION; // el motivo y qué hacer están en la página Producción
     dirty = true;
 }
 
-static void sampling_render(MenuView *view)
+// Muestra la página de un modo que cambió de etapa (salvo con un valor del
+// menú a medio editar).
+static void bring_page(DashboardPage p)
 {
-    memset(view, 0, sizeof(*view));
-    view->count = MENU_MAX_VISIBLE;
-    sampling_screen_format(sampling_session(), view->lines);
-}
-
-// Teclas sobre la pantalla de muestreo. Devuelve true si la tecla se consumió.
-static bool sampling_key(int32_t key)
-{
-    const weigh::SessionState st = sampling_session().state();
-    if (st == weigh::SessionState::PENDING)
-    {
-        if (key == KEY_OK)
-            sampling_decide(false); // pulsar: descartar (lo seguro)
-        else if (key == KEY_LONG)
-            sampling_decide(true); // mantener: contar
-        return true;
-    }
-    if (st == weigh::SessionState::DONE)
-    {
-        sampling_acknowledge(); // cualquier tecla vuelve al dashboard
-        return true;
-    }
-    // Durante el muestreo girar no cambia de página; pulsar abre el menú.
-    return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
-}
-
-static void packing_render(MenuView *view)
-{
-    memset(view, 0, sizeof(*view));
-    view->count = MENU_MAX_VISIBLE;
-    packing_screen_format(packing_counter(), packing_entry(), view->lines);
-}
-
-// Teclas sobre la pantalla del conteo. Pulsar abre el menú (para terminar),
-// salvo al tarar la bolsa y al verificar; girar no cambia de página.
-static bool packing_key(int32_t key)
-{
-    const weigh::PackState st = packing_counter().state();
-    if (st == weigh::PackState::VERIFY)
-    {
-        if (key == KEY_DOWN)
-            packing_entry_step(+1);
-        else if (key == KEY_UP)
-            packing_entry_step(-1);
-        else if (key == KEY_OK)
-            packing_submit(packing_entry());
-        else
-            return key == KEY_LEFT;
-        return true;
-    }
-    if (st == weigh::PackState::WAIT_BAG && key == KEY_OK)
-    {
-        packing_tare_bag();
-        return true;
-    }
-    return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
-}
-
-// Pantalla de trabajo, si hay alguna: el conteo antes que el muestreo (no
-// conviven: empezar uno para el otro). El granel no tapa el dashboard: es su
-// página 1.
-static bool work_screen_wanted(void)
-{
-    return packing_screen_wanted() || sampling_screen_wanted();
+    action_sel = -1;
+    if (menu_get_state() == MENU_STATE_EDIT)
+        return;
+    notice_active = false;
+    mode = UI_DASHBOARD;
+    page = p;
+    wake();
 }
 
 static void ui_handle(const Event &evt)
@@ -458,17 +516,11 @@ static void ui_handle(const Event &evt)
         return;
     }
 
-    // En el dashboard, girar cambia de página y pulsar abre el menú.
+    // En el dashboard: las funciones de la página; girar cambia de página y
+    // la pulsación larga (o pulsar en una página sin funciones) abre el menú.
     if (mode == UI_DASHBOARD)
     {
-        if (packing_screen_wanted())
-        {
-            if (packing_key(evt.value))
-                return;
-        }
-        else if (sampling_screen_wanted() && sampling_key(evt.value))
-            return;
-        else if (!work_screen_wanted() && page_action_key(evt.value))
+        if (page_action_key(evt.value))
             return;
         if (evt.value == KEY_DOWN)
             page = dashboard_next_page(page, +1);
@@ -555,28 +607,40 @@ void ui_update(void)
         dirty = true;
     }
 
-    if (value_edit && (mode != UI_DASHBOARD || page != DASH_BULK ||
-                       bulk_counter().state() != weigh::BulkState::WAIT_SAMPLE ||
-                       now - last_activity > UI_VALUE_EDIT_MS))
+    if (value_target && (mode != UI_DASHBOARD || page != value_target->page || !value_target->allowed() ||
+                         now - last_activity > UI_VALUE_EDIT_MS))
     {
-        value_edit = false;
+        value_target = nullptr;
         dirty = true;
     }
 
-    // El granel cambió de etapa (iniciado, tarado, muestra tomada, terminado):
-    // mostrar su página con las funciones de la etapa nueva.
+    // Un modo cambió de etapa: mostrar su página con las funciones nuevas.
     const weigh::BulkState bulk_state = bulk_counter().state();
     if (bulk_state != bulk_seen_state)
     {
         bulk_seen_state = bulk_state;
-        action_sel = -1;
-        if (bulk_state != weigh::BulkState::IDLE && menu_get_state() != MENU_STATE_EDIT)
-        {
-            notice_active = false;
-            mode = UI_DASHBOARD;
-            page = DASH_BULK;
-            wake();
-        }
+        if (bulk_state != weigh::BulkState::IDLE)
+            bring_page(DASH_BULK);
+        else
+            action_sel = -1;
+        dirty = true;
+    }
+    const CountStage stage = current_count_stage();
+    if (stage != count_seen_stage)
+    {
+        count_seen_stage = stage;
+        if (stage != CountStage::NO_SAMPLE)
+            bring_page(DASH_COUNT);
+        else
+            action_sel = -1;
+        dirty = true;
+    }
+
+    // La pregunta del muestreo exige respuesta: Descartar (lo seguro) queda
+    // marcada sin tener que entrar a elegir; un pulso la activa.
+    if (stage == CountStage::QUESTION && mode == UI_DASHBOARD && page == DASH_COUNT && action_sel < 0)
+    {
+        action_sel = 0;
         dirty = true;
     }
 
@@ -595,12 +659,6 @@ void ui_update(void)
         sampling_seen_revision = revision;
         packing_seen_revision = pack_revision;
         bulk_seen_revision = blk_revision;
-        if (work_screen_wanted() && menu_get_state() != MENU_STATE_EDIT)
-        {
-            notice_active = false;
-            mode = UI_DASHBOARD;
-            wake();
-        }
         dirty = true;
     }
 
@@ -615,14 +673,12 @@ void ui_update(void)
         notice_render(&view);
     else if (mode == UI_SPLASH)
         splash_render(&view);
-    else if (mode == UI_DASHBOARD && packing_screen_wanted())
-        packing_render(&view);
-    else if (mode == UI_DASHBOARD && sampling_screen_wanted())
-        sampling_render(&view);
     else if (mode == UI_DASHBOARD && page == DASH_SCALE)
         scale_page_render(&view);
     else if (mode == UI_DASHBOARD && page == DASH_BULK)
         bulk_page_render(&view);
+    else if (mode == UI_DASHBOARD && page == DASH_COUNT)
+        count_page_render(&view);
     else if (mode == UI_DASHBOARD)
         dashboard_render(page, &view);
     else

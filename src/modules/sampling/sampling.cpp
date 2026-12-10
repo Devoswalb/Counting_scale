@@ -17,7 +17,6 @@ using weigh::SessionState;
 namespace
 {
 weigh::SamplingSession session;
-bool acknowledged = true; // el resultado del último muestreo ya se vio
 uint32_t revision = 0;
 uint16_t pending_settle_ms = 0; // estabilización de la lectura que provocó la pregunta
 
@@ -115,7 +114,6 @@ bool sampling_start(void)
     close_log(true);
     session.start(scale_is_stable(), scale_stable_g());
     field_log_session_begin();
-    acknowledged = false;
     revision++;
     Console_Print(MSG_LOG, "SAMPLE started: place the pieces one by one (min %u)",
                   static_cast<unsigned>(session.config().min_pieces));
@@ -140,7 +138,6 @@ void sampling_cancel(void)
     packing_stop();
     close_log(true);
     session.cancel();
-    acknowledged = true;
     revision++;
 }
 
@@ -161,18 +158,6 @@ bool sampling_decide(bool accept)
 const weigh::SamplingSession &sampling_session(void)
 {
     return session;
-}
-
-bool sampling_screen_wanted(void)
-{
-    const SessionState st = session.state();
-    return st == SessionState::WAIT_ZERO || st == SessionState::ACTIVE || st == SessionState::PENDING ||
-           (st == SessionState::DONE && !acknowledged);
-}
-
-void sampling_acknowledge(void)
-{
-    acknowledged = true;
 }
 
 uint32_t sampling_revision(void)

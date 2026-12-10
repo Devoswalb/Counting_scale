@@ -24,9 +24,6 @@ void sampling_apply_config(void);
 
 const weigh::SamplingSession &sampling_session(void);
 
-// Pantalla: se muestra durante el muestreo y, al terminar, hasta que el
-// operario pulse una tecla. La revisión cambia cuando la pantalla debe pasar
-// a primer plano (inicio, pregunta, fin, aviso).
-bool sampling_screen_wanted(void);
-void sampling_acknowledge(void);
+// Cambia con cada evento del muestreo (pieza, pregunta, fin, aviso): la página
+// CONTEO se redibuja.
 uint32_t sampling_revision(void);

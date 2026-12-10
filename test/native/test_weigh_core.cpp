@@ -11,13 +11,13 @@
 #include "lib/weigh_core/count_model.h"
 #include "lib/weigh_core/packer.h"
 #include "modules/ui/bulk_page.h"
-#include "modules/ui/packing_screen.h"
+#include "modules/ui/count_page.h"
+#include "modules/ui/page_format.h"
 #include <vector>
 #include "lib/weigh_core/sample_stats.h"
 #include "lib/weigh_core/sampler.h"
 #include "lib/weigh_core/session.h"
 #include "lib/weigh_core/stability.h"
-#include "modules/ui/sampling_screen.h"
 #include <string.h>
 
 using namespace weigh;
@@ -415,67 +415,82 @@ static void test_session()
     check(!s.first_inconsistent() && s.pieces() == 0, "un muestreo nuevo borra el aviso y la muestra");
 }
 
-static bool fits(char lines[SAMPLING_SCREEN_LINES][SAMPLING_SCREEN_WIDTH + 1])
+// Líneas de la vista dentro de las 20 columnas.
+static bool view_fits(const MenuView &v)
 {
-    for (int i = 0; i < SAMPLING_SCREEN_LINES; i++)
-        if (strlen(lines[i]) > SAMPLING_SCREEN_WIDTH)
+    for (int i = 0; i < MENU_MAX_VISIBLE; i++)
+        if (strlen(v.lines[i]) > PAGE_WIDTH)
             return false;
     return true;
 }
 
-static void test_screen()
+static const char *const COUNT_LABELS[] = {"Terminar", "Cancelar"};
+
+static void count_view(const SamplingSession &s, const PackCounter &p, const CountPageData &d, MenuView *v)
+{
+    count_page_format(s, p, d, COUNT_LABELS, 2, -1, v);
+}
+
+// Página CONTEO, fase de muestreo.
+static void test_count_page_sampling()
 {
     rng_seed(77);
-    char l[SAMPLING_SCREEN_LINES][SAMPLING_SCREEN_WIDTH + 1];
+    MenuView v;
+    CountPageData d = {};
     SamplingSession s;
+    PackCounter idle;
 
-    sampling_screen_format(s, l);
-    check(strcmp(l[0], "Muestreo") == 0 && strcmp(l[1], "Sin muestra") == 0, "pantalla sin muestra");
+    count_view(s, idle, d, &v);
+    check(count_stage(s, idle) == CountStage::NO_SAMPLE && strcmp(v.lines[0], "CONTEO        Obj 30") == 0 &&
+              strcmp(v.big, "----") == 0 && strcmp(v.lines[2], "Sin muestra") == 0,
+          "conteo: sin muestra");
 
     s.start(false, 0.0f);
-    sampling_screen_format(s, l);
-    check(strcmp(l[1], "Esperando lectura") == 0, "pantalla esperando el cero");
+    count_view(s, idle, d, &v);
+    check(count_stage(s, idle) == CountStage::SAMPLING && strcmp(v.lines[0], "CONTEO Vacie bandeja") == 0 &&
+              strcmp(v.lines[2], "Esperando el cero") == 0,
+          "conteo: muestreo esperando el cero");
 
     s.on_stable(0.0f);
     s.on_stable(12.0f);
-    sampling_screen_format(s, l);
-    check(strcmp(l[0], "Piezas 1 Obj 30") == 0 && strcmp(l[1], "Ponga piezas 1 a 1") == 0 &&
-              strcmp(l[3], "Faltan 19 (min 20)") == 0,
-          "pantalla con una pieza");
+    count_view(s, idle, d, &v);
+    check(strstr(v.lines[0], "MUESTREO") != nullptr && strcmp(v.big, "1") == 0 &&
+              strcmp(v.lines[2], "CV --      Faltan 19") == 0,
+          "conteo: muestreo con una pieza (sin CV todavía)");
 
     double load = 12.0;
     place(s, load, 29, 12.0, 0.3);
-    sampling_screen_format(s, l);
-    check(strncmp(l[1], "Med 1", 5) == 0 && strstr(l[1], "CV ") && strncmp(l[2], "Certeza obj ", 12) == 0 &&
-              strncmp(l[3], "Max viable ", 11) == 0,
-          "pantalla con 30 piezas: media, CV, certeza y máximo");
-    check(fits(l), "líneas de 20 caracteres como máximo");
+    count_view(s, idle, d, &v);
+    check(strstr(v.lines[0], "Certeza ") != nullptr && strcmp(v.big, "30") == 0 &&
+              strncmp(v.lines[2], "CV ", 3) == 0 && strstr(v.lines[2], "%") != nullptr &&
+              strstr(v.lines[2], "Max ") != nullptr && view_fits(v),
+          "conteo: 30 piezas, certeza, CV y máximo viable");
 
     load += 24.0;
     s.on_stable(static_cast<float>(load));
-    sampling_screen_format(s, l);
-    check(strncmp(l[1], "Doble? 2", 8) == 0 && strcmp(l[2], "Pulsar: descartar") == 0 &&
-              strcmp(l[3], "Mantener: contar") == 0,
-          "pantalla de pregunta");
+    count_view(s, idle, d, &v);
+    check(count_stage(s, idle) == CountStage::QUESTION && strstr(v.lines[0], "Doble? 24.00 g") != nullptr &&
+              strcmp(v.lines[2], "Descartar o contar") == 0 && view_fits(v),
+          "conteo: pregunta de pieza doble");
     s.resolve(Decision::DISCARD);
 
     s.finish();
-    sampling_screen_format(s, l);
-    check(strcmp(l[0], "Muestreo terminado") == 0 && strncmp(l[1], "n=30 CV ", 8) == 0 &&
-              strncmp(l[2], "Obj 30: ", 8) == 0,
-          "pantalla de resultado");
+    count_view(s, idle, d, &v);
+    check(count_stage(s, idle) == CountStage::SAMPLED && strstr(v.lines[0], "Certeza ") != nullptr &&
+              strcmp(v.big, "30") == 0 && strncmp(v.lines[2], "n=30 CV ", 8) == 0,
+          "conteo: muestreo terminado, objetivo en grande");
 
     s.set_target(200);
-    sampling_screen_format(s, l);
-    check(strcmp(l[3], "Obj excede 2000 g") == 0, "aviso de capacidad");
+    count_view(s, idle, d, &v);
+    check(strcmp(v.big, "200") == 0 && strstr(v.lines[2], "Obj>cap") != nullptr, "conteo: aviso de capacidad");
 
     // Valores extremos: siguen cabiendo en 20 caracteres.
     s.set_target(2000);
     s.start(true, 0.0f);
     load = 0.0;
     place(s, load, 500, 12.0, 0.3);
-    sampling_screen_format(s, l);
-    check(strcmp(l[0], "Piezas 500 Obj 2000") == 0 && fits(l), "500 piezas y objetivo 2000 caben");
+    count_view(s, idle, d, &v);
+    check(strcmp(v.big, "500") == 0 && view_fits(v), "conteo: 500 piezas y objetivo 2000 caben");
 }
 
 // --- Márgenes configurables del muestreo -----------------------------------------
@@ -780,47 +795,60 @@ static void test_packer()
           "muestreo nuevo: el conteo se para");
 }
 
-static void test_packing_screen()
+// Página CONTEO, fase de conteo de paquetes.
+static void test_count_page_packing()
 {
-    char l[SAMPLING_SCREEN_LINES][SAMPLING_SCREEN_WIDTH + 1];
+    MenuView v;
+    CountPageData d = {};
     SamplingSession s;
     finished_session(s);
     PackCounter p;
-    VerifyConfig v;
-    p.set_verify(v);
-    packing_screen_format(p, 0, l);
-    check(strcmp(l[0], "Conteo") == 0 && strcmp(l[1], "Detenido") == 0, "pantalla parada");
+    VerifyConfig cfg;
+    p.set_verify(cfg);
+
     p.start(&s);
-    packing_screen_format(p, 0, l);
-    check(strcmp(l[0], "Conteo obj 30") == 0 && strcmp(l[1], "Ponga bolsa vacia") == 0 &&
-              strcmp(l[2], "Pulsar: tarar") == 0,
-          "pantalla de la bolsa");
+    count_view(s, p, d, &v);
+    check(count_stage(s, p) == CountStage::BAG && strcmp(v.lines[0], "CONTEO   Ponga bolsa") == 0 &&
+              strcmp(v.big, "0.000") == 0 && strcmp(v.big_unit, "g") == 0,
+          "conteo: bolsa, peso en g");
+
     p.bag_tared();
-    packing_screen_format(p, 0, l);
-    check(strcmp(l[0], "Paq 1 Obj 30") == 0 && strcmp(l[1], "Ponga el paquete") == 0 &&
-              strcmp(l[2], "C0 F0 S0 D0") == 0 && strcmp(l[3], "Verif 1/100") == 0,
-          "pantalla sin paquete");
+    count_view(s, p, d, &v);
+    check(count_stage(s, p) == CountStage::WAIT_PACKAGE && strcmp(v.lines[0], "CONTEO   Verif 1/100") == 0 &&
+              strcmp(v.big, "0") == 0 && strcmp(v.big_unit, "paq") == 0 && strcmp(v.lines[2], "C0 F0 S0 D0") == 0,
+          "conteo: sin paquete, paquetes cerrados y resumen");
+
     p.on_stable(360.0f, 0);
-    packing_screen_format(p, 0, l);
-    check(strcmp(l[0], "Paq 1/1 Obj 30") == 0 && strcmp(l[1], "**** CONFORME ****") == 0 &&
-              strncmp(l[2], "30 pz  ", 7) == 0 && strcmp(l[3], "360.0 g") == 0,
-          "pantalla conforme");
+    count_view(s, p, d, &v);
+    check(count_stage(s, p) == CountStage::PACKAGE && strcmp(v.lines[0], "CONTEO      CONFORME") == 0 &&
+              strcmp(v.big, "30") == 0 && strncmp(v.lines[2], "Paq 1 ", 6) == 0 &&
+              strstr(v.lines[2], "360.0 g") != nullptr,
+          "conteo: paquete conforme");
+
     p.on_stable(336.0f, 0);
-    packing_screen_format(p, 0, l);
-    check(strcmp(l[0], "Paq 1/2 Obj 30") == 0 && strcmp(l[1], "FALTAN 2") == 0, "pantalla faltan");
+    count_view(s, p, d, &v);
+    check(strstr(v.lines[0], "FALTAN 2") != nullptr && strncmp(v.lines[2], "Paq 1/2", 7) == 0,
+          "conteo: faltan, segunda pesada");
+
     p.on_stable(2500.0f, 0);
-    packing_screen_format(p, 0, l);
-    check(strcmp(l[1], "PESO NO VALIDO") == 0 && strcmp(l[2], "Revise el paquete") == 0, "pantalla fuera de capacidad");
+    count_view(s, p, d, &v);
+    check(strstr(v.lines[0], "NO VALIDO") != nullptr && strcmp(v.big, "----") == 0, "conteo: fuera de capacidad");
 
     VerifyConfig always;
     always.every = 1;
     p.set_verify(always);
     p.on_stable(0.0f, 0);
-    packing_screen_format(p, 31, l);
-    check(strcmp(l[0], "VERIFICAR paq 1") == 0 && strcmp(l[2], "Piezas: 31") == 0 && fits(l), "pantalla de verificación");
+    d.entry = 31;
+    d.editing = true;
+    count_view(s, p, d, &v);
+    check(count_stage(s, p) == CountStage::VERIFY && strcmp(v.lines[0], "CONTEO VERIFICAR p.1") == 0 &&
+              strcmp(v.big, "31") == 0 && v.big_hl == 1 && view_fits(v),
+          "conteo: verificación, piezas en negativo al editar");
+
     p.submit_k_real(29);
-    packing_screen_format(p, 0, l);
-    check(strcmp(l[3], "Verif 1/5 (fallo)") == 0, "tras un fallo se ve el refuerzo");
+    d.editing = false;
+    count_view(s, p, d, &v);
+    check(strstr(v.lines[0], "Verif 1/5 !") != nullptr, "conteo: tras un fallo se ve el refuerzo");
 }
 
 static BulkConfig uniform_labels()
@@ -897,15 +925,6 @@ static void test_bulk()
     d.set_sample(30, 6.0);
     check(d.enlarge_limit() == 30, "piezas poco uniformes: sin ampliación");
     check(d.on_stable(6.2f) == BulkEvent::ESTIMATE && d.sample_pieces() == 30, "31 piezas no amplían");
-}
-
-// Líneas de la vista dentro de las 20 columnas.
-static bool view_fits(const MenuView &v)
-{
-    for (int i = 0; i < MENU_MAX_VISIBLE; i++)
-        if (strlen(v.lines[i]) > BULK_PAGE_WIDTH)
-            return false;
-    return true;
 }
 
 static void test_bulk_page()
@@ -990,13 +1009,13 @@ int main(int, char **)
     test_sampler();
     test_end_to_end();
     test_session();
-    test_screen();
+    test_count_page_sampling();
     test_sampler_margins();
     test_hx711_protocol();
     test_calibration();
     test_stability_rates();
     test_packer();
-    test_packing_screen();
+    test_count_page_packing();
     test_bulk();
     test_bulk_page();
     printf("%u comprobaciones, %u fallos (weigh)\n", checks, failures);

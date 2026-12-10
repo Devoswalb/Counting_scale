@@ -1,6 +1,7 @@
 #include "domain_scale.h"
 
 #include <math.h>
+#include <stdio.h>
 
 #include "config/machine_config.h"
 #include "modules/console/console.h"
@@ -23,11 +24,20 @@ static const char *source_name(void)
 static void print_scale(void)
 {
     const ScaleError err = scale_error();
+    const char *err_name = err == SCALE_ERR_NO_DATA     ? " NO_DATA"
+                           : err == SCALE_ERR_SATURATED ? " SATURATED"
+                           : err == SCALE_ERR_WIRING    ? " WIRING"
+                                                        : "";
     Console_Print(MSG_OUT, "SCALE 0 %.2f g %s %s%s%s", static_cast<double>(scale_net_g()),
-                  scale_is_stable() ? "STABLE" : "UNSTABLE", source_name(),
-                  err == SCALE_ERR_NO_DATA ? " NO_DATA" : err == SCALE_ERR_SATURATED ? " SATURATED" : "",
+                  scale_is_stable() ? "STABLE" : "UNSTABLE", source_name(), err_name,
                   scale_is_calibrated() ? "" : " UNCALIBRATED");
-    Console_Print(MSG_OUT, "  RAW=%ld FACTOR=%ld counts/kg RATE=%.0f/s CAL_ID=%u", static_cast<long>(scale_raw()),
+    // Sin lecturas válidas (sin datos o cableado roto), el último RAW no dice nada.
+    char raw[16];
+    if (err == SCALE_ERR_NO_DATA || err == SCALE_ERR_WIRING)
+        snprintf(raw, sizeof(raw), "----");
+    else
+        snprintf(raw, sizeof(raw), "%ld", static_cast<long>(scale_raw()));
+    Console_Print(MSG_OUT, "  RAW=%s FACTOR=%ld counts/kg RATE=%.0f/s CAL_ID=%u", raw,
                   static_cast<long>(lroundf(scale_calibration().counts_per_g * 1000.0f)),
                   static_cast<double>(scale_rate()), static_cast<unsigned>(machine_config_get()->scale.cal_id));
 }

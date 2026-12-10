@@ -15,6 +15,8 @@ namespace
 constexpr uint32_t DETECT_MS = 1500;     // tiempo para que el HX711 dé su primera conversión
 constexpr uint32_t RATE_MS = 2000;       // tiempo de medida del ritmo
 constexpr uint32_t NO_DATA_MS = 1000;    // sin conversiones: fallo
+constexpr uint8_t BAD_READS_FAULT = 3;   // lecturas rechazadas seguidas: fallo de cableado
+constexpr uint32_t BAD_RETRY_MS = 100;   // con el cableado roto, reintentar cada 100 ms
 constexpr float POWER_ON_ZERO_BAND_G = 200.0f;
 constexpr float SIM_COUNTS_PER_G = 1000.0f; // el simulador imita un HX711
 constexpr int32_t SIM_ZERO_COUNTS = 50000;   // bandeja vacía ≠ 0 cuentas, como en la realidad
@@ -40,6 +42,8 @@ bool was_stable = false;
 uint32_t moving_since_ms = 0;
 uint16_t settle_ms = 0;
 int32_t last_raw = 0;
+uint8_t bad_reads = 0;          // lecturas rechazadas seguidas (cableado)
+uint32_t bad_retry_ms = 0;      // no leer antes de este instante
 float tare_g = 0.0f;
 float last_net_g = 0.0f;
 
@@ -53,6 +57,8 @@ void set_error(ScaleError e)
         Console_Print(MSG_ERR, "SCALE: HX711 not responding");
     else if (e == SCALE_ERR_SATURATED)
         Console_Print(MSG_ERR, "SCALE: HX711 saturated (overload or load cell wiring)");
+    else if (e == SCALE_ERR_WIRING)
+        Console_Print(MSG_ERR, "SCALE: HX711 wiring fault: DOUT stays low after a read (DOUT shorted to SCK or GND?)");
     else
         Console_Print(MSG_LOG, "SCALE: readings back");
 }
@@ -67,7 +73,25 @@ bool read_sample(uint32_t now, int32_t *raw)
         *raw = static_cast<int32_t>(lroundf(g * SIM_COUNTS_PER_G)) + SIM_ZERO_COUNTS;
         return true;
     }
-    return hx711_read(raw);
+    if (static_cast<int32_t>(now - bad_retry_ms) < 0)
+        return false;
+    switch (hx711_read(raw))
+    {
+    case Hx711Read::OK:
+        bad_reads = 0;
+        return true;
+    case Hx711Read::BAD_WIRING:
+        // La línea "responde" (no es falta de datos), pero el valor no vale.
+        last_sample_ms = now;
+        bad_retry_ms = now + BAD_RETRY_MS;
+        if (bad_reads < BAD_READS_FAULT)
+            bad_reads++;
+        if (bad_reads >= BAD_READS_FAULT)
+            set_error(SCALE_ERR_WIRING);
+        return false;
+    default:
+        return false;
+    }
 }
 
 void detect(uint32_t now)
@@ -132,6 +156,8 @@ void scale_init(void)
     init_ms = millis();
     rate = 0.0f;
     rate_samples = 0;
+    bad_reads = 0;
+    bad_retry_ms = 0;
     zero_pending = true;
     tare_g = last_net_g = 0.0f;
     detector.reset();

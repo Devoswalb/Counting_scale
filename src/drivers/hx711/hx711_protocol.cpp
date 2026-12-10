@@ -27,3 +27,9 @@ int32_t hx711_shift_in(const Hx711Io &io, Hx711Gain gain)
     }
     return hx711_sign_extend(raw);
 }
+
+bool hx711_read_checked(const Hx711Io &io, Hx711Gain gain, int32_t *value)
+{
+    *value = hx711_shift_in(io, gain);
+    return io.read_dout();
+}

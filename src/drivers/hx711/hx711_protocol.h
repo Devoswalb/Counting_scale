@@ -35,6 +35,12 @@ int32_t hx711_sign_extend(uint32_t raw24);
 // Lee una conversión (DOUT ya en bajo) y deja programada la ganancia.
 int32_t hx711_shift_in(const Hx711Io &io, Hx711Gain gain);
 
+// Lee una conversión y comprueba que el HX711 respondió: tras los pulsos,
+// un HX711 sube DOUT y lo deja en alto hasta la conversión siguiente (al
+// menos 12 ms). Si DOUT sigue en bajo, lo que se leyó no viene de un HX711
+// (DOUT unido a SCK o a GND, mal contacto): devuelve false y el valor no vale.
+bool hx711_read_checked(const Hx711Io &io, Hx711Gain gain, int32_t *value);
+
 inline bool hx711_saturated(int32_t value)
 {
     return value <= HX711_MIN || value >= HX711_MAX;

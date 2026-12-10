@@ -16,9 +16,12 @@
 //   3. Cero al encender: la primera lectura estable pasa a ser el cero si está
 //      a menos de 200 g del cero calibrado (sin calibrar, siempre).
 //
-// Fallos del HX711 (SCALE_ERR_*): sin conversiones durante 1 s, o entrada
-// saturada (célula sobrecargada o mal conectada). Mientras dura el fallo no hay
-// lecturas estables. Se recupera solo al volver las lecturas buenas.
+// Fallos del HX711 (SCALE_ERR_*): sin conversiones durante 1 s, entrada
+// saturada (célula sobrecargada o mal conectada) o cableado de la señal roto
+// (tras leer, DOUT no sube: DOUT unido a SCK o a GND, mal contacto en la
+// protoboard; sin esta comprobación se vería un peso fijo, con ADC -1 o 0).
+// Mientras dura el fallo no hay lecturas estables. Se recupera solo al volver
+// las lecturas buenas.
 //
 // Nada bloquea: scale_update() lee como mucho una conversión por llamada.
 
@@ -33,7 +36,8 @@ enum ScaleError : uint8_t
 {
     SCALE_ERR_NONE,
     SCALE_ERR_NO_DATA,   // el HX711 dejó de dar conversiones
-    SCALE_ERR_SATURATED  // ADC en un extremo: sobrecarga o célula mal conectada
+    SCALE_ERR_SATURATED, // ADC en un extremo: sobrecarga o célula mal conectada
+    SCALE_ERR_WIRING     // DOUT no sube tras leer: señal DOUT/SCK mal cableada
 };
 
 enum ScaleCalStatus : uint8_t

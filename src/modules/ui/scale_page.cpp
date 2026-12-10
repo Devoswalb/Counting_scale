@@ -14,6 +14,7 @@ static const char *status_text(const ScalePageData &data)
         return "...";
     case SCALE_PAGE_NO_DATA:
     case SCALE_PAGE_SATURATED:
+    case SCALE_PAGE_WIRING:
         return "FALLO";
     default:
         break;
@@ -45,6 +46,10 @@ void scale_page_format(const ScalePageData &data, const char *const *labels, uns
     case SCALE_PAGE_SATURATED:
         snprintf(view->lines[1], MENU_LINE_LEN, "Fallo de la balanza");
         snprintf(view->lines[2], MENU_LINE_LEN, "Sobrecarga o cable");
+        break;
+    case SCALE_PAGE_WIRING:
+        snprintf(view->lines[1], MENU_LINE_LEN, "Fallo de la balanza");
+        snprintf(view->lines[2], MENU_LINE_LEN, "Revisar cableado");
         break;
     default:
     {

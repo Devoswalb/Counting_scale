@@ -526,7 +526,8 @@ static void test_sampler_margins()
 
 // --- Protocolo del HX711 ---------------------------------------------------------
 
-// HX711 simulado: presenta el bit siguiente en cada flanco de subida de SCK.
+// HX711 simulado: presenta el bit siguiente en cada flanco de subida de SCK
+// y, tras los 24 bits, sube DOUT hasta la conversión siguiente (como el real).
 static struct
 {
     uint32_t word;
@@ -540,13 +541,18 @@ static void fake_sck(bool high)
     if (high && !fake.sck)
     {
         const int bit = 23 - fake.pulses;
-        fake.dout = bit >= 0 && ((fake.word >> bit) & 1u);
+        fake.dout = bit < 0 || ((fake.word >> bit) & 1u);
         fake.pulses++;
     }
     fake.sck = high;
 }
 
 static bool fake_dout() { return fake.dout; }
+
+// Cableado roto: DOUT unido a SCK (lee lo mismo que se escribe en SCK).
+static bool shorted_sck = false;
+static void shorted_set_sck(bool high) { shorted_sck = high; }
+static bool shorted_dout() { return shorted_sck; }
 
 static int32_t fake_read(uint32_t word, Hx711Gain gain)
 {
@@ -569,6 +575,19 @@ static void test_hx711_protocol()
     check(hx711_saturated(fake_read(0x7FFFFF, Hx711Gain::A128)) && hx711_saturated(fake_read(0x800000, Hx711Gain::A128)),
           "saturación arriba y abajo");
     check(!hx711_saturated(fake_read(0x7FFFFE, Hx711Gain::A128)), "justo debajo del máximo: válido");
+
+    // Lectura comprobada: un HX711 deja DOUT en alto al terminar.
+    fake.word = 0x000010;
+    fake.pulses = 0;
+    fake.sck = false;
+    int32_t v = 0;
+    const Hx711Io io = {fake_sck, fake_dout, nullptr};
+    check(hx711_read_checked(io, Hx711Gain::A128, &v) && v == 0x10, "HX711 que responde: lectura válida");
+
+    // DOUT unido a SCK: en reposo parece "listo" y cada bit sale en 1 (-1).
+    const Hx711Io shorted = {shorted_set_sck, shorted_dout, nullptr};
+    check(!hx711_read_checked(shorted, Hx711Gain::A128, &v) && v == -1,
+          "DOUT unido a SCK: lectura -1 rechazada (DOUT no sube al terminar)");
 }
 
 // --- Calibración -----------------------------------------------------------------

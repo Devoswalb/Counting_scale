@@ -188,9 +188,13 @@ primera lectura estable (si está a menos de 200 g del cero calibrado).
 | `SET SCALE 0 ADD 12000` | Simulador: pone una pieza de 12 g |
 
 `GET SCALE 0` añade `UNCALIBRATED` mientras no se haya calibrado, `NO_DATA`
-si el HX711 deja de responder durante 1 s y `SATURATED` si el ADC llega a un
-extremo (célula sobrecargada o mal conectada). Con un fallo no hay lecturas
-estables; se recupera solo.
+si el HX711 deja de responder durante 1 s, `SATURATED` si el ADC llega a un
+extremo (célula sobrecargada o mal conectada) y `WIRING` si la señal está mal
+cableada: tras cada lectura un HX711 sube DOUT, y si DOUT sigue en bajo (DOUT
+unido a SCK o a GND, mal contacto en la protoboard) lo leído no vale. Sin ese
+control se vería un peso fijo con el ADC en -1 o 0 y miles de lecturas por
+segundo. Con `NO_DATA` o `WIRING`, `RAW` sale como `----`. Con un fallo no
+hay lecturas estables y la página BALANZA lo indica; se recupera solo.
 
 **En la pantalla**, la primera página del dashboard es **BALANZA**: el peso
 neto en grande (`2000.000 g`) y el estado (`ESTABLE`, `SIM`, `SOBRECARGA`,

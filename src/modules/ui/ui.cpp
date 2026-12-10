@@ -251,6 +251,8 @@ static void scale_page_render(MenuView *view)
             data.status = SCALE_PAGE_NO_DATA;
         else if (scale_error() == SCALE_ERR_SATURATED)
             data.status = SCALE_PAGE_SATURATED;
+        else if (scale_error() == SCALE_ERR_WIRING)
+            data.status = SCALE_PAGE_WIRING;
         else
             data.status = SCALE_PAGE_READING;
         break;

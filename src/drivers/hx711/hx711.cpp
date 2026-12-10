@@ -43,15 +43,16 @@ bool hx711_ready(void)
     return dout_pin != 0xFF && digitalRead(dout_pin) == LOW;
 }
 
-bool hx711_read(int32_t *value)
+Hx711Read hx711_read(int32_t *value)
 {
     if (!hx711_ready())
-        return false;
+        return Hx711Read::NONE;
+    int32_t v = 0;
     portENTER_CRITICAL(&mux);
-    const int32_t v = hx711_shift_in(IO, gain_sel);
+    const bool released = hx711_read_checked(IO, gain_sel, &v);
     portEXIT_CRITICAL(&mux);
     *value = v;
-    return true;
+    return released ? Hx711Read::OK : Hx711Read::BAD_WIRING;
 }
 
 void hx711_power_down(void)

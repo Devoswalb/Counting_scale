@@ -20,7 +20,8 @@ typedef enum : uint8_t
     SCALE_PAGE_READING,    // lectura normal
     SCALE_PAGE_DETECTING,  // buscando el HX711 al arrancar
     SCALE_PAGE_NO_DATA,    // el HX711 dejó de dar conversiones
-    SCALE_PAGE_SATURATED   // ADC saturado: sobrecarga o célula mal conectada
+    SCALE_PAGE_SATURATED,  // ADC saturado: sobrecarga o célula mal conectada
+    SCALE_PAGE_WIRING      // señal DOUT/SCK del HX711 mal cableada
 } ScalePageStatus;
 
 typedef struct

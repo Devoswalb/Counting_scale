@@ -10,6 +10,7 @@
 #include "bulk_page.h"
 #include "count_page.h"
 #include "scale_page.h"
+#include "settings_page.h"
 #include "splash.h"
 #include "core/model/key_types.h"
 #include "core/model/token_types.h"
@@ -124,7 +125,7 @@ static void on_command(const Event &evt, CommandResult result)
         char line1[MENU_LINE_LEN];
         const MachineState st = machine_get_state();
         snprintf(line1, sizeof(line1), "Bloqueado en %s", machine_state_name(st));
-        show_notice(line1, st == MS_ESTOP ? "Liberar + RESET" : "Enviar RESET");
+        show_notice(line1, st == MS_ESTOP ? "Liberar y rearmar" : "Rearmar en AJUSTES");
     }
     else
     {
@@ -242,6 +243,20 @@ static void action_pack_tare(void) { run_command(EVT_SET, DOMAIN_PACK, 0, PARAM_
 static void action_pack_submit(void) { packing_submit(packing_entry()); }
 static void action_pack_change(void) { start_value_edit(&PACK_VALUE); }
 
+// --- Ajustes ---
+static void action_clock(void) { open_settings(MENU_ID_CLOCK); }
+static void action_equipment(void) { open_settings(MENU_ID_EQUIPMENT); }
+static void action_io(void) { open_settings(MENU_ID_IO); }
+
+// Rearmar tras FAULT / E-STOP: RESET, como desde la consola.
+static void action_rearm(void)
+{
+    Token token = {};
+    token.type = TOKEN_CMD;
+    token.cmd = EVT_RESET;
+    parser_process_tokens(&token, 1, EVT_SRC_UI);
+}
+
 static const PageAction SCALE_ACTIONS[] = {{"Tara", action_tare}, {"Ajustes", action_scale_settings}};
 
 // Granel: las funciones dependen de la etapa.
@@ -261,6 +276,17 @@ static const PageAction COUNT_WAIT_ACTIONS[] = {
     {"Tarar", action_pack_tare}, {"Fin", action_pack_stop}, {"Ajustes", action_count_settings}};
 static const PageAction COUNT_PACKAGE_ACTIONS[] = {{"Terminar", action_pack_stop}, {"Ajustes", action_count_settings}};
 static const PageAction COUNT_VERIFY_ACTIONS[] = {{"Listo", action_pack_submit}, {"Cambiar", action_pack_change}};
+
+// Ajustes: con FAULT o E-STOP, Rearmar primero.
+static const PageAction SETTINGS_ACTIONS[] = {
+    {"Reloj", action_clock}, {"Equipo", action_equipment}, {"E/S", action_io}};
+static const PageAction SETTINGS_FAULT_ACTIONS[] = {{"Rearmar", action_rearm}, {"Equipo", action_equipment}};
+
+static bool machine_stopped(void)
+{
+    const MachineState st = machine_get_state();
+    return st == MS_FAULT || st == MS_ESTOP;
+}
 
 #define MAX_PAGE_ACTIONS 4
 #define ACTIONS(list) (*actions = (list), static_cast<uint8_t>(sizeof(list) / sizeof((list)[0])))
@@ -308,6 +334,10 @@ static uint8_t page_actions(DashboardPage p, const PageAction **actions)
         default:
             return ACTIONS(COUNT_NO_SAMPLE_ACTIONS);
         }
+    case DASH_SETTINGS:
+        if (machine_stopped())
+            return ACTIONS(SETTINGS_FAULT_ACTIONS);
+        return ACTIONS(SETTINGS_ACTIONS);
     default:
         *actions = nullptr;
         return 0;
@@ -399,6 +429,13 @@ static void count_page_render(MenuView *view)
                       view);
 }
 
+static void settings_render(MenuView *view)
+{
+    const char *labels[MAX_PAGE_ACTIONS];
+    const uint8_t count = page_action_labels(DASH_SETTINGS, labels);
+    settings_page_render(labels, count, shown_selection(DASH_SETTINGS), view);
+}
+
 // Teclas mientras se edita el número de la página. Girar cambia el valor;
 // pulsar lo confirma y deja marcada Listo (otro pulso lo usa); la pulsación
 // larga cancela y restaura el anterior.
@@ -475,7 +512,10 @@ static void on_state_change(MachineState previous, MachineState current)
     wake();
     mode = UI_DASHBOARD; // mostrar el nuevo estado de inmediato
     if (current == MS_FAULT || current == MS_ESTOP)
-        page = DASH_PRODUCTION; // el motivo y qué hacer están en la página Producción
+    {
+        page = DASH_SETTINGS; // el motivo y qué hacer, con Rearmar ya marcada
+        action_sel = 0;
+    }
     dirty = true;
 }
 
@@ -680,7 +720,7 @@ void ui_update(void)
     else if (mode == UI_DASHBOARD && page == DASH_COUNT)
         count_page_render(&view);
     else if (mode == UI_DASHBOARD)
-        dashboard_render(page, &view);
+        settings_render(&view);
     else
         menu_render(&view);
 

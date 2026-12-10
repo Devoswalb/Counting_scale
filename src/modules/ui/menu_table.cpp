@@ -25,19 +25,20 @@
 const char unit_ms[] PROGMEM = "ms";
 const char unit_percent[] PROGMEM = "%";
 
-const char label_system[] PROGMEM = "System";
+const char label_settings[] PROGMEM = "Ajustes";
+const char label_equipment[] PROGMEM = "Equipo";
+const char label_io[] PROGMEM = "E/S";
 const char label_back[] PROGMEM = "< Back";
-const char label_reset[] PROGMEM = "Reset";
-const char label_rearm[] PROGMEM = "RESET (rearmar)";
-const char label_clock[] PROGMEM = "Clock";
-const char label_outputs[] PROGMEM = "Outputs";
+const char label_rearm[] PROGMEM = "Rearmar";
+const char label_clock[] PROGMEM = "Reloj";
+const char label_outputs[] PROGMEM = "Salidas";
 const char label_relay_on[] PROGMEM = "Relay1 ON";
 const char label_relay_off[] PROGMEM = "Relay1 OFF";
 const char label_relay_pulse[] PROGMEM = "Relay1 pulse";
 const char label_relay_pulse_ms[] PROGMEM = "Pulse";
 const char label_pwm_level[] PROGMEM = "PWM1";
 const char label_pwm_off[] PROGMEM = "PWM1 OFF";
-const char label_sensors[] PROGMEM = "Sensors";
+const char label_sensors[] PROGMEM = "Sensores";
 const char label_limit1[] PROGMEM = "LIMIT1";
 const char label_count1[] PROGMEM = "Count1";
 const char label_sens2[] PROGMEM = "SENS2";
@@ -51,18 +52,18 @@ const char label_day[] PROGMEM = "Day";
 const char label_hour[] PROGMEM = "Hour";
 const char label_minute[] PROGMEM = "Minute";
 const char label_second[] PROGMEM = "Second";
-const char label_stop_all[] PROGMEM = "Stop all";
+const char label_stop_all[] PROGMEM = "Parar todo";
 const char label_relay_time[] PROGMEM = "R1 time";
 const char label_relay_duty[] PROGMEM = "R1 duty";
 const char label_relay_blink_on[] PROGMEM = "R1 blink ON";
 const char label_relay_blink_off[] PROGMEM = "R1 blink OFF";
 const char label_pwm_on[] PROGMEM = "PWM1 ON";
-const char label_recipes[] PROGMEM = "Recipes";
+const char label_recipes[] PROGMEM = "Recetas";
 const char label_recipe0[] PROGMEM = "Start recipe 0";
 const char label_recipe1[] PROGMEM = "Start recipe 1";
 const char label_recipe2[] PROGMEM = "Start recipe 2";
 const char label_recipe3[] PROGMEM = "Start recipe 3";
-const char label_counters[] PROGMEM = "Counters";
+const char label_counters[] PROGMEM = "Contadores";
 const char label_counter0[] PROGMEM = "Counter 0";
 const char label_counter1[] PROGMEM = "Counter 1";
 const char label_counter2[] PROGMEM = "Counter 2";
@@ -127,6 +128,29 @@ const MenuItem menu_table[] PROGMEM =
         // Primera opción: rearmar tras FAULT / E-STOP sin pasar por la consola.
         {1, 255, MENU_ITEM_COMMAND, label_rearm, NO_UNIT, {TOK_CMD(EVT_RESET)}},
 
+        // Balanza (domains/domain_scale.h): ids 150..159. Calibrar: tarar en
+        // vacío, poner la masa conocida y elegir sus gramos.
+        {MENU_ID_SCALE, 255, MENU_ITEM_SUBMENU, label_scale},
+        {151, 150, MENU_ITEM_VALUE, label_weight, unit_mg, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
+        {152, 150, MENU_ITEM_COMMAND, label_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
+        {153, 150, MENU_ITEM_PARAM, label_calibrate, unit_g, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_CAL), TOK_NUM(0)}},
+        {154, 150, MENU_ITEM_COMMAND, label_save_cal, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0)}},
+        {155, 150, MENU_ITEM_VALUE, label_raw, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_RAW), TOK_NUM(0)}},
+        {156, 150, MENU_ITEM_BACK, label_back},
+
+        // Conteo a granel (domains/domain_bulk.h): ids 170..180
+        {MENU_ID_BULK, 255, MENU_ITEM_SUBMENU, label_bulk},
+        {171, 170, MENU_ITEM_COMMAND, label_bulk_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
+        {172, 170, MENU_ITEM_COMMAND, label_tray_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
+        {173, 170, MENU_ITEM_COMMAND, label_bulk_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
+        {174, 170, MENU_ITEM_VALUE, label_quantity, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
+        {175, 170, MENU_ITEM_PARAM, label_sample_pcs, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_PIECES), TOK_NUM(0)}},
+        {176, 170, MENU_ITEM_PARAM, label_target, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_TARGET), TOK_NUM(0)}},
+        {177, 170, MENU_ITEM_PARAM, label_cv, unit_tenth_pct, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_CV), TOK_NUM(0)}},
+        {178, 170, MENU_ITEM_PARAM, label_noise, unit_mg, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_NOISE), TOK_NUM(0)}},
+        {179, 170, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
+        {180, 170, MENU_ITEM_BACK, label_back},
+
         // Conteo (página CONTEO del dashboard: muestreo y conteo de paquetes).
         // Solo ajustes: empezar, terminar y responder se hace desde la página.
         // Objetivo, riesgos y márgenes son del muestreo (domains/domain_sample.h);
@@ -146,40 +170,28 @@ const MenuItem menu_table[] PROGMEM =
         {140, MENU_ID_COUNT, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
         {141, MENU_ID_COUNT, MENU_ITEM_BACK, label_back},
 
-        // Conteo a granel (domains/domain_bulk.h): ids 170..180
-        {MENU_ID_BULK, 255, MENU_ITEM_SUBMENU, label_bulk},
-        {171, 170, MENU_ITEM_COMMAND, label_bulk_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
-        {172, 170, MENU_ITEM_COMMAND, label_tray_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
-        {173, 170, MENU_ITEM_COMMAND, label_bulk_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
-        {174, 170, MENU_ITEM_VALUE, label_quantity, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
-        {175, 170, MENU_ITEM_PARAM, label_sample_pcs, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_PIECES), TOK_NUM(0)}},
-        {176, 170, MENU_ITEM_PARAM, label_target, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_TARGET), TOK_NUM(0)}},
-        {177, 170, MENU_ITEM_PARAM, label_cv, unit_tenth_pct, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_CV), TOK_NUM(0)}},
-        {178, 170, MENU_ITEM_PARAM, label_noise, unit_mg, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_NOISE), TOK_NUM(0)}},
-        {179, 170, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
-        {180, 170, MENU_ITEM_BACK, label_back},
+        // Ajustes generales (página AJUSTES): Reloj, Equipo y E/S.
+        {MENU_ID_SETTINGS, 255, MENU_ITEM_SUBMENU, label_settings},
+        {MENU_ID_CLOCK, MENU_ID_SETTINGS, MENU_ITEM_SUBMENU, label_clock},
+        {MENU_ID_EQUIPMENT, MENU_ID_SETTINGS, MENU_ITEM_SUBMENU, label_equipment},
+        {MENU_ID_IO, MENU_ID_SETTINGS, MENU_ITEM_SUBMENU, label_io},
+        {8, MENU_ID_SETTINGS, MENU_ITEM_BACK, label_back},
 
-        // Balanza (domains/domain_scale.h): ids 150..159. Calibrar: tarar en
-        // vacío, poner la masa conocida y elegir sus gramos.
-        {MENU_ID_SCALE, 255, MENU_ITEM_SUBMENU, label_scale},
-        {151, 150, MENU_ITEM_VALUE, label_weight, unit_mg, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
-        {152, 150, MENU_ITEM_COMMAND, label_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
-        {153, 150, MENU_ITEM_PARAM, label_calibrate, unit_g, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_CAL), TOK_NUM(0)}},
-        {154, 150, MENU_ITEM_COMMAND, label_save_cal, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0)}},
-        {155, 150, MENU_ITEM_VALUE, label_raw, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_RAW), TOK_NUM(0)}},
-        {156, 150, MENU_ITEM_BACK, label_back},
+        // Equipo: parar todo (STOP global) y rearmar tras FAULT / E-STOP
+        {4, MENU_ID_EQUIPMENT, MENU_ITEM_COMMAND, label_stop_all, NO_UNIT, {TOK_CMD(EVT_STOP)}},
+        {6, MENU_ID_EQUIPMENT, MENU_ITEM_COMMAND, label_rearm, NO_UNIT, {TOK_CMD(EVT_RESET)}},
+        {7, MENU_ID_EQUIPMENT, MENU_ITEM_BACK, label_back},
 
-        {2, 255, MENU_ITEM_SUBMENU, label_system},
-
-        // Sistema: parar todo (STOP global) y rearmar tras FAULT / E-STOP
-        {4, 2, MENU_ITEM_COMMAND, label_stop_all, NO_UNIT, {TOK_CMD(EVT_STOP)}},
-        {6, 2, MENU_ITEM_COMMAND, label_reset, NO_UNIT, {TOK_CMD(EVT_RESET)}},
-        {7, 2, MENU_ITEM_BACK, label_back},
+        // E/S: diagnóstico de salidas y sensores; recetas y contadores
+        {22, MENU_ID_IO, MENU_ITEM_SUBMENU, label_outputs},
+        {29, MENU_ID_IO, MENU_ITEM_SUBMENU, label_sensors},
+        {50, MENU_ID_IO, MENU_ITEM_SUBMENU, label_recipes},
+        {80, MENU_ID_IO, MENU_ITEM_SUBMENU, label_counters},
+        {9, MENU_ID_IO, MENU_ITEM_BACK, label_back},
 
 
         // Reloj: cada campo se aplica al confirmar (SET CLOCK 0 <campo> <valor>)
-        {14, 255, MENU_ITEM_SUBMENU, label_clock},
-        {15, 14, MENU_ITEM_PARAM, label_year, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_YEAR), TOK_NUM(0)}},
+                {15, 14, MENU_ITEM_PARAM, label_year, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_YEAR), TOK_NUM(0)}},
         {16, 14, MENU_ITEM_PARAM, label_month, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_MONTH), TOK_NUM(0)}},
         {17, 14, MENU_ITEM_PARAM, label_day, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_DAY), TOK_NUM(0)}},
         {18, 14, MENU_ITEM_PARAM, label_hour, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_CLOCK), TOK_NUM(0), TOK_PARAM(PARAM_HOUR), TOK_NUM(0)}},
@@ -188,8 +200,7 @@ const MenuItem menu_table[] PROGMEM =
         {21, 14, MENU_ITEM_BACK, label_back},
 
         // Actuadores (OUT 0 = RELAY1, OUT 1 = PWM1 en config/actuators.h)
-        {22, 255, MENU_ITEM_SUBMENU, label_outputs},
-        {23, 22, MENU_ITEM_COMMAND, label_relay_on, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_STATE), TOK_NUM(1)}},
+                {23, 22, MENU_ITEM_COMMAND, label_relay_on, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_STATE), TOK_NUM(1)}},
         {24, 22, MENU_ITEM_COMMAND, label_relay_off, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {25, 22, MENU_ITEM_COMMAND, label_relay_pulse, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_OUTPUT), TOK_NUM(0), TOK_PARAM(PARAM_PULSE), TOK_NUM(500)}},
         // Parpadeo del relé: periodo y % encendido, se aplican con "R1 blink ON"
@@ -203,8 +214,7 @@ const MenuItem menu_table[] PROGMEM =
         {28, 22, MENU_ITEM_BACK, label_back},
 
         // Sensores (config/sensors.h): valores en vivo, solo lectura
-        {29, 255, MENU_ITEM_SUBMENU, label_sensors},
-        {30, 29, MENU_ITEM_VALUE, label_limit1, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
+                {30, 29, MENU_ITEM_VALUE, label_limit1, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {31, 29, MENU_ITEM_VALUE, label_count1, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(0), TOK_PARAM(PARAM_COUNTER), TOK_NUM(0)}},
         {32, 29, MENU_ITEM_VALUE, label_sens2, NO_UNIT, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(1), TOK_PARAM(PARAM_STATE), TOK_NUM(0)}},
         {33, 29, MENU_ITEM_VALUE, label_pot1, unit_percent, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SENSOR), TOK_NUM(2), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
@@ -213,8 +223,7 @@ const MenuItem menu_table[] PROGMEM =
         {36, 29, MENU_ITEM_BACK, label_back},
 
         // Recetas: se editan por consola; aquí solo se arrancan y se paran
-        {50, 255, MENU_ITEM_SUBMENU, label_recipes},
-        {51, 50, MENU_ITEM_COMMAND, label_recipe0, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(0)}},
+                {51, 50, MENU_ITEM_COMMAND, label_recipe0, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(0)}},
         {52, 50, MENU_ITEM_COMMAND, label_recipe1, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(1)}},
         {53, 50, MENU_ITEM_COMMAND, label_recipe2, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(2)}},
         {54, 50, MENU_ITEM_COMMAND, label_recipe3, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_RECIPE), TOK_NUM(3)}},
@@ -222,8 +231,7 @@ const MenuItem menu_table[] PROGMEM =
         {56, 50, MENU_ITEM_BACK, label_back},
 
         // Contadores (no se guardan; la entrada asignada sí, con SAVE COUNTER)
-        {80, 255, MENU_ITEM_SUBMENU, label_counters},
-        {81, 80, MENU_ITEM_SUBMENU, label_counter0},
+                {81, 80, MENU_ITEM_SUBMENU, label_counter0},
         {82, 80, MENU_ITEM_SUBMENU, label_counter1},
         {83, 80, MENU_ITEM_SUBMENU, label_counter2},
         {84, 80, MENU_ITEM_SUBMENU, label_counter3},

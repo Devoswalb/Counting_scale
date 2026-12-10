@@ -42,6 +42,7 @@
 #include "modules/ui/splash.h"
 #include "modules/ui/menu_format.h"
 #include "modules/ui/dashboard.h"
+#include "modules/ui/settings_page.h"
 #include "modules/ui/scale_page.h"
 #include "modules/system/system.h"
 #include "modules/display/display_select.h"
@@ -1681,9 +1682,6 @@ static void test_recipe_run()
     recipe_loop(2);
     check(recipe_runner_cycle() == 2 && recipe_runner_step() == 2 && out0_state() == 1,
           "segundo ciclo: vuelve a empezar por el paso 1");
-    MenuView dash;
-    dashboard_render(DASH_PRODUCTION, &dash);
-    check(strcmp(dash.lines[0], "RUNNING  R0 2/5 c2/2") == 0, "dashboard: receta, paso/total y ciclo/total");
     fake_now += 100;
     reset_console_capture();
     recipe_loop(10);
@@ -2039,74 +2037,48 @@ static void test_dashboard()
     net_init();
     telnet_set_password("");
 
+    static const char *const NORMAL[] = {"Reloj", "Equipo", "E/S"};
+    static const char *const STOPPED[] = {"Rearmar", "Equipo"};
     MenuView view;
-    dashboard_render(DASH_PRODUCTION, &view);
-    check_widths(view, "producción: 4 líneas de 20 como máximo");
-    check(strcmp(view.lines[0], "IDLE") == 0, "producción: estado sin receta");
-    check(strcmp(view.lines[1], "Contador sin asignar") == 0 && view.lines[2][0] == '\0',
-          "producción: sin contador asignado");
-    check(view.lines[3][0] == '\0', "producción: sin WiFi ni telnet");
-
-    check(counter_assign(1, 1) && counter_set_value(1, 123456), "contador 1 sobre SENS2");
-    dashboard_render(DASH_PRODUCTION, &view);
-    check(strcmp(view.lines[1], "C1 SENS2     123.456") == 0, "producción: contador principal con miles");
-    check(strcmp(view.lines[2], "Ritmo        0 u/min") == 0, "producción: ritmo");
-    counter_set_running(1, false);
-    dashboard_render(DASH_PRODUCTION, &view);
-    check(strncmp(view.lines[2], "Pausa", 5) == 0, "producción: contador en pausa");
-    counter_set_running(1, true);
-
-    machine_raise_fault(FAULT_HW);
-    dashboard_render(DASH_PRODUCTION, &view);
-    check(strcmp(view.lines[0], "FAULT") == 0 && strcmp(view.lines[1], "Fallo: HW") == 0 &&
-              strcmp(view.lines[2], "Corregir + RESET") == 0,
-          "producción: FAULT con motivo y qué hacer");
-    machine_init();
-
-    dashboard_render(DASH_IO, &view);
-    check_widths(view, "E/S: 4 líneas de 20 como máximo");
-    check(strcmp(view.lines[0], "IN 0 0 0 0") == 0, "E/S: estado de las 4 entradas");
-    check(strcmp(view.lines[1], "OUT 0 0") == 0, "E/S: salidas apagadas");
-    check(strncmp(view.lines[2], "S2 ", 3) == 0 && strstr(view.lines[2], "% S3 ") && strstr(view.lines[2], "mV"),
-          "E/S: analógicas con su unidad");
-    check(view.lines[3][0] == '\0', "E/S: sin motores, cuarta línea libre");
-    output_set_duty(1, 45);
-    output_start(1);
-    output_set_state(0, 1);
-    dashboard_render(DASH_IO, &view);
-    check(strcmp(view.lines[1], "OUT 1 45%") == 0, "E/S: relé activo y PWM con su nivel");
-    output_set_state(0, 0);
-    output_stop(1);
-
-    dashboard_render(DASH_SYSTEM, &view);
-    check_widths(view, "sistema: 4 líneas de 20 como máximo");
-    check(strcmp(view.lines[0], "WiFi apagada") == 0 && view.lines[1][0] == '\0', "sistema: sin red");
-    check(strcmp(view.lines[2], "Activo 3h12m") == 0, "sistema: tiempo encendido (sin hora: reloj sin ajustar)");
-    check(strcmp(view.lines[3], "Reinicio ENCENDIDO") == 0, "sistema: motivo del último reinicio");
+    settings_page_render(NORMAL, 3, -1, &view);
+    check_widths(view, "ajustes: 4 líneas de 20 como máximo");
+    check(strncmp(view.lines[0], "AJUSTES", 7) == 0 && strchr(view.lines[0], ':') == nullptr,
+          "ajustes: título (sin hora: reloj sin ajustar)");
+    check(strcmp(view.lines[1], "WiFi apagada") == 0 && strcmp(view.lines[2], "Activo 3h12m") == 0,
+          "ajustes: sin red, tiempo encendido");
+    check(strstr(view.lines[3], "Reloj") && strstr(view.lines[3], "Equipo") && strstr(view.lines[3], "E/S"),
+          "ajustes: funciones Reloj, Equipo y E/S");
 
     net_start("Planta", "secreta123");
     fake_wifi_set_status(WIFI_DRV_CONNECTED);
     net_update();
-    dashboard_render(DASH_SYSTEM, &view);
-    check(strncmp(view.lines[0], "IP ", 3) == 0 && strcmp(view.lines[1], "Senal -61dBm Tel:off") == 0,
-          "sistema: IP, señal y telnet desactivado");
+    settings_page_render(NORMAL, 3, 1, &view);
+    check(strncmp(view.lines[1], "IP ", 3) == 0 && strcmp(view.lines[2], "Senal -61dBm Tel:off") == 0,
+          "ajustes: IP, señal y telnet desactivado");
+    check(view.hl_line == 3 && view.hl_len > 0, "ajustes: función marcada");
     telnet_set_password("secreta123");
-    dashboard_render(DASH_SYSTEM, &view);
-    check(strcmp(view.lines[1], "Senal -61dBm  Tel:no") == 0, "sistema: telnet sin sesión");
-    dashboard_render(DASH_PRODUCTION, &view);
-    check(strcmp(view.lines[3], "                  W") == 0, "producción: indicador W con WiFi");
+    settings_page_render(NORMAL, 3, -1, &view);
+    check(strcmp(view.lines[2], "Senal -61dBm  Tel:no") == 0, "ajustes: telnet sin sesión");
     net_stop();
     telnet_set_password("");
 
-    fake_now = 59UL * 1000UL;
-    dashboard_render(DASH_SYSTEM, &view);
-    check(strcmp(view.lines[2], "Activo 0m59s") == 0, "sistema: menos de una hora");
-    fake_now = (2UL * 86400UL + 5UL * 3600UL) * 1000UL;
-    dashboard_render(DASH_SYSTEM, &view);
-    check(strcmp(view.lines[2], "Activo 2d05h") == 0, "sistema: más de un día");
+    machine_raise_fault(FAULT_HW);
+    settings_page_render(STOPPED, 2, 0, &view);
+    check_widths(view, "ajustes con FAULT: 4 líneas de 20 como máximo");
+    check(strcmp(view.lines[1], "Fallo: HW") == 0 && strcmp(view.lines[2], "Corregir y rearmar") == 0 &&
+              strstr(view.lines[3], "Rearmar") != nullptr,
+          "ajustes: FAULT con motivo, qué hacer y Rearmar");
+    machine_init();
 
-    check(dashboard_next_page(DASH_SCALE, 1) == DASH_BULK && dashboard_next_page(DASH_SYSTEM, 1) == DASH_SCALE &&
-              dashboard_next_page(DASH_SCALE, -1) == DASH_SYSTEM,
+    fake_now = 59UL * 1000UL;
+    settings_page_render(NORMAL, 3, -1, &view);
+    check(strcmp(view.lines[2], "Activo 0m59s") == 0, "ajustes: menos de una hora");
+    fake_now = (2UL * 86400UL + 5UL * 3600UL) * 1000UL;
+    settings_page_render(NORMAL, 3, -1, &view);
+    check(strcmp(view.lines[2], "Activo 2d05h") == 0, "ajustes: más de un día");
+
+    check(dashboard_next_page(DASH_SCALE, 1) == DASH_BULK && dashboard_next_page(DASH_SETTINGS, 1) == DASH_SCALE &&
+              dashboard_next_page(DASH_SCALE, -1) == DASH_SETTINGS,
           "páginas: siguiente y anterior con vuelta");
 }
 

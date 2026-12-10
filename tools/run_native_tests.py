@@ -38,7 +38,7 @@ SOURCES = [
     ROOT / "src/modules/ui/menu_format.cpp",
     ROOT / "src/modules/ui/scale_page.cpp",
     ROOT / "src/modules/ui/page_format.cpp",
-    ROOT / "src/modules/ui/dashboard.cpp",
+    ROOT / "src/modules/ui/settings_page.cpp",
     ROOT / "src/modules/display/display_select.cpp",
     ROOT / "src/domains/domain_splash.cpp",
     ROOT / "src/domains/domain_factory.cpp",

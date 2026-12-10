@@ -71,6 +71,26 @@ Lo demás responde `[ERR] Blocked in <estado>: send RESET`.
 **Paro seguro**: `STOP`, FAULT y E-STOP apagan todas las salidas y abortan la
 receta en curso.
 
+**En la pantalla**, el encoder recorre cuatro páginas: **BALANZA**, **GRANEL**,
+**CONTEO** y **AJUSTES**. La pulsación larga abre el menú desde cualquiera; el
+menú raíz es Rearmar, Balanza, Granel, Conteo y Ajustes.
+
+La página **AJUSTES** muestra la hora arriba a la derecha (vacía con el reloj
+sin ajustar) y la red: `IP 192.168.1.40` y debajo la señal y el telnet
+(`Senal -62dBm  Tel:si`); sin conexión, `WiFi apagada` / `WiFi conectando` y
+el tiempo encendido (`Activo 3h12m`). Sus funciones abren los submenús de
+**Ajustes**:
+
+| Función | Submenú |
+|---|---|
+| **Reloj** | Year, Month, Day, Hour, Minute, Second |
+| **Equipo** | Parar todo (`STOP`) y Rearmar (`RESET`) |
+| **E/S** | Salidas, Sensores, Recetas y Contadores (diagnóstico) |
+
+Con **FAULT o E-STOP** la pantalla salta a AJUSTES: el motivo (`Fallo: HW` /
+`Parada emergencia`), qué hacer, y las funciones **Rearmar** (ya marcada: un
+pulso envía `RESET`) y **Equipo**.
+
 ---
 
 ## 3. Comandos generales
@@ -568,8 +588,8 @@ No se admiten como paso: los comandos generales (`START`, `STOP`, `RESET`,
 | `GET RECIPE n STATE` | 1 si está en marcha |
 | `GET RECIPE n STEP` | Paso en curso (1..n; 0 si no está en marcha) |
 
-También desde el menú de la pantalla: **Recipes → Start recipe 0..3** y
-**Stop all**. Las recetas se editan solo por consola.
+También desde el menú de la pantalla: **Ajustes → E/S → Recetas → Start
+recipe 0..3** y **Parar todo**. Las recetas se editan solo por consola.
 
 Cómo avanza:
 1. Ejecuta un paso por vuelta del programa principal.

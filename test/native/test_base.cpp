@@ -1179,6 +1179,18 @@ static void test_scale_page()
     menu_format_actions(line, sizeof(line), 20, labels, 2, 0, &col, &len);
     check(strcmp(line, "  [Tara]   Ajustes") == 0 && col == 2 && len == 6, "funciones: primera elegida");
 
+    // Tres funciones no caben en huecos de 6: se reparten por su ancho y la
+    // marca usa los espacios de alrededor (las etiquetas no se mueven).
+    const char *const three[] = {"Listo", "Cambiar", "Fin"};
+    menu_format_actions(line, sizeof(line), 20, three, 3, -1, &col, &len);
+    check(strcmp(line, " Listo  Cambiar Fin") == 0 && len == 0, "tres funciones: repartidas por su ancho");
+    menu_format_actions(line, sizeof(line), 20, three, 3, 0, &col, &len);
+    check(strcmp(line, "[Listo] Cambiar Fin") == 0 && col == 0 && len == 7, "tres funciones: primera elegida");
+    menu_format_actions(line, sizeof(line), 20, three, 3, 1, &col, &len);
+    check(strcmp(line, " Listo [Cambiar]Fin") == 0 && col == 7 && len == 9, "tres funciones: la del medio");
+    menu_format_actions(line, sizeof(line), 20, three, 3, 2, &col, &len);
+    check(strcmp(line, " Listo  Cambiar[Fin]") == 0 && col == 15 && len == 5, "tres funciones: la última");
+
     ScalePageData data = {};
     data.status = SCALE_PAGE_READING;
     data.net_mg = 1234567;

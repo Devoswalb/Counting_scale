@@ -75,17 +75,26 @@ void menu_format_actions(char *out, size_t size, size_t width, const char *const
     memset(line, ' ', width);
     line[width] = '\0';
 
-    if (count > 0 && labels)
+    // Huecos iguales si cada etiqueta, con corchetes, cabe en el suyo.
+    const size_t slot = count > 0 ? width / count : 0;
+    bool slots_fit = count > 0 && labels;
+    size_t total = 0; // suma de las etiquetas sin corchetes
+    for (unsigned i = 0; labels && i < count; i++)
     {
-        const size_t slot = width / count;
+        const size_t len = strlen(labels[i] ? labels[i] : "");
+        total += len;
+        if (len + 2 > slot)
+            slots_fit = false;
+    }
+
+    if (slots_fit)
+    {
         for (unsigned i = 0; i < count; i++)
         {
             char text[24];
             const bool marked = static_cast<int>(i) == selected;
             snprintf(text, sizeof(text), marked ? "[%s]" : "%s", labels[i] ? labels[i] : "");
-            size_t len = strlen(text);
-            if (len > slot)
-                len = slot;
+            const size_t len = strlen(text);
             const size_t col = i * slot + (slot - len) / 2;
             memcpy(line + col, text, len);
             if (marked && hl_col && hl_len)
@@ -93,6 +102,42 @@ void menu_format_actions(char *out, size_t size, size_t width, const char *const
                 *hl_col = static_cast<unsigned>(col);
                 *hl_len = static_cast<unsigned>(len);
             }
+        }
+    }
+    else if (count > 0 && labels && total + count + 1 <= width)
+    {
+        // No caben en huecos iguales: repartir el espacio libre entre los
+        // count + 1 huecos (al menos 1 cada uno, para los corchetes); lo que
+        // sobra, primero a los huecos entre etiquetas. La marca ocupa los
+        // espacios de alrededor, así las etiquetas no se mueven al elegir.
+        const size_t gaps = count + 1;
+        const size_t base = (width - total) / gaps;
+        size_t extra = (width - total) % gaps;
+        size_t col = base;
+        for (unsigned i = 0; i < count; i++)
+        {
+            if (i > 0)
+            {
+                col += base;
+                if (extra > 0)
+                {
+                    col++;
+                    extra--;
+                }
+            }
+            const size_t len = strlen(labels[i]);
+            memcpy(line + col, labels[i], len);
+            if (static_cast<int>(i) == selected)
+            {
+                line[col - 1] = '[';
+                line[col + len] = ']';
+                if (hl_col && hl_len)
+                {
+                    *hl_col = static_cast<unsigned>(col - 1);
+                    *hl_len = static_cast<unsigned>(len + 2);
+                }
+            }
+            col += len;
         }
     }
 

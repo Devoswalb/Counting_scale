@@ -46,7 +46,9 @@ static DashboardPage page = DASH_SCALE;
 static int8_t action_sel = -1;
 
 // Editando el número grande de una página (Granel: piezas de la muestra).
+// value_original: el valor al empezar, para restaurarlo si se cancela.
 static bool value_edit = false;
+static uint16_t value_original = 0;
 static AccelTracker value_acc = {0, 0, 0, 500};
 
 // Etapa del granel vista en el último refresco: al cambiar, salta a su página.
@@ -166,7 +168,21 @@ static void action_scale_settings(void) { open_settings(MENU_ID_SCALE); }
 static void action_bulk_start(void) { run_command(EVT_START, DOMAIN_BULK, 0); }
 static void action_bulk_stop(void) { run_command(EVT_STOP, DOMAIN_BULK, 0); }
 static void action_bulk_tare(void) { run_command(EVT_SET, DOMAIN_BULK, 0, PARAM_TARE, 1); }
-static void action_bulk_edit(void) { value_edit = true; }
+static void action_bulk_change(void)
+{
+    value_original = bulk_entry();
+    value_edit = true;
+}
+
+// Toma la muestra con las piezas que se ven; si no se puede, lo avisa.
+static void action_bulk_take(void)
+{
+    const BulkTake r = bulk_take_sample(bulk_entry());
+    if (r == BulkTake::NOT_STABLE)
+        show_notice("Lectura inestable", "Espere y pulse");
+    else if (r == BulkTake::TOO_LIGHT)
+        show_notice("Pieza muy liviana", "Ponga mas piezas");
+}
 static void action_bulk_settings(void) { open_settings(MENU_ID_BULK); }
 
 static const PageAction SCALE_ACTIONS[] = {
@@ -177,7 +193,11 @@ static const PageAction SCALE_ACTIONS[] = {
 // Granel: las funciones dependen de la etapa.
 static const PageAction BULK_IDLE_ACTIONS[] = {{"Iniciar", action_bulk_start}, {"Ajustes", action_bulk_settings}};
 static const PageAction BULK_ZERO_ACTIONS[] = {{"Tarar", action_bulk_tare}, {"Terminar", action_bulk_stop}};
-static const PageAction BULK_SAMPLE_ACTIONS[] = {{"Editar", action_bulk_edit}, {"Terminar", action_bulk_stop}};
+// Muestra: Listo la toma con el número que se ve; Cambiar lo edita.
+static const PageAction BULK_SAMPLE_ACTIONS[] = {
+    {"Listo", action_bulk_take}, {"Cambiar", action_bulk_change}, {"Fin", action_bulk_stop}};
+#define BULK_SAMPLE_TAKE 0   // índice de Listo
+#define BULK_SAMPLE_CHANGE 1 // índice de Cambiar
 static const PageAction BULK_COUNT_ACTIONS[] = {{"Terminar", action_bulk_stop}, {"Ajustes", action_bulk_settings}};
 #define MAX_PAGE_ACTIONS 4
 #define ACTIONS(list) (*actions = (list), static_cast<uint8_t>(sizeof(list) / sizeof((list)[0])))
@@ -260,13 +280,13 @@ static void bulk_page_render(MenuView *view)
 
     const char *labels[MAX_PAGE_ACTIONS];
     const uint8_t count = page_action_labels(DASH_BULK, labels);
-    // Editando, la función Editar sigue marcada.
-    bulk_page_format(bulk_counter(), data, labels, count, value_edit ? 0 : action_sel, view);
+    // Editando, la función Cambiar sigue marcada.
+    bulk_page_format(bulk_counter(), data, labels, count, value_edit ? BULK_SAMPLE_CHANGE : action_sel, view);
 }
 
 // Teclas mientras se edita el número de la página (Granel: piezas de la
-// muestra). Girar cambia el valor; pulsar toma la muestra; la pulsación larga
-// cancela.
+// muestra). Girar cambia el valor; pulsar lo confirma y deja marcada Listo
+// (otro pulso toma la muestra); la pulsación larga cancela y restaura.
 static void value_edit_key(int32_t key)
 {
     if (key == KEY_DOWN || key == KEY_UP)
@@ -276,16 +296,12 @@ static void value_edit_key(int32_t key)
     }
     else if (key == KEY_OK || key == KEY_RIGHT)
     {
-        const BulkTake r = bulk_take_sample(bulk_entry());
-        if (r == BulkTake::NOT_STABLE)
-            show_notice("Lectura inestable", "Espere y pulse");
-        else if (r == BulkTake::TOO_LIGHT)
-            show_notice("Pieza muy liviana", "Ponga mas piezas");
-        else
-            value_edit = false; // tomada (o ya no se espera la muestra)
+        value_edit = false;
+        action_sel = BULK_SAMPLE_TAKE;
     }
     else if (key == KEY_LONG || key == KEY_LEFT)
     {
+        bulk_set_entry(value_original);
         value_edit = false;
     }
 }

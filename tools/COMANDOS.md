@@ -331,10 +331,12 @@ elegir, pulsar para activar). Al cambiar de etapa el dashboard salta a ella.
    la página muestra las piezas de la muestra y, si hay, el objetivo.
 2. Bandeja vacía (el peso en grande debe quedar en cero) y **Tarar**
    (`SET BULK 0 TARE 1`).
-3. Poner las piezas de la muestra (30 de fábrica) y **Editar**: el número se
-   pone en negativo, girar hasta las piezas puestas y pulsar para tomar la
-   muestra (`SET BULK 0 PIECES 30`). Hace falta una lectura estable. La
-   pulsación larga cancela la edición.
+3. Poner las piezas de la muestra (30 de fábrica) y **Listo** toma la
+   muestra con el número que se ve (`SET BULK 0 PIECES 30`). Si se pusieron
+   otras, **Cambiar**: el número se pone en negativo, girar hasta las piezas
+   puestas y pulsar para confirmarlo; queda marcada **Listo** y otro pulso
+   toma la muestra. La pulsación larga cancela y deja el número anterior.
+   Hace falta una lectura estable. **Fin** termina el granel.
 4. **Ampliar la muestra** (opcional): añadir piezas poco a poco, sin pasar de
    lo que indica `Hasta N pz`. Cada lectura cuya cantidad es segura al
    99 % pasa a ser la nueva muestra (un pitido corto) y el error de la pieza

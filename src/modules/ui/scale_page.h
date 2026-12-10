@@ -8,7 +8,7 @@
 // las funciones en pantalla en la última línea.
 //
 //   BALANZA     ESTABLE      línea 0: título y estado de la lectura
-//   2000.000 g               número grande (OLED) / línea 2 (LCD)
+//   2000.000 g               número grande (OLED) / línea 1 (LCD)
 //    Tara     Ajustes        línea 3: funciones; la elegida va entre corchetes
 //
 // Solo compone la vista a partir de los datos: quien la llama lee la balanza.

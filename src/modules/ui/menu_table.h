@@ -20,6 +20,7 @@ typedef struct
 
 // Submenús que se abren desde las funciones en pantalla del dashboard.
 #define MENU_ID_SCALE 150 // Balanza: peso, tara, calibración, ADC
+#define MENU_ID_BULK 170  // Granel: muestra, objetivo, CV, ruido
 
 extern const MenuItem menu_table[];
 extern const uint8_t menu_table_size;

@@ -85,7 +85,8 @@ WEIGH_SOURCES = [
     ROOT / "src/lib/weigh_core/packer.cpp",
     ROOT / "src/lib/weigh_core/bulk.cpp",
     ROOT / "src/modules/ui/packing_screen.cpp",
-    ROOT / "src/modules/ui/bulk_screen.cpp",
+    ROOT / "src/modules/ui/bulk_page.cpp",
+    ROOT / "src/modules/ui/menu_format.cpp",
     ROOT / "src/drivers/hx711/hx711_protocol.cpp",
     ROOT / "src/modules/ui/sampling_screen.cpp",
 ]

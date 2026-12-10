@@ -165,7 +165,7 @@ const MenuItem menu_table[] PROGMEM =
         {169, 160, MENU_ITEM_BACK, label_back},
 
         // Conteo a granel (domains/domain_bulk.h): ids 170..180
-        {170, 255, MENU_ITEM_SUBMENU, label_bulk},
+        {MENU_ID_BULK, 255, MENU_ITEM_SUBMENU, label_bulk},
         {171, 170, MENU_ITEM_COMMAND, label_bulk_start, NO_UNIT, {TOK_CMD(EVT_START), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},
         {172, 170, MENU_ITEM_COMMAND, label_tray_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
         {173, 170, MENU_ITEM_COMMAND, label_bulk_stop, NO_UNIT, {TOK_CMD(EVT_STOP), TOK_DOMAIN(DOMAIN_BULK), TOK_NUM(0)}},

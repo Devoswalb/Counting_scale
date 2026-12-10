@@ -10,7 +10,7 @@
 #include "lib/weigh_core/calibration.h"
 #include "lib/weigh_core/count_model.h"
 #include "lib/weigh_core/packer.h"
-#include "modules/ui/bulk_screen.h"
+#include "modules/ui/bulk_page.h"
 #include "modules/ui/packing_screen.h"
 #include <vector>
 #include "lib/weigh_core/sample_stats.h"
@@ -880,50 +880,83 @@ static void test_bulk()
     check(d.on_stable(6.2f) == BulkEvent::ESTIMATE && d.sample_pieces() == 30, "31 piezas no amplían");
 }
 
-static void test_bulk_screen()
+// Líneas de la vista dentro de las 20 columnas.
+static bool view_fits(const MenuView &v)
 {
-    char l[SAMPLING_SCREEN_LINES][SAMPLING_SCREEN_WIDTH + 1];
+    for (int i = 0; i < MENU_MAX_VISIBLE; i++)
+        if (strlen(v.lines[i]) > BULK_PAGE_WIDTH)
+            return false;
+    return true;
+}
+
+static void test_bulk_page()
+{
+    const char *const labels[] = {"Iniciar", "Ajustes"};
+    MenuView v;
+    BulkPageData data = {};
+    data.entry = 30;
     BulkConfig c = uniform_labels();
     BulkCounter b;
     b.set_config(c);
-    bulk_screen_format(b, 30, l);
-    check(strcmp(l[0], "Granel") == 0 && strcmp(l[1], "Detenido") == 0, "granel: pantalla parada");
+
+    bulk_page_format(b, data, labels, 2, -1, &v);
+    check(strcmp(v.lines[0], "GRANEL    Muestra 30") == 0 && strcmp(v.big, "----") == 0 &&
+              strcmp(v.big_unit, "pz") == 0 && v.lines[2][0] == '\0',
+          "granel detenido: muestra, sin número y sin objetivo");
+    data.target = 5000;
+    bulk_page_format(b, data, labels, 2, -1, &v);
+    check(strcmp(v.lines[2], "Objetivo 5000") == 0, "granel detenido: objetivo activo a la vista");
+    data.target = 0;
+
     b.start();
-    bulk_screen_format(b, 30, l);
-    check(strcmp(l[1], "Vacie la bandeja") == 0 && strcmp(l[2], "Pulsar: tarar") == 0, "granel: tarar");
+    data.net_mg = 12;
+    bulk_page_format(b, data, labels, 2, 0, &v);
+    check(strcmp(v.lines[0], "GRANEL Vacie bandeja") == 0 && strcmp(v.big, "0.012") == 0 &&
+              strcmp(v.big_unit, "g") == 0 && v.hl_len > 0,
+          "granel tarar: peso en g para ver el cero");
+
     b.tared();
-    bulk_screen_format(b, 30, l);
-    check(strcmp(l[1], "Ponga 30 piezas") == 0 && strcmp(l[3], "Pulsar: tomar") == 0, "granel: muestra");
+    data.editing = true;
+    bulk_page_format(b, data, labels, 2, 0, &v);
+    check(strcmp(v.big, "30") == 0 && v.big_hl == 1 && strcmp(v.lines[1], "             [30] pz") == 0,
+          "granel muestra: piezas en negativo al editar (corchetes en la LCD)");
+    data.editing = false;
+
     b.set_sample(30, 6.0);
-    bulk_screen_format(b, 30, l);
-    check(strcmp(l[0], "Muestra 30 pz") == 0 && strcmp(l[1], "30 pz 100.0%") == 0 && strcmp(l[2], "6.00 g") == 0 &&
-              strncmp(l[3], "Anada hasta ", 12) == 0,
-          "granel: muestra tomada");
+    bulk_page_format(b, data, labels, 2, -1, &v);
+    check(strcmp(v.lines[0], "GRANEL EXACTO 100.0%") == 0 &&
+              strcmp(v.big, "30") == 0 && strstr(v.lines[2], "Hasta ") != nullptr && strncmp(v.lines[2], "+-", 2) != 0,
+          "granel contando exacto: sin ~, probabilidad arriba y pista de la muestra");
+
     b.on_stable(1000.0f);
-    bulk_screen_format(b, 30, l);
-    check(strncmp(l[1], "~5000 +-", 8) == 0 && fits(l), "granel: montón con margen");
+    bulk_page_format(b, data, labels, 2, -1, &v);
+    check(strncmp(v.big, "~5000", 5) == 0 && strstr(v.lines[0], "ESTIMADO") != nullptr &&
+              strncmp(v.lines[2], "+-", 2) == 0 && view_fits(v),
+          "granel estimación: ~, ESTIMADO y margen en el detalle");
     b.on_stable(0.0f);
-    bulk_screen_format(b, 30, l);
-    check(strcmp(l[1], "Bandeja vacia") == 0, "granel: bandeja vacía");
+    bulk_page_format(b, data, labels, 2, -1, &v);
+    check(strcmp(v.big, "0") == 0, "granel: bandeja vacía es 0 pz");
 
     c.target = 5000;
     b.set_config(c);
+    data.target = 5000;
     b.on_stable(980.0f);
-    bulk_screen_format(b, 30, l);
-    check(strcmp(l[2], "Faltan 100 de 5000") == 0, "granel: faltan");
+    bulk_page_format(b, data, labels, 2, -1, &v);
+    check(strstr(v.lines[2], "Faltan 100") != nullptr && view_fits(v), "granel objetivo: faltan");
     b.on_stable(1000.0f);
-    bulk_screen_format(b, 30, l);
-    check(strncmp(l[2], "Asegurar: +", 11) == 0, "granel: asegurar el objetivo");
+    bulk_page_format(b, data, labels, 2, -1, &v);
+    check(strstr(v.lines[2], "Asegurar +") != nullptr && view_fits(v), "granel objetivo: asegurar");
     b.on_stable(1100.0f);
-    bulk_screen_format(b, 30, l);
-    check(strncmp(l[2], "OBJETIVO OK +", 13) == 0 && fits(l), "granel: objetivo alcanzado");
+    bulk_page_format(b, data, labels, 2, -1, &v);
+    check(strstr(v.lines[2], "OBJETIVO OK") != nullptr && view_fits(v), "granel objetivo: alcanzado");
 
     BulkCounter d;
     d.start();
     d.tared();
     d.set_sample(30, 6.0);
-    bulk_screen_format(d, 30, l);
-    check(strcmp(l[3], "Pieza 0.2000 g") == 0, "granel: sin ampliación se ve la pieza");
+    data.target = 0;
+    bulk_page_format(d, data, labels, 2, -1, &v);
+    check(strstr(v.lines[2], "Pieza 0.2000 g") != nullptr, "granel: sin ampliación se ve la pieza");
 }
 
 int main(int, char **)
@@ -946,7 +979,7 @@ int main(int, char **)
     test_packer();
     test_packing_screen();
     test_bulk();
-    test_bulk_screen();
+    test_bulk_page();
     printf("%u comprobaciones, %u fallos (weigh)\n", checks, failures);
     return failures || checks == 0 ? 1 : 0;
 }

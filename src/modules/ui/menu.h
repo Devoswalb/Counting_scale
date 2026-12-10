@@ -15,12 +15,14 @@ typedef struct
     uint8_t cursor;
     uint8_t show_cursor;
 
-    // Vista de pesaje: si `big` no está vacío, la OLED dibuja ese número con
-    // la letra más grande que quepa entre la línea 0 y la 3, con `big_unit` a
-    // su derecha, y no muestra las líneas 1 y 2 (la LCD sí: llevan el mismo
-    // valor en texto normal).
+    // Vista de número grande: si `big` no está vacío, la OLED dibuja ese
+    // número con la letra más grande que quepa entre la línea 0 y la 3 (o la
+    // 2, si la línea 2 tiene texto: línea de detalle), con `big_unit` a su
+    // derecha. La OLED no muestra la línea 1; la LCD sí: lleva el mismo número
+    // en texto normal. big_hl: número en negativo (se está editando).
     char big[12];
     char big_unit[4];
+    uint8_t big_hl;
 
     // Tramo resaltado: columnas hl_col .. hl_col + hl_len - 1 de la línea
     // hl_line, en negativo en la OLED (la LCD muestra el texto tal cual, que

@@ -1187,7 +1187,8 @@ static void test_scale_page()
     scale_page_format(data, labels, 2, 0, &view);
     check(strcmp(view.lines[0], "BALANZA      ESTABLE") == 0, "balanza: título y estado");
     check(strcmp(view.big, "1234.567") == 0 && strcmp(view.big_unit, "g") == 0, "balanza: número grande y unidad");
-    check(strcmp(view.lines[2], "          1234.567 g") == 0, "balanza: el peso en texto para la LCD");
+    check(strcmp(view.lines[1], "          1234.567 g") == 0 && view.lines[2][0] == '\0',
+          "balanza: el peso en texto para la LCD, sin línea de detalle");
     check(view.hl_line == 3 && view.hl_col == 2 && view.hl_len == 6, "balanza: función elegida resaltada");
 
     data.status = SCALE_PAGE_DETECTING;
@@ -2092,7 +2093,7 @@ static void test_dashboard()
     dashboard_render(DASH_SYSTEM, &view);
     check(strcmp(view.lines[2], "Activo 2d05h") == 0, "sistema: más de un día");
 
-    check(dashboard_next_page(DASH_SCALE, 1) == DASH_PRODUCTION && dashboard_next_page(DASH_SYSTEM, 1) == DASH_SCALE &&
+    check(dashboard_next_page(DASH_SCALE, 1) == DASH_BULK && dashboard_next_page(DASH_SYSTEM, 1) == DASH_SCALE &&
               dashboard_next_page(DASH_SCALE, -1) == DASH_SYSTEM,
           "páginas: siguiente y anterior con vuelta");
 }

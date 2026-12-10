@@ -12,6 +12,10 @@
 // `unit` puede ser nullptr o "".
 void menu_format_value_line(char *out, size_t size, const char *label, long value, const char *unit);
 
+// `left` a la izquierda y `right` pegado al margen derecho de `width`
+// columnas (sin pasar de `size` - 1 caracteres).
+void menu_format_left_right(char *out, size_t size, size_t width, const char *left, const char *right);
+
 // Peso en miligramos como gramos con tres decimales: 2000000 -> "2000.000",
 // -5 -> "-0.005".
 void menu_format_grams(char *out, size_t size, long mg);

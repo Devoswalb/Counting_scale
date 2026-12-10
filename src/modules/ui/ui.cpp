@@ -13,12 +13,14 @@
 #include "core/model/token_types.h"
 #include "drivers/buzzer/buzzer.h"
 #include "input/command/parser.h"
+#include "lib/interface_hmi/accel_input.h"
 #include "modules/bulk/bulk_mode.h"
 #include "modules/display/display.h"
 #include "modules/packing/packing.h"
+#include "modules/persistence/persistence.h"
 #include "modules/sampling/sampling.h"
 #include "modules/scale/scale.h"
-#include "bulk_screen.h"
+#include "bulk_page.h"
 #include "packing_screen.h"
 #include "sampling_screen.h"
 
@@ -27,6 +29,8 @@
 #define UI_REFRESH_MS 500      // refresco periódico (valores que cambian solos)
 #define UI_NOTICE_MS 2000      // aviso de comando bloqueado o rechazado
 #define UI_ACTION_MS 10000     // deja de elegir función tras 10 s sin tocar
+#define UI_VALUE_EDIT_MS 30000 // deja de editar un valor tras 30 s sin tocar
+#define UI_VALUE_STEP_MAX 10   // paso máximo al girar rápido editando un valor
 
 typedef enum
 {
@@ -40,6 +44,13 @@ static DashboardPage page = DASH_SCALE;
 
 // Función en pantalla elegida con el encoder (-1: no se está eligiendo).
 static int8_t action_sel = -1;
+
+// Editando el número grande de una página (Granel: piezas de la muestra).
+static bool value_edit = false;
+static AccelTracker value_acc = {0, 0, 0, 500};
+
+// Etapa del granel vista en el último refresco: al cambiar, salta a su página.
+static weigh::BulkState bulk_seen_state = weigh::BulkState::IDLE;
 static bool dirty = true;
 static uint32_t last_activity = 0;
 static uint32_t last_render = 0;
@@ -119,46 +130,92 @@ typedef struct
 } PageAction;
 
 // Las funciones pasan por el núcleo como un comando más (el estado de la
-// máquina las puede bloquear y el resultado se avisa en pantalla).
-static void action_tare(void)
+// máquina las puede bloquear y el resultado se avisa en pantalla):
+// "<cmd> <dominio> <id>" o, con parámetro, "<cmd> <dominio> <id> <param> <valor>".
+static void run_command(EventType cmd, DomainType domain, int32_t id, ParamType param = PARAM_UNKNOW,
+                        int32_t value = 0)
 {
     Token tokens[5] = {};
     tokens[0].type = TOKEN_CMD;
-    tokens[0].cmd = EVT_SET;
+    tokens[0].cmd = cmd;
     tokens[1].type = TOKEN_DOMAIN;
-    tokens[1].domain = DOMAIN_SCALE;
+    tokens[1].domain = domain;
     tokens[2].type = TOKEN_NUMBER;
-    tokens[2].number = 0;
-    tokens[3].type = TOKEN_PARAM;
-    tokens[3].param = PARAM_TARE;
-    tokens[4].type = TOKEN_NUMBER;
-    tokens[4].number = 1;
-    parser_process_tokens(tokens, 5, EVT_SRC_UI);
+    tokens[2].number = id;
+    int count = 3;
+    if (param != PARAM_UNKNOW)
+    {
+        tokens[3].type = TOKEN_PARAM;
+        tokens[3].param = param;
+        tokens[4].type = TOKEN_NUMBER;
+        tokens[4].number = value;
+        count = 5;
+    }
+    parser_process_tokens(tokens, count, EVT_SRC_UI);
 }
 
-static void action_scale_settings(void)
+static void open_settings(uint8_t submenu_id)
 {
-    menu_open(MENU_ID_SCALE);
+    menu_open(submenu_id);
     mode = UI_MENU;
 }
+
+static void action_tare(void) { run_command(EVT_SET, DOMAIN_SCALE, 0, PARAM_TARE, 1); }
+static void action_scale_settings(void) { open_settings(MENU_ID_SCALE); }
+
+static void action_bulk_start(void) { run_command(EVT_START, DOMAIN_BULK, 0); }
+static void action_bulk_stop(void) { run_command(EVT_STOP, DOMAIN_BULK, 0); }
+static void action_bulk_tare(void) { run_command(EVT_SET, DOMAIN_BULK, 0, PARAM_TARE, 1); }
+static void action_bulk_edit(void) { value_edit = true; }
+static void action_bulk_settings(void) { open_settings(MENU_ID_BULK); }
 
 static const PageAction SCALE_ACTIONS[] = {
     {"Tara", action_tare},
     {"Ajustes", action_scale_settings},
 };
+
+// Granel: las funciones dependen de la etapa.
+static const PageAction BULK_IDLE_ACTIONS[] = {{"Iniciar", action_bulk_start}, {"Ajustes", action_bulk_settings}};
+static const PageAction BULK_ZERO_ACTIONS[] = {{"Tarar", action_bulk_tare}, {"Terminar", action_bulk_stop}};
+static const PageAction BULK_SAMPLE_ACTIONS[] = {{"Editar", action_bulk_edit}, {"Terminar", action_bulk_stop}};
+static const PageAction BULK_COUNT_ACTIONS[] = {{"Terminar", action_bulk_stop}, {"Ajustes", action_bulk_settings}};
 #define MAX_PAGE_ACTIONS 4
+#define ACTIONS(list) (*actions = (list), static_cast<uint8_t>(sizeof(list) / sizeof((list)[0])))
 
 static uint8_t page_actions(DashboardPage p, const PageAction **actions)
 {
     switch (p)
     {
     case DASH_SCALE:
-        *actions = SCALE_ACTIONS;
-        return sizeof(SCALE_ACTIONS) / sizeof(SCALE_ACTIONS[0]);
+        return ACTIONS(SCALE_ACTIONS);
+    case DASH_BULK:
+        switch (bulk_counter().state())
+        {
+        case weigh::BulkState::WAIT_ZERO:
+            return ACTIONS(BULK_ZERO_ACTIONS);
+        case weigh::BulkState::WAIT_SAMPLE:
+            return ACTIONS(BULK_SAMPLE_ACTIONS);
+        case weigh::BulkState::COUNTING:
+            return ACTIONS(BULK_COUNT_ACTIONS);
+        default:
+            return ACTIONS(BULK_IDLE_ACTIONS);
+        }
     default:
         *actions = nullptr;
         return 0;
     }
+}
+
+// Etiquetas de las funciones de la página, para darles formato.
+static uint8_t page_action_labels(DashboardPage p, const char *labels[MAX_PAGE_ACTIONS])
+{
+    const PageAction *actions = nullptr;
+    uint8_t count = page_actions(p, &actions);
+    if (count > MAX_PAGE_ACTIONS)
+        count = MAX_PAGE_ACTIONS;
+    for (uint8_t i = 0; i < count; i++)
+        labels[i] = actions[i].label;
+    return count;
 }
 
 static void scale_page_render(MenuView *view)
@@ -187,23 +244,67 @@ static void scale_page_render(MenuView *view)
     data.simulated = scale_is_simulated();
     data.over = grams > SCALE_CAPACITY_G;
 
-    const PageAction *actions = nullptr;
-    uint8_t count = page_actions(DASH_SCALE, &actions);
-    if (count > MAX_PAGE_ACTIONS)
-        count = MAX_PAGE_ACTIONS;
     const char *labels[MAX_PAGE_ACTIONS];
-    for (uint8_t i = 0; i < count; i++)
-        labels[i] = actions[i].label;
+    const uint8_t count = page_action_labels(DASH_SCALE, labels);
     scale_page_format(data, labels, count, action_sel, view);
+}
+
+static void bulk_page_render(MenuView *view)
+{
+    BulkPageData data = {};
+    const float grams = scale_is_stable() ? scale_stable_g() : scale_net_g();
+    data.net_mg = lroundf(grams * 1000.0f);
+    data.entry = bulk_entry();
+    data.editing = value_edit;
+    data.target = machine_config_get()->bulk.target;
+
+    const char *labels[MAX_PAGE_ACTIONS];
+    const uint8_t count = page_action_labels(DASH_BULK, labels);
+    // Editando, la función Editar sigue marcada.
+    bulk_page_format(bulk_counter(), data, labels, count, value_edit ? 0 : action_sel, view);
+}
+
+// Teclas mientras se edita el número de la página (Granel: piezas de la
+// muestra). Girar cambia el valor; pulsar toma la muestra; la pulsación larga
+// cancela.
+static void value_edit_key(int32_t key)
+{
+    if (key == KEY_DOWN || key == KEY_UP)
+    {
+        const int step = accel_update(&value_acc, static_cast<uint8_t>(key), 1, UI_VALUE_STEP_MAX);
+        bulk_entry_step(key == KEY_DOWN ? step : -step);
+    }
+    else if (key == KEY_OK || key == KEY_RIGHT)
+    {
+        const BulkTake r = bulk_take_sample(bulk_entry());
+        if (r == BulkTake::NOT_STABLE)
+            show_notice("Lectura inestable", "Espere y pulse");
+        else if (r == BulkTake::TOO_LIGHT)
+            show_notice("Pieza muy liviana", "Ponga mas piezas");
+        else
+            value_edit = false; // tomada (o ya no se espera la muestra)
+    }
+    else if (key == KEY_LONG || key == KEY_LEFT)
+    {
+        value_edit = false;
+    }
 }
 
 // Teclas sobre una página con funciones. Devuelve true si la tecla se consumió.
 static bool page_action_key(int32_t key)
 {
+    if (value_edit)
+    {
+        value_edit_key(key);
+        return true;
+    }
+
     const PageAction *actions = nullptr;
     const uint8_t count = page_actions(page, &actions);
     if (count == 0)
         return false;
+    if (action_sel >= count)
+        action_sel = -1; // las funciones cambiaron (otra etapa)
 
     if (action_sel >= 0)
     {
@@ -239,6 +340,7 @@ static void on_state_change(MachineState previous, MachineState current)
     splash_finish();
     notice_active = false;
     action_sel = -1;
+    value_edit = false;
     wake();
     mode = UI_DASHBOARD; // mostrar el nuevo estado de inmediato
     if (current == MS_FAULT || current == MS_ESTOP)
@@ -306,49 +408,12 @@ static bool packing_key(int32_t key)
     return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
 }
 
-static void bulk_render(MenuView *view)
-{
-    memset(view, 0, sizeof(*view));
-    view->count = MENU_MAX_VISIBLE;
-    bulk_screen_format(bulk_counter(), bulk_entry(), view->lines);
-}
-
-// Teclas sobre la pantalla del granel: pulsar tara al empezar y toma la
-// muestra (girar cambia sus piezas); contando, pulsar abre el menú.
-static bool bulk_key(int32_t key)
-{
-    const weigh::BulkState st = bulk_counter().state();
-    if (st == weigh::BulkState::WAIT_ZERO && key == KEY_OK)
-    {
-        bulk_tare();
-        return true;
-    }
-    if (st == weigh::BulkState::WAIT_SAMPLE)
-    {
-        if (key == KEY_DOWN)
-            bulk_entry_step(+1);
-        else if (key == KEY_UP)
-            bulk_entry_step(-1);
-        else if (key == KEY_OK)
-        {
-            const BulkTake r = bulk_take_sample(bulk_entry());
-            if (r == BulkTake::NOT_STABLE)
-                show_notice("Lectura inestable", "Espere y pulse");
-            else if (r == BulkTake::TOO_LIGHT)
-                show_notice("Pieza muy liviana", "Ponga mas piezas");
-        }
-        else
-            return key == KEY_LEFT;
-        return true;
-    }
-    return key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT;
-}
-
-// Pantalla de trabajo, si hay alguna: el conteo antes que el granel y que el
-// muestreo (no conviven: empezar uno para los otros).
+// Pantalla de trabajo, si hay alguna: el conteo antes que el muestreo (no
+// conviven: empezar uno para el otro). El granel no tapa el dashboard: es su
+// página 1.
 static bool work_screen_wanted(void)
 {
-    return packing_screen_wanted() || bulk_screen_wanted() || sampling_screen_wanted();
+    return packing_screen_wanted() || sampling_screen_wanted();
 }
 
 static void ui_handle(const Event &evt)
@@ -381,11 +446,6 @@ static void ui_handle(const Event &evt)
         if (packing_screen_wanted())
         {
             if (packing_key(evt.value))
-                return;
-        }
-        else if (bulk_screen_wanted())
-        {
-            if (bulk_key(evt.value))
                 return;
         }
         else if (sampling_screen_wanted() && sampling_key(evt.value))
@@ -477,6 +537,31 @@ void ui_update(void)
         dirty = true;
     }
 
+    if (value_edit && (mode != UI_DASHBOARD || page != DASH_BULK ||
+                       bulk_counter().state() != weigh::BulkState::WAIT_SAMPLE ||
+                       now - last_activity > UI_VALUE_EDIT_MS))
+    {
+        value_edit = false;
+        dirty = true;
+    }
+
+    // El granel cambió de etapa (iniciado, tarado, muestra tomada, terminado):
+    // mostrar su página con las funciones de la etapa nueva.
+    const weigh::BulkState bulk_state = bulk_counter().state();
+    if (bulk_state != bulk_seen_state)
+    {
+        bulk_seen_state = bulk_state;
+        action_sel = -1;
+        if (bulk_state != weigh::BulkState::IDLE && menu_get_state() != MENU_STATE_EDIT)
+        {
+            notice_active = false;
+            mode = UI_DASHBOARD;
+            page = DASH_BULK;
+            wake();
+        }
+        dirty = true;
+    }
+
     if (notice_active && now - notice_since >= UI_NOTICE_MS)
     {
         notice_active = false;
@@ -514,12 +599,12 @@ void ui_update(void)
         splash_render(&view);
     else if (mode == UI_DASHBOARD && packing_screen_wanted())
         packing_render(&view);
-    else if (mode == UI_DASHBOARD && bulk_screen_wanted())
-        bulk_render(&view);
     else if (mode == UI_DASHBOARD && sampling_screen_wanted())
         sampling_render(&view);
     else if (mode == UI_DASHBOARD && page == DASH_SCALE)
         scale_page_render(&view);
+    else if (mode == UI_DASHBOARD && page == DASH_BULK)
+        bulk_page_render(&view);
     else if (mode == UI_DASHBOARD)
         dashboard_render(page, &view);
     else

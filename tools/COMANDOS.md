@@ -323,20 +323,34 @@ pieza: el operario pone una muestra contada a mano **toda a la vez** y después
 montones grandes. El resultado es una **estimación con margen** al 95 %
 (`~5000 +-15 pz`); solo es exacta mientras el margen es 0.
 
-1. **Iniciar granel** (`START BULK 0`). No empieza durante un muestreo.
-2. Bandeja vacía y **pulsar** para tarar (`SET BULK 0 TARE 1`).
-3. Poner las piezas de la muestra (30 de fábrica), **girar** hasta su número y
-   **pulsar** (`SET BULK 0 PIECES 30`). Hace falta una lectura estable.
+En la pantalla es la página **GRANEL** del dashboard (la segunda); sus
+funciones cambian con la etapa y se usan como en BALANZA (pulsar, girar para
+elegir, pulsar para activar). Al cambiar de etapa el dashboard salta a ella.
+
+1. **Iniciar** (`START BULK 0`). No empieza durante un muestreo. Detenida,
+   la página muestra las piezas de la muestra y, si hay, el objetivo.
+2. Bandeja vacía (el peso en grande debe quedar en cero) y **Tarar**
+   (`SET BULK 0 TARE 1`).
+3. Poner las piezas de la muestra (30 de fábrica) y **Editar**: el número se
+   pone en negativo, girar hasta las piezas puestas y pulsar para tomar la
+   muestra (`SET BULK 0 PIECES 30`). Hace falta una lectura estable. La
+   pulsación larga cancela la edición.
 4. **Ampliar la muestra** (opcional): añadir piezas poco a poco, sin pasar de
-   lo que indica `Anada hasta N pz`. Cada lectura cuya cantidad es segura al
+   lo que indica `Hasta N pz`. Cada lectura cuya cantidad es segura al
    99 % pasa a ser la nueva muestra (un pitido corto) y el error de la pieza
    baja. Si la línea muestra `Pieza x g`, la muestra ya no puede crecer: las
    piezas no son lo bastante uniformes o la balanza no da más resolución.
-5. Poner el montón: la pantalla muestra la cantidad y su margen.
+5. Poner el montón. Margen 0: conteo exacto, `480 pz` con `EXACTO 99.9%`
+   arriba. Margen mayor: estimación, `~5000 pz` con `ESTIMADO` arriba y el
+   margen (`+-15 pz`) en la línea de detalle.
+6. **Terminar** (`STOP BULK 0`) deja el resumen y vuelve a la etapa 1.
+   **Ajustes** abre el submenú **Granel** (muestra, objetivo, CV, ruido).
 
-Con `TARGET` > 0 la pantalla dice cuántas faltan (`Faltan 240 de 5000`),
-cuántas añadir para asegurarlo (`Asegurar: +12 pz`) y avisa con dos pitidos
-agudos cuando la cantidad menos el margen llega al objetivo (`OBJETIVO OK`).
+El objetivo es 0 de fábrica (sin objetivo). Con `TARGET` > 0 la línea de
+detalle dice cuántas faltan (`Faltan 240`), cuántas añadir para asegurarlo
+(`Asegurar +12`) y avisa con dos pitidos agudos cuando la cantidad menos el
+margen llega al objetivo (`OBJETIVO OK`). Se puede cambiar en cualquier
+etapa; solo se conserva tras reiniciar si se guarda (**Guardar ajustes**).
 
 El margen depende del CV de las piezas, que no se mide (las piezas no se pesan
 de una en una): `CV` es un valor supuesto y conviene que sea **conservador**.

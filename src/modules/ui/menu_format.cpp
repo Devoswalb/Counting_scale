@@ -36,6 +36,20 @@ void menu_format_value_line(char *out, size_t size, const char *label, long valu
     out[len] = '\0';
 }
 
+void menu_format_left_right(char *out, size_t size, size_t width, const char *left, const char *right)
+{
+    if (!out || size == 0)
+        return;
+    const int room = static_cast<int>(width) - static_cast<int>(strlen(left));
+    char line[64];
+    snprintf(line, sizeof(line), "%s%*s", left, room > 0 ? room : 0, right);
+    size_t len = strnlen(line, width);
+    if (len > size - 1)
+        len = size - 1;
+    memcpy(out, line, len);
+    out[len] = '\0';
+}
+
 void menu_format_grams(char *out, size_t size, long mg)
 {
     if (!out || size == 0)

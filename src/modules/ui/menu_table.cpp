@@ -179,7 +179,7 @@ const MenuItem menu_table[] PROGMEM =
 
         // Balanza (domains/domain_scale.h): ids 150..159. Calibrar: tarar en
         // vacío, poner la masa conocida y elegir sus gramos.
-        {150, 255, MENU_ITEM_SUBMENU, label_scale},
+        {MENU_ID_SCALE, 255, MENU_ITEM_SUBMENU, label_scale},
         {151, 150, MENU_ITEM_VALUE, label_weight, unit_mg, {TOK_CMD(EVT_GET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_VALUE), TOK_NUM(0)}},
         {152, 150, MENU_ITEM_COMMAND, label_tare, NO_UNIT, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_TARE), TOK_NUM(1)}},
         {153, 150, MENU_ITEM_PARAM, label_calibrate, unit_g, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_SCALE), TOK_NUM(0), TOK_PARAM(PARAM_CAL), TOK_NUM(0)}},

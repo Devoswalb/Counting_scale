@@ -192,6 +192,16 @@ si el HX711 deja de responder durante 1 s y `SATURATED` si el ADC llega a un
 extremo (célula sobrecargada o mal conectada). Con un fallo no hay lecturas
 estables; se recupera solo.
 
+**En la pantalla**, la primera página del dashboard es **BALANZA**: el peso
+neto en grande (`2000.000 g`) y el estado (`ESTABLE`, `SIM`, `SOBRECARGA`,
+`FALLO`). Con `ESTABLE` se muestra la media de la meseta y queda fija hasta
+que el peso se mueve. Abajo están sus funciones, **Tara** y **Ajustes**: pulsar entra a
+elegir, girar mueve la marca y el siguiente pulso activa la elegida
+(pulsación larga, o 10 s sin tocar, cancela). **Ajustes** abre el submenú
+**Balanza** del menú; "< Back" vuelve al dashboard. Girar fuera de la
+elección cambia de página; la pulsación larga abre el menú desde cualquier
+página.
+
 **En Wokwi** el diagrama lleva un `wokwi-hx711` con célula de 5 kg (GPIO 19 y
 18), así que el equipo lo detecta y el simulador (`ADD`) queda desactivado. El
 peso se cambia con el deslizador de la célula (clic sobre ella durante la

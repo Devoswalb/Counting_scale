@@ -29,6 +29,7 @@ static uint8_t parent;
 
 static uint8_t parent_stack[MENU_MAX_DEPTH];
 static uint8_t level;
+static bool exit_requested = false;
 
 static int32_t menu_get_current_value(const MenuItem *item);
 static void menu_run_item_command(const MenuItem *item, Token *tokens);
@@ -83,6 +84,35 @@ void menu_init(void)
     parent = 255;
 
     level = 0;
+    exit_requested = false;
+}
+
+void menu_open(uint8_t submenu_id)
+{
+    menu_init();
+    parent = submenu_id;
+}
+
+bool menu_take_exit(void)
+{
+    const bool requested = exit_requested;
+    exit_requested = false;
+    return requested;
+}
+
+// Subir un nivel; en el primero, salir del menú.
+static void menu_go_back(void)
+{
+    if (level > 0)
+    {
+        parent = parent_stack[--level];
+        cursor = 0;
+        scroll = 0;
+    }
+    else
+    {
+        exit_requested = true;
+    }
 }
 
 
@@ -209,12 +239,7 @@ void menu_input(MenuInputEvent ev)
 
         else if (item.type == MENU_ITEM_BACK)
         {
-            if (level > 0)
-            {
-                parent = parent_stack[--level];
-                cursor = 0;
-                scroll = 0;
-            }
+            menu_go_back();
         }
 
         else if (item.type == MENU_ITEM_COMMAND)
@@ -225,14 +250,11 @@ void menu_input(MenuInputEvent ev)
     break;
 
     case MENU_BACK:
+        menu_go_back();
+        break;
 
-        if (level > 0)
-        {
-            parent = parent_stack[--level];
-            cursor = 0;
-            scroll = 0;
-        }
-
+    case MENU_LONG:
+        exit_requested = true; // pulsación larga: volver al dashboard
         break;
 
     default:

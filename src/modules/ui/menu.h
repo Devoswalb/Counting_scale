@@ -14,9 +14,31 @@ typedef struct
     char lines[MENU_MAX_VISIBLE][MENU_LINE_LEN];
     uint8_t cursor;
     uint8_t show_cursor;
+
+    // Vista de pesaje: si `big` no está vacío, la OLED dibuja ese número con
+    // la letra más grande que quepa entre la línea 0 y la 3, con `big_unit` a
+    // su derecha, y no muestra las líneas 1 y 2 (la LCD sí: llevan el mismo
+    // valor en texto normal).
+    char big[12];
+    char big_unit[4];
+
+    // Tramo resaltado: columnas hl_col .. hl_col + hl_len - 1 de la línea
+    // hl_line, en negativo en la OLED (la LCD muestra el texto tal cual, que
+    // ya lleva corchetes). hl_len = 0: nada resaltado.
+    uint8_t hl_line;
+    uint8_t hl_col;
+    uint8_t hl_len;
 } MenuView;
 
-void menu_init(void);
+void menu_init(void); // menú principal, primer elemento
+
+// Abre el menú directamente en un submenú (p. ej. los ajustes de una página
+// del dashboard). Volver desde ahí sale del menú en lugar de subir a la raíz.
+void menu_open(uint8_t submenu_id);
+
+// true una sola vez cuando el operario pidió salir del menú: "< Back" o
+// izquierda en el primer nivel, o pulsación larga fuera de la edición.
+bool menu_take_exit(void);
 
 void menu_input(MenuInputEvent ev);
 

@@ -3,15 +3,21 @@
 #include <Arduino.h>
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include "dashboard.h"
 #include "menu.h"
+#include "menu_table.h"
+#include "scale_page.h"
 #include "splash.h"
 #include "core/model/key_types.h"
+#include "core/model/token_types.h"
 #include "drivers/buzzer/buzzer.h"
+#include "input/command/parser.h"
 #include "modules/bulk/bulk_mode.h"
 #include "modules/display/display.h"
 #include "modules/packing/packing.h"
 #include "modules/sampling/sampling.h"
+#include "modules/scale/scale.h"
 #include "bulk_screen.h"
 #include "packing_screen.h"
 #include "sampling_screen.h"
@@ -20,6 +26,7 @@
 #define UI_MIN_RENDER_MS 100   // intervalo mínimo entre redibujados
 #define UI_REFRESH_MS 500      // refresco periódico (valores que cambian solos)
 #define UI_NOTICE_MS 2000      // aviso de comando bloqueado o rechazado
+#define UI_ACTION_MS 10000     // deja de elegir función tras 10 s sin tocar
 
 typedef enum
 {
@@ -29,7 +36,10 @@ typedef enum
 } UiMode;
 
 static UiMode mode = UI_DASHBOARD;
-static DashboardPage page = DASH_PRODUCTION;
+static DashboardPage page = DASH_SCALE;
+
+// Función en pantalla elegida con el encoder (-1: no se está eligiendo).
+static int8_t action_sel = -1;
 static bool dirty = true;
 static uint32_t last_activity = 0;
 static uint32_t last_render = 0;
@@ -98,11 +108,137 @@ static void on_command(const Event &evt, CommandResult result)
     buzzer_play(400, 150, 1); // tono grave: el comando no se ejecutó
 }
 
+//------------------------------------------------------------
+// Funciones en pantalla de las páginas del dashboard
+//------------------------------------------------------------
+
+typedef struct
+{
+    const char *label;
+    void (*run)(void);
+} PageAction;
+
+// Las funciones pasan por el núcleo como un comando más (el estado de la
+// máquina las puede bloquear y el resultado se avisa en pantalla).
+static void action_tare(void)
+{
+    Token tokens[5] = {};
+    tokens[0].type = TOKEN_CMD;
+    tokens[0].cmd = EVT_SET;
+    tokens[1].type = TOKEN_DOMAIN;
+    tokens[1].domain = DOMAIN_SCALE;
+    tokens[2].type = TOKEN_NUMBER;
+    tokens[2].number = 0;
+    tokens[3].type = TOKEN_PARAM;
+    tokens[3].param = PARAM_TARE;
+    tokens[4].type = TOKEN_NUMBER;
+    tokens[4].number = 1;
+    parser_process_tokens(tokens, 5, EVT_SRC_UI);
+}
+
+static void action_scale_settings(void)
+{
+    menu_open(MENU_ID_SCALE);
+    mode = UI_MENU;
+}
+
+static const PageAction SCALE_ACTIONS[] = {
+    {"Tara", action_tare},
+    {"Ajustes", action_scale_settings},
+};
+#define MAX_PAGE_ACTIONS 4
+
+static uint8_t page_actions(DashboardPage p, const PageAction **actions)
+{
+    switch (p)
+    {
+    case DASH_SCALE:
+        *actions = SCALE_ACTIONS;
+        return sizeof(SCALE_ACTIONS) / sizeof(SCALE_ACTIONS[0]);
+    default:
+        *actions = nullptr;
+        return 0;
+    }
+}
+
+static void scale_page_render(MenuView *view)
+{
+    ScalePageData data = {};
+    switch (scale_source())
+    {
+    case SCALE_DETECTING:
+        data.status = SCALE_PAGE_DETECTING;
+        break;
+    default:
+        if (scale_error() == SCALE_ERR_NO_DATA)
+            data.status = SCALE_PAGE_NO_DATA;
+        else if (scale_error() == SCALE_ERR_SATURATED)
+            data.status = SCALE_PAGE_SATURATED;
+        else
+            data.status = SCALE_PAGE_READING;
+        break;
+    }
+    // Estable: la media de la meseta, fija mientras dure (la lectura suelta
+    // varía dentro de la banda de estabilidad y haría bailar los mg). En
+    // movimiento, la última lectura.
+    data.stable = scale_is_stable();
+    const float grams = data.stable ? scale_stable_g() : scale_net_g();
+    data.net_mg = lroundf(grams * 1000.0f);
+    data.simulated = scale_is_simulated();
+    data.over = grams > SCALE_CAPACITY_G;
+
+    const PageAction *actions = nullptr;
+    uint8_t count = page_actions(DASH_SCALE, &actions);
+    if (count > MAX_PAGE_ACTIONS)
+        count = MAX_PAGE_ACTIONS;
+    const char *labels[MAX_PAGE_ACTIONS];
+    for (uint8_t i = 0; i < count; i++)
+        labels[i] = actions[i].label;
+    scale_page_format(data, labels, count, action_sel, view);
+}
+
+// Teclas sobre una página con funciones. Devuelve true si la tecla se consumió.
+static bool page_action_key(int32_t key)
+{
+    const PageAction *actions = nullptr;
+    const uint8_t count = page_actions(page, &actions);
+    if (count == 0)
+        return false;
+
+    if (action_sel >= 0)
+    {
+        if (key == KEY_DOWN)
+            action_sel = static_cast<int8_t>((action_sel + 1) % count);
+        else if (key == KEY_UP || key == KEY_LEFT)
+            action_sel = static_cast<int8_t>((action_sel + count - 1) % count);
+        else if (key == KEY_OK || key == KEY_RIGHT)
+        {
+            const uint8_t chosen = static_cast<uint8_t>(action_sel);
+            action_sel = -1;
+            actions[chosen].run();
+        }
+        else if (key == KEY_LONG)
+            action_sel = -1; // dejar de elegir sin activar nada
+        return true;
+    }
+
+    if (key == KEY_OK)
+    {
+        if (count == 1)
+            actions[0].run();
+        else
+            action_sel = 0;
+        return true;
+    }
+    return false; // girar cambia de página; la pulsación larga abre el menú
+}
+
 static void on_state_change(MachineState previous, MachineState current)
 {
     (void)previous;
     splash_finish();
     notice_active = false;
+    action_sel = -1;
     wake();
     mode = UI_DASHBOARD; // mostrar el nuevo estado de inmediato
     if (current == MS_FAULT || current == MS_ESTOP)
@@ -254,12 +390,17 @@ static void ui_handle(const Event &evt)
         }
         else if (sampling_screen_wanted() && sampling_key(evt.value))
             return;
+        else if (!work_screen_wanted() && page_action_key(evt.value))
+            return;
         if (evt.value == KEY_DOWN)
             page = dashboard_next_page(page, +1);
         else if (evt.value == KEY_UP || evt.value == KEY_LEFT)
             page = dashboard_next_page(page, -1);
         else
+        {
+            menu_init(); // el menú abre siempre en su primer nivel
             mode = UI_MENU;
+        }
         return;
     }
 
@@ -284,6 +425,8 @@ static void ui_handle(const Event &evt)
     default:
         break;
     }
+    if (menu_take_exit())
+        mode = UI_DASHBOARD;
 }
 
 static const DomainOps UI_OPS = {ui_handle, NULL, NULL};
@@ -328,6 +471,12 @@ void ui_update(void)
         dimmed = true;
     }
 
+    if (action_sel >= 0 && (mode != UI_DASHBOARD || now - last_activity > UI_ACTION_MS))
+    {
+        action_sel = -1;
+        dirty = true;
+    }
+
     if (notice_active && now - notice_since >= UI_NOTICE_MS)
     {
         notice_active = false;
@@ -358,7 +507,7 @@ void ui_update(void)
     if (!dirty || now - last_render < UI_MIN_RENDER_MS)
         return;
 
-    MenuView view;
+    MenuView view = {};
     if (notice_active)
         notice_render(&view);
     else if (mode == UI_SPLASH)
@@ -369,6 +518,8 @@ void ui_update(void)
         bulk_render(&view);
     else if (mode == UI_DASHBOARD && sampling_screen_wanted())
         sampling_render(&view);
+    else if (mode == UI_DASHBOARD && page == DASH_SCALE)
+        scale_page_render(&view);
     else if (mode == UI_DASHBOARD)
         dashboard_render(page, &view);
     else

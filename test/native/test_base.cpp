@@ -42,6 +42,7 @@
 #include "modules/ui/splash.h"
 #include "modules/ui/menu_format.h"
 #include "modules/ui/dashboard.h"
+#include "modules/ui/scale_page.h"
 #include "modules/system/system.h"
 #include "modules/display/display_select.h"
 #include "core/model/bitmask.h"
@@ -1158,6 +1159,43 @@ static void test_menu_format()
     check(strcmp(small, "Time   ") == 0, "destino pequeño: recorte sin desbordar");
 }
 
+static void test_scale_page()
+{
+    char text[16];
+    menu_format_grams(text, sizeof(text), 2000000L);
+    check(strcmp(text, "2000.000") == 0, "gramos: formato 2000.000");
+    menu_format_grams(text, sizeof(text), 0);
+    check(strcmp(text, "0.000") == 0, "gramos: cero");
+    menu_format_grams(text, sizeof(text), -5);
+    check(strcmp(text, "-0.005") == 0, "gramos: negativo con cero delante");
+
+    const char *const labels[] = {"Tara", "Ajustes"};
+    char line[21];
+    unsigned col = 99, len = 99;
+    menu_format_actions(line, sizeof(line), 20, labels, 2, -1, &col, &len);
+    check(strcmp(line, "   Tara    Ajustes") == 0 && len == 0, "funciones: centradas en su hueco, sin marca");
+    menu_format_actions(line, sizeof(line), 20, labels, 2, 1, &col, &len);
+    check(strcmp(line, "   Tara   [Ajustes]") == 0 && col == 10 && len == 9, "funciones: la elegida entre corchetes");
+    menu_format_actions(line, sizeof(line), 20, labels, 2, 0, &col, &len);
+    check(strcmp(line, "  [Tara]   Ajustes") == 0 && col == 2 && len == 6, "funciones: primera elegida");
+
+    ScalePageData data = {};
+    data.status = SCALE_PAGE_READING;
+    data.net_mg = 1234567;
+    data.stable = true;
+    MenuView view;
+    scale_page_format(data, labels, 2, 0, &view);
+    check(strcmp(view.lines[0], "BALANZA      ESTABLE") == 0, "balanza: título y estado");
+    check(strcmp(view.big, "1234.567") == 0 && strcmp(view.big_unit, "g") == 0, "balanza: número grande y unidad");
+    check(strcmp(view.lines[2], "          1234.567 g") == 0, "balanza: el peso en texto para la LCD");
+    check(view.hl_line == 3 && view.hl_col == 2 && view.hl_len == 6, "balanza: función elegida resaltada");
+
+    data.status = SCALE_PAGE_DETECTING;
+    scale_page_format(data, labels, 2, -1, &view);
+    check(view.big[0] == '\0' && strcmp(view.lines[1], "Buscando HX711...") == 0 && view.hl_len == 0,
+          "balanza: sin número mientras busca el HX711");
+}
+
 static void test_splash_module()
 {
     splash_configure("Linea A", "123456789012345678901234", 1500);
@@ -2054,8 +2092,8 @@ static void test_dashboard()
     dashboard_render(DASH_SYSTEM, &view);
     check(strcmp(view.lines[2], "Activo 2d05h") == 0, "sistema: más de un día");
 
-    check(dashboard_next_page(DASH_PRODUCTION, 1) == DASH_IO && dashboard_next_page(DASH_SYSTEM, 1) == DASH_PRODUCTION &&
-              dashboard_next_page(DASH_PRODUCTION, -1) == DASH_SYSTEM,
+    check(dashboard_next_page(DASH_SCALE, 1) == DASH_PRODUCTION && dashboard_next_page(DASH_SYSTEM, 1) == DASH_SCALE &&
+              dashboard_next_page(DASH_SCALE, -1) == DASH_SYSTEM,
           "páginas: siguiente y anterior con vuelta");
 }
 
@@ -2285,6 +2323,7 @@ int main(int argc, char **argv)
     {
         test_display_select();
         test_menu_format();
+        test_scale_page();
         test_dashboard();
         test_splash_module();
         test_splash_language();

@@ -35,3 +35,59 @@ void menu_format_value_line(char *out, size_t size, const char *label, long valu
     memcpy(out, line, len);
     out[len] = '\0';
 }
+
+void menu_format_grams(char *out, size_t size, long mg)
+{
+    if (!out || size == 0)
+        return;
+    // Valor absoluto sin desbordar: se trabaja con unsigned long.
+    const unsigned long abs_mg = mg < 0 ? 0UL - static_cast<unsigned long>(mg) : static_cast<unsigned long>(mg);
+    snprintf(out, size, "%s%lu.%03lu", mg < 0 ? "-" : "", abs_mg / 1000UL, abs_mg % 1000UL);
+}
+
+void menu_format_actions(char *out, size_t size, size_t width, const char *const *labels, unsigned count,
+                         int selected, unsigned *hl_col, unsigned *hl_len)
+{
+    if (hl_col)
+        *hl_col = 0;
+    if (hl_len)
+        *hl_len = 0;
+    if (!out || size == 0)
+        return;
+
+    char line[64];
+    if (width >= sizeof(line))
+        width = sizeof(line) - 1;
+    memset(line, ' ', width);
+    line[width] = '\0';
+
+    if (count > 0 && labels)
+    {
+        const size_t slot = width / count;
+        for (unsigned i = 0; i < count; i++)
+        {
+            char text[24];
+            const bool marked = static_cast<int>(i) == selected;
+            snprintf(text, sizeof(text), marked ? "[%s]" : "%s", labels[i] ? labels[i] : "");
+            size_t len = strlen(text);
+            if (len > slot)
+                len = slot;
+            const size_t col = i * slot + (slot - len) / 2;
+            memcpy(line + col, text, len);
+            if (marked && hl_col && hl_len)
+            {
+                *hl_col = static_cast<unsigned>(col);
+                *hl_len = static_cast<unsigned>(len);
+            }
+        }
+    }
+
+    // Sin espacios al final: el driver rellena la línea.
+    size_t len = strlen(line);
+    while (len > 0 && line[len - 1] == ' ')
+        line[--len] = '\0';
+    if (len > size - 1)
+        len = size - 1;
+    memcpy(out, line, len);
+    out[len] = '\0';
+}

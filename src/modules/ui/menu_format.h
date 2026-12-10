@@ -11,3 +11,14 @@
 // alinea a 6; si el número es más largo se acorta la etiqueta, nunca el valor.
 // `unit` puede ser nullptr o "".
 void menu_format_value_line(char *out, size_t size, const char *label, long value, const char *unit);
+
+// Peso en miligramos como gramos con tres decimales: 2000000 -> "2000.000",
+// -5 -> "-0.005".
+void menu_format_grams(char *out, size_t size, long mg);
+
+// Funciones en pantalla de una página del dashboard, repartidas en `width`
+// columnas (un hueco igual para cada una, etiqueta centrada en su hueco).
+// `selected` >= 0 marca esa función entre corchetes ("[Tara]") y devuelve en
+// hl_col / hl_len el tramo marcado; -1: ninguna marcada (hl_len = 0).
+void menu_format_actions(char *out, size_t size, size_t width, const char *const *labels, unsigned count,
+                         int selected, unsigned *hl_col, unsigned *hl_len);

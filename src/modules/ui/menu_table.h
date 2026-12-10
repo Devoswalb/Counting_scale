@@ -18,5 +18,8 @@ typedef struct
     Token tokens[MENU_ITEM_MAX_TOKENS];
 } MenuItem;
 
+// Submenús que se abren desde las funciones en pantalla del dashboard.
+#define MENU_ID_SCALE 150 // Balanza: peso, tara, calibración, ADC
+
 extern const MenuItem menu_table[];
 extern const uint8_t menu_table_size;

@@ -14,6 +14,7 @@
 void display_init(void); // tras i2c_bus_init()
 void display_render(MenuView *view);
 void display_set_dim(bool dim); // atenuar (solo OLED; la LCD no cambia)
+void display_power_off(void);   // antes de apagar: pantalla y luz de fondo apagadas
 
 DisplayKind display_kind(void);
 const char *display_kind_name(DisplayKind kind);

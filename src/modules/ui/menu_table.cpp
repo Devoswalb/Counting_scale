@@ -27,6 +27,9 @@ const char unit_percent[] PROGMEM = "%";
 
 const char label_settings[] PROGMEM = "Ajustes";
 const char label_equipment[] PROGMEM = "Equipo";
+const char label_sleep[] PROGMEM = "Sleep";
+const char label_auto_off[] PROGMEM = "Apagar tras";
+const char unit_min[] PROGMEM = "min";
 const char label_io[] PROGMEM = "E/S";
 const char label_back[] PROGMEM = "< Back";
 const char label_rearm[] PROGMEM = "Rearmar";
@@ -170,16 +173,22 @@ const MenuItem menu_table[] PROGMEM =
         {140, MENU_ID_COUNT, MENU_ITEM_COMMAND, label_save_settings, NO_UNIT, {TOK_CMD(EVT_SAVE), TOK_DOMAIN(DOMAIN_SAMPLE), TOK_NUM(0)}},
         {141, MENU_ID_COUNT, MENU_ITEM_BACK, label_back},
 
-        // Ajustes generales (página AJUSTES): Reloj, Equipo y E/S.
+        // Ajustes generales (página AJUSTES): Reloj, Sleep y Equipo.
         {MENU_ID_SETTINGS, 255, MENU_ITEM_SUBMENU, label_settings},
         {MENU_ID_CLOCK, MENU_ID_SETTINGS, MENU_ITEM_SUBMENU, label_clock},
+        {MENU_ID_SLEEP, MENU_ID_SETTINGS, MENU_ITEM_SUBMENU, label_sleep},
         {MENU_ID_EQUIPMENT, MENU_ID_SETTINGS, MENU_ITEM_SUBMENU, label_equipment},
-        {MENU_ID_IO, MENU_ID_SETTINGS, MENU_ITEM_SUBMENU, label_io},
         {8, MENU_ID_SETTINGS, MENU_ITEM_BACK, label_back},
 
-        // Equipo: parar todo (STOP global) y rearmar tras FAULT / E-STOP
+        // Sleep: apagado automático en minutos sin uso (0 = no; se guarda al
+        // momento). La función Sleep de la página lo abre ya editando.
+        {10, MENU_ID_SLEEP, MENU_ITEM_PARAM, label_auto_off, unit_min, {TOK_CMD(EVT_SET), TOK_DOMAIN(DOMAIN_POWER), TOK_NUM(0), TOK_PARAM(PARAM_TIME), TOK_NUM(0)}},
+        {12, MENU_ID_SLEEP, MENU_ITEM_BACK, label_back},
+
+        // Equipo: parar todo (STOP global), rearmar tras FAULT / E-STOP y E/S
         {4, MENU_ID_EQUIPMENT, MENU_ITEM_COMMAND, label_stop_all, NO_UNIT, {TOK_CMD(EVT_STOP)}},
         {6, MENU_ID_EQUIPMENT, MENU_ITEM_COMMAND, label_rearm, NO_UNIT, {TOK_CMD(EVT_RESET)}},
+        {MENU_ID_IO, MENU_ID_EQUIPMENT, MENU_ITEM_SUBMENU, label_io},
         {7, MENU_ID_EQUIPMENT, MENU_ITEM_BACK, label_back},
 
         // E/S: diagnóstico de salidas y sensores; recetas y contadores

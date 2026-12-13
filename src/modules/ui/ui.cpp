@@ -11,6 +11,7 @@
 #include "count_page.h"
 #include "scale_page.h"
 #include "settings_page.h"
+#include "power_page.h"
 #include "splash.h"
 #include "core/model/key_types.h"
 #include "core/model/token_types.h"
@@ -21,6 +22,7 @@
 #include "modules/display/display.h"
 #include "modules/packing/packing.h"
 #include "modules/persistence/persistence.h"
+#include "modules/power/power.h"
 #include "modules/sampling/sampling.h"
 #include "modules/scale/scale.h"
 
@@ -61,6 +63,10 @@ static const ValueTarget *value_target = nullptr;
 static uint16_t value_original = 0;
 static AccelTracker value_acc = {0, 0, 0, 500};
 
+// Página APAGAR armada: Apagar marcada, a un pulso de apagar (solo mientras
+// se elige la función).
+static bool power_armed = false;
+
 // Funciones que piden editar y confirmar: Listo (0) y Cambiar (1).
 #define ACTION_TAKE 0
 #define ACTION_CHANGE 1
@@ -93,6 +99,13 @@ static void wake(void)
         display_set_dim(false);
         dimmed = false;
     }
+}
+
+// Recupera el brillo sin contar como uso (el aviso del apagado automático).
+static void wake_display_only(void)
+{
+    display_set_dim(false);
+    dimmed = false;
 }
 
 static void show_notice(const char *line1, const char *line2)
@@ -246,7 +259,12 @@ static void action_pack_change(void) { start_value_edit(&PACK_VALUE); }
 // --- Ajustes ---
 static void action_clock(void) { open_settings(MENU_ID_CLOCK); }
 static void action_equipment(void) { open_settings(MENU_ID_EQUIPMENT); }
-static void action_io(void) { open_settings(MENU_ID_IO); }
+// Sleep: directo a editar los minutos del apagado automático.
+static void action_sleep(void)
+{
+    open_settings(MENU_ID_SLEEP);
+    menu_input(MENU_ENTER);
+}
 
 // Rearmar tras FAULT / E-STOP: RESET, como desde la consola.
 static void action_rearm(void)
@@ -256,6 +274,16 @@ static void action_rearm(void)
     token.cmd = EVT_RESET;
     parser_process_tokens(&token, 1, EVT_SRC_UI);
 }
+
+// --- Apagar ---
+// Dos pulsos: el primero arma (Apagar queda marcada), el segundo apaga.
+static void action_power_arm(void)
+{
+    power_armed = true;
+    action_sel = 0;
+}
+static void action_power_cancel(void) { power_armed = false; }
+static void action_power_off(void) { run_command(EVT_STOP, DOMAIN_POWER, 0); }
 
 static const PageAction SCALE_ACTIONS[] = {{"Tara", action_tare}, {"Ajustes", action_scale_settings}};
 
@@ -279,7 +307,7 @@ static const PageAction COUNT_VERIFY_ACTIONS[] = {{"Listo", action_pack_submit},
 
 // Ajustes: con FAULT o E-STOP, Rearmar primero.
 static const PageAction SETTINGS_ACTIONS[] = {
-    {"Reloj", action_clock}, {"Equipo", action_equipment}, {"E/S", action_io}};
+    {"Reloj", action_clock}, {"Sleep", action_sleep}, {"Equipo", action_equipment}};
 static const PageAction SETTINGS_FAULT_ACTIONS[] = {{"Rearmar", action_rearm}, {"Equipo", action_equipment}};
 
 static bool machine_stopped(void)
@@ -287,6 +315,9 @@ static bool machine_stopped(void)
     const MachineState st = machine_get_state();
     return st == MS_FAULT || st == MS_ESTOP;
 }
+
+static const PageAction POWER_ACTIONS[] = {{"Apagar", action_power_arm}};
+static const PageAction POWER_ARMED_ACTIONS[] = {{"Apagar", action_power_off}, {"Cancelar", action_power_cancel}};
 
 #define MAX_PAGE_ACTIONS 4
 #define ACTIONS(list) (*actions = (list), static_cast<uint8_t>(sizeof(list) / sizeof((list)[0])))
@@ -338,6 +369,10 @@ static uint8_t page_actions(DashboardPage p, const PageAction **actions)
         if (machine_stopped())
             return ACTIONS(SETTINGS_FAULT_ACTIONS);
         return ACTIONS(SETTINGS_ACTIONS);
+    case DASH_POWER:
+        if (power_armed)
+            return ACTIONS(POWER_ARMED_ACTIONS);
+        return ACTIONS(POWER_ACTIONS);
     default:
         *actions = nullptr;
         return 0;
@@ -434,6 +469,23 @@ static void settings_render(MenuView *view)
     const char *labels[MAX_PAGE_ACTIONS];
     const uint8_t count = page_action_labels(DASH_SETTINGS, labels);
     settings_page_render(labels, count, shown_selection(DASH_SETTINGS), view);
+}
+
+// Qué se pierde al apagar.
+static PowerBusy power_busy(void)
+{
+    if (current_count_stage() != CountStage::NO_SAMPLE)
+        return PowerBusy::COUNT;
+    if (bulk_counter().state() != weigh::BulkState::IDLE)
+        return PowerBusy::BULK;
+    return PowerBusy::NONE;
+}
+
+static void power_render(MenuView *view)
+{
+    const char *labels[MAX_PAGE_ACTIONS];
+    const uint8_t count = page_action_labels(DASH_POWER, labels);
+    power_page_format(power_busy(), power_armed, labels, count, shown_selection(DASH_POWER), view);
 }
 
 // Teclas mientras se edita el número de la página. Girar cambia el valor;
@@ -541,6 +593,12 @@ static void ui_handle(const Event &evt)
     wake();
     dirty = true;
 
+    // Una tecla durante el aviso del apagado automático solo lo cancela.
+    const bool auto_off_warning = power_auto_off_remaining_ms() <= POWER_WARNING_MS;
+    power_note_activity();
+    if (auto_off_warning)
+        return;
+
     // Una tecla cierra el aviso sin llegar al menú.
     if (notice_active)
     {
@@ -635,7 +693,13 @@ void ui_update(void)
         dirty = true;
     }
 
-    if (!dimmed && now - last_activity >= OLED_DIM_MS)
+    // Apagado automático cerca: el aviso tapa la pantalla, a brillo normal.
+    const uint32_t auto_off_ms = power_auto_off_remaining_ms();
+    const bool auto_off_warning = auto_off_ms <= POWER_WARNING_MS;
+    if (auto_off_warning && dimmed)
+        wake_display_only();
+
+    if (!dimmed && !auto_off_warning && now - last_activity >= OLED_DIM_MS)
     {
         display_set_dim(true); // solo afecta a la OLED
         dimmed = true;
@@ -684,6 +748,13 @@ void ui_update(void)
         dirty = true;
     }
 
+    // Apagar armada dura lo que dura la elección.
+    if (power_armed && (action_sel < 0 || mode != UI_DASHBOARD || page != DASH_POWER))
+    {
+        power_armed = false;
+        dirty = true;
+    }
+
     if (notice_active && now - notice_since >= UI_NOTICE_MS)
     {
         notice_active = false;
@@ -709,7 +780,9 @@ void ui_update(void)
         return;
 
     MenuView view = {};
-    if (notice_active)
+    if (auto_off_warning)
+        power_warning_format((auto_off_ms + 999) / 1000, &view);
+    else if (notice_active)
         notice_render(&view);
     else if (mode == UI_SPLASH)
         splash_render(&view);
@@ -719,6 +792,8 @@ void ui_update(void)
         bulk_page_render(&view);
     else if (mode == UI_DASHBOARD && page == DASH_COUNT)
         count_page_render(&view);
+    else if (mode == UI_DASHBOARD && page == DASH_POWER)
+        power_render(&view);
     else if (mode == UI_DASHBOARD)
         settings_render(&view);
     else

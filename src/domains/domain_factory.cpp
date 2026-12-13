@@ -20,7 +20,7 @@ static const struct
     {DOMAIN_RECIPE, "rcp0"},   {DOMAIN_RECIPE, "rcp1"},  {DOMAIN_RECIPE, "rcp2"},
     {DOMAIN_RECIPE, "rcp3"},   {DOMAIN_WIFI, "wifi"},    {DOMAIN_COUNTER, "cnt"},
     {DOMAIN_SAMPLE, "smp"},    {DOMAIN_SCALE, "scl"},    {DOMAIN_PACK, "pkg"},
-    {DOMAIN_BULK, "blk"},
+    {DOMAIN_BULK, "blk"},      {DOMAIN_POWER, "pwr"},
 };
 
 static bool pending = false;

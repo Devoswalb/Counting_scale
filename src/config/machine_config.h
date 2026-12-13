@@ -21,6 +21,7 @@
 #define CONFIG_VER_SCALE 2 // v2: cal_id
 #define CONFIG_VER_PACK 1
 #define CONFIG_VER_BULK 1
+#define CONFIG_VER_POWER 1
 
 #define CONFIG_CUSTOM_SLOTS 10
 #define CONFIG_CUSTOM_LEN 17 // 16 caracteres + terminador
@@ -127,6 +128,13 @@ typedef struct
     uint32_t target;        // cantidad objetivo (0 = sin objetivo)
 } BulkConfig;
 
+// Energía: apagado automático tras un tiempo sin uso.
+#define POWER_AUTO_OFF_MAX_MIN 240
+typedef struct
+{
+    uint16_t auto_off_min; // minutos sin uso (0 = sin apagado automático)
+} PowerConfig;
+
 typedef struct
 {
     custom_type customer[CONFIG_CUSTOM_SLOTS]; // textos libres (SAVE CUSTOM <id> "texto")
@@ -141,6 +149,7 @@ typedef struct
     ScaleConfig scale;                         // calibración de la balanza
     PackConfig pack;                           // verificación del conteo de paquetes
     BulkConfig bulk;                           // conteo a granel
+    PowerConfig power;                         // apagado automático
 } MachineConfig;
 
 // Valores por defecto de toda la configuración o de una sección.
@@ -157,3 +166,4 @@ void config_defaults_sample(MachineConfig *cfg);
 void config_defaults_scale(MachineConfig *cfg);
 void config_defaults_pack(MachineConfig *cfg);
 void config_defaults_bulk(MachineConfig *cfg);
+void config_defaults_power(MachineConfig *cfg);

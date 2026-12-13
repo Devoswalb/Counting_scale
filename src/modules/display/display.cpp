@@ -78,6 +78,14 @@ void display_set_dim(bool dim)
         oled_set_dim(dim);
 }
 
+void display_power_off(void)
+{
+    if (kind == DisplayKind::LCD_2004)
+        lcd_power_off();
+    else if (kind == DisplayKind::OLED_SH1106 || kind == DisplayKind::OLED_SSD1306)
+        oled_power_off();
+}
+
 DisplayKind display_kind(void)
 {
     return kind;

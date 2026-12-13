@@ -619,6 +619,23 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_CV] = {.min = 1, .max = 200, .max_step = 5, .has_range = true},
                 [PARAM_NOISE] = {.min = 1, .max = 1000, .max_step = 5, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}},
+        // DOMAIN POWER *** STOP apaga; TIME: apagado automático en minutos
+        {
+            .domain = DOMAIN_POWER,
+            .supported_params_mask =
+            BIT64(PARAM_TIME),
+            .supported_cmds_mask =
+            BIT32(EVT_STOP) |
+            BIT32(EVT_SET) |
+            BIT32(EVT_GET),
+            .param_ranges =
+            {
+                [PARAM_UNKNOW] = PARAM_UNUSED,
+                [PARAM_STATE] = PARAM_UNUSED,
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = PARAM_UNUSED,
+                [PARAM_TIME] = {.min = 0, .max = POWER_AUTO_OFF_MAX_MIN, .max_step = 5, .has_range = true}},
+            .id_range = {.min = 0, .max = 0, .has_range = true}},
 };
 
 const DomainCapabilities *

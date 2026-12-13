@@ -14,3 +14,4 @@
 bool oled_init(bool sh1106, uint8_t address);
 void oled_render(MenuView *view);
 void oled_set_dim(bool dim); // contraste mínimo (protección contra el desgaste)
+void oled_power_off(void);   // modo de ahorro del controlador (pantalla apagada)

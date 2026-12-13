@@ -18,6 +18,7 @@
 #include "domains/domain_log.h"
 #include "domains/domain_pack.h"
 #include "domains/domain_bulk.h"
+#include "domains/domain_power.h"
 #include "drivers/buzzer/buzzer.h"
 #include "input/encoder/encoder.h"
 #include "input/keypad/keypad.h"
@@ -32,6 +33,7 @@
 #include "modules/bulk/bulk_mode.h"
 #include "modules/field_log/field_log.h"
 #include "modules/packing/packing.h"
+#include "modules/power/power.h"
 #include "modules/safety/estop.h"
 #include "modules/system/system.h"
 #include "modules/ui/ui.h"
@@ -51,6 +53,7 @@ void app_init()
     buzzer_init(PIN_BUZZER);
     status_led_init(); // refleja el estado de la máquina desde el arranque
     output_init(); // actuadores apagados lo antes posible
+    power_init();  // 3,3 V de los periféricos (HX711, pantalla, RTC)
     const bool storage_ok = persistence_init();
     domain_console_init();
     domain_splash_init(); // antes de ui_init, que la muestra
@@ -83,6 +86,7 @@ void app_init()
     machine_register_domain(DOMAIN_LOG, domain_log_ops());
     machine_register_domain(DOMAIN_PACK, domain_pack_ops());
     machine_register_domain(DOMAIN_BULK, domain_bulk_ops());
+    machine_register_domain(DOMAIN_POWER, domain_power_ops());
     machine_set_factory_handler(domain_factory_request);
     machine_register_domain(DOMAIN_MENU, ui_ops());
 

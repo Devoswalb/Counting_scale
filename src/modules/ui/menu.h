@@ -4,8 +4,11 @@
 #include "core/model/param_types.h"
 
 #define MENU_MAX_VISIBLE 4
-#define MENU_MAX_DEPTH   4
+#define MENU_MAX_DEPTH   5
 #define MENU_LINE_LEN 21
+
+#define MENU_ICON_NONE 0
+#define MENU_ICON_POWER 1 // símbolo de encendido (círculo abierto con barra)
 
 
 typedef struct
@@ -23,6 +26,10 @@ typedef struct
     char big[12];
     char big_unit[4];
     uint8_t big_hl;
+
+    // Ícono grande (MENU_ICON_*): la OLED lo dibuja en lugar del número, en
+    // el mismo espacio; big_hl lo invierte. La LCD muestra solo las líneas.
+    uint8_t icon;
 
     // Tramo resaltado: columnas hl_col .. hl_col + hl_len - 1 de la línea
     // hl_line, en negativo en la OLED (la LCD muestra el texto tal cual, que

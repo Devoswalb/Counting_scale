@@ -21,5 +21,6 @@ typedef enum
     DOMAIN_LOG,      // registro de campo (tablas descargables en CSV)
     DOMAIN_PACK,     // conteo de paquetes
     DOMAIN_BULK,     // conteo a granel (piezas pequeñas)
+    DOMAIN_POWER,    // apagado del equipo y apagado automático
     DOMAIN_COUNT
 } DomainType;

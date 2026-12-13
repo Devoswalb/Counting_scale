@@ -35,7 +35,7 @@ static const uint8_t *const BIG_FONTS[] = {
 };
 
 static bool big_drawn = false;
-static char last_big_sig[96];
+static char last_big_sig[128];
 
 bool oled_init(bool sh1106, uint8_t address)
 {
@@ -102,11 +102,34 @@ static const uint8_t *pick_big_font(const char *number, const char *templ, int m
     return BIG_FONTS[n - 1];
 }
 
+// Símbolo de encendido centrado en el área: círculo grueso abierto arriba y
+// barra vertical. `inverted`: en negativo (a un pulso de apagar).
+static void draw_power_icon(int top, int area_h, bool inverted)
+{
+    const int cx = 64;
+    const int cy = top + area_h / 2;
+    int r = area_h / 2 - 3;
+    if (r > 20)
+        r = 20;
+    for (int t = 0; t < 3; t++)
+        oled->drawCircle(cx, cy, r - t);
+    oled->setDrawColor(0); // abertura del círculo arriba
+    oled->drawBox(cx - r / 3 - 1, cy - r - 1, 2 * (r / 3) + 3, r / 2 + 1);
+    oled->setDrawColor(1);
+    oled->drawBox(cx - 1, cy - r - 1, 3, r + 1); // barra
+    if (inverted)
+    {
+        oled->setDrawColor(2);
+        oled->drawBox(cx - r - 5, cy - r - 4, 2 * r + 11, 2 * r + 9);
+        oled->setDrawColor(1);
+    }
+}
+
 static void render_big(const MenuView *view)
 {
     char sig[sizeof(last_big_sig)];
-    snprintf(sig, sizeof(sig), "%s|%s|%s|%s|%s|%u|%u.%u.%u", view->lines[0], view->lines[2], view->lines[3],
-             view->big, view->big_unit, view->big_hl, view->hl_line, view->hl_col, view->hl_len);
+    snprintf(sig, sizeof(sig), "%s|%s|%s|%s|%s|%u|%u|%u.%u.%u", view->lines[0], view->lines[2], view->lines[3],
+             view->big, view->big_unit, view->big_hl, view->icon, view->hl_line, view->hl_col, view->hl_len);
     if (big_drawn && strcmp(sig, last_big_sig) == 0)
         return;
 
@@ -121,6 +144,15 @@ static void render_big(const MenuView *view)
     const int unit_w = view->big_unit[0] ? static_cast<int>(strlen(view->big_unit)) * TEXT_CHAR_W + 2 : 0;
     const int big_bottom = 64 - (detail ? 2 : 1) * TEXT_H - 1;
     const int area_h = big_bottom - BIG_TOP;
+    if (view->icon == MENU_ICON_POWER)
+    {
+        draw_power_icon(BIG_TOP, area_h, view->big_hl != 0);
+        oled->sendBuffer();
+        memcpy(last_big_sig, sig, sizeof(sig));
+        big_drawn = true;
+        drawn = false;
+        return;
+    }
     const char *templ = strcmp(view->big_unit, "g") == 0 ? BIG_TEMPLATE_GRAMS : BIG_TEMPLATE_OTHER;
     oled->setFont(pick_big_font(view->big, templ, 128 - unit_w, area_h));
     oled->setFontPosBaseline();
@@ -154,7 +186,7 @@ void oled_render(MenuView *view)
 {
     if (!oled)
         return;
-    if (view->big[0])
+    if (view->big[0] || view->icon)
     {
         render_big(view);
         return;
@@ -184,6 +216,12 @@ void oled_render(MenuView *view)
         last_selected[i] = selected;
     }
     drawn = true;
+}
+
+void oled_power_off(void)
+{
+    if (oled)
+        oled->setPowerSave(1);
 }
 
 void oled_set_dim(bool dim)

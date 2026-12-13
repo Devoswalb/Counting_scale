@@ -26,6 +26,14 @@ void lcd_init(uint8_t address)
     }
 }
 
+void lcd_power_off(void)
+{
+    if (!lcd)
+        return;
+    lcd->noBacklight();
+    lcd->noDisplay();
+}
+
 // Copia el texto sin su terminador, para conservar el relleno de espacios.
 static void copy_padded(char *dst, const char *src, size_t width)
 {

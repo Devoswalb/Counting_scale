@@ -71,8 +71,8 @@ Lo demás responde `[ERR] Blocked in <estado>: send RESET`.
 **Paro seguro**: `STOP`, FAULT y E-STOP apagan todas las salidas y abortan la
 receta en curso.
 
-**En la pantalla**, el encoder recorre cuatro páginas: **BALANZA**, **GRANEL**,
-**CONTEO** y **AJUSTES**. La pulsación larga abre el menú desde cualquiera; el
+**En la pantalla**, el encoder recorre cinco páginas: **BALANZA**, **GRANEL**,
+**CONTEO**, **AJUSTES** y **APAGAR** (un giro a la izquierda desde BALANZA). La pulsación larga abre el menú desde cualquiera; el
 menú raíz es Rearmar, Balanza, Granel, Conteo y Ajustes.
 
 La página **AJUSTES** muestra la hora arriba a la derecha (vacía con el reloj
@@ -84,12 +84,38 @@ el tiempo encendido (`Activo 3h12m`). Sus funciones abren los submenús de
 | Función | Submenú |
 |---|---|
 | **Reloj** | Year, Month, Day, Hour, Minute, Second |
-| **Equipo** | Parar todo (`STOP`) y Rearmar (`RESET`) |
-| **E/S** | Salidas, Sensores, Recetas y Contadores (diagnóstico) |
+| **Sleep** | Apagar tras (min sin uso; 0 = no). Abre ya editando el valor |
+| **Equipo** | Parar todo (`STOP`), Rearmar (`RESET`) y E/S (Salidas, Sensores, Recetas y Contadores) |
 
 Con **FAULT o E-STOP** la pantalla salta a AJUSTES: el motivo (`Fallo: HW` /
 `Parada emergencia`), qué hacer, y las funciones **Rearmar** (ya marcada: un
 pulso envía `RESET`) y **Equipo**.
+
+### Apagado (POWER)
+
+| Comando | Qué hace |
+|---|---|
+| `STOP POWER 0` | Apaga el equipo |
+| `SET POWER 0 TIME 15` | Apagado automático tras 15 min sin uso (0 = desactivado, máx. 240). Se guarda al momento |
+| `GET POWER 0` | `POWER TIME=15 IDLE=42`: minutos del apagado automático y segundos sin uso |
+
+**Apagar:** en la página **APAGAR** (símbolo de encendido en grande), **dos
+pulsos**: el primero marca Apagar (el símbolo se invierte) y el segundo apaga.
+Para no apagar: girar a Cancelar, pulsación larga o 10 s sin tocar. Si hay un
+muestreo, conteo o granel en curso, la página dice qué se pierde. El tiempo del
+apagado automático se ajusta en **AJUSTES → Sleep**. El equipo para todo (las sesiones abiertas quedan
+como abandonadas en el registro de campo), muestra `Apagando...`, toca la
+quinta bajando, corta los 3,3 V de los periféricos (EN del U1V11A, GPIO 27) y
+duerme el ESP32. Sin carga, el powerbank se apaga solo.
+
+**Encender:** pulsar el encoder. El pulsador pone 1k sobre la salida del
+powerbank y lo despierta; si el powerbank no se había apagado, despierta al
+ESP32. El equipo arranca desde cero (la muestra no se conserva).
+
+**Sin uso** (sin teclas, comandos ni cambios de peso de más de 2 g) durante el
+tiempo configurado, se apaga solo. Los últimos 30 s la pantalla lo avisa
+(`APAGADO AUTOMATICO`, `en 25 s`); cualquier tecla lo cancela. El `STOP`
+global no apaga.
 
 ---
 
@@ -588,8 +614,8 @@ No se admiten como paso: los comandos generales (`START`, `STOP`, `RESET`,
 | `GET RECIPE n STATE` | 1 si está en marcha |
 | `GET RECIPE n STEP` | Paso en curso (1..n; 0 si no está en marcha) |
 
-También desde el menú de la pantalla: **Ajustes → E/S → Recetas → Start
-recipe 0..3** y **Parar todo**. Las recetas se editan solo por consola.
+También desde el menú de la pantalla: **Ajustes → Equipo → E/S → Recetas →
+Start recipe 0..3** y **Parar todo**. Las recetas se editan solo por consola.
 
 Cómo avanza:
 1. Ejecuta un paso por vuelta del programa principal.

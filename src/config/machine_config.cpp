@@ -98,6 +98,11 @@ void config_defaults_bulk(MachineConfig *cfg)
     cfg->bulk.target = 0;
 }
 
+void config_defaults_power(MachineConfig *cfg)
+{
+    cfg->power.auto_off_min = 15; // acordado (2026-12-12)
+}
+
 void machine_config_set_defaults(MachineConfig *cfg)
 {
     memset(cfg, 0, sizeof(*cfg));
@@ -114,4 +119,5 @@ void machine_config_set_defaults(MachineConfig *cfg)
     config_defaults_scale(cfg);
     config_defaults_pack(cfg);
     config_defaults_bulk(cfg);
+    config_defaults_power(cfg);
 }

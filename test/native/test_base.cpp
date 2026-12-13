@@ -43,6 +43,7 @@
 #include "modules/ui/menu_format.h"
 #include "modules/ui/dashboard.h"
 #include "modules/ui/settings_page.h"
+#include "modules/ui/power_page.h"
 #include "modules/ui/scale_page.h"
 #include "modules/system/system.h"
 #include "modules/display/display_select.h"
@@ -2037,7 +2038,7 @@ static void test_dashboard()
     net_init();
     telnet_set_password("");
 
-    static const char *const NORMAL[] = {"Reloj", "Equipo", "E/S"};
+    static const char *const NORMAL[] = {"Reloj", "Sleep", "Equipo"};
     static const char *const STOPPED[] = {"Rearmar", "Equipo"};
     MenuView view;
     settings_page_render(NORMAL, 3, -1, &view);
@@ -2046,8 +2047,8 @@ static void test_dashboard()
           "ajustes: título (sin hora: reloj sin ajustar)");
     check(strcmp(view.lines[1], "WiFi apagada") == 0 && strcmp(view.lines[2], "Activo 3h12m") == 0,
           "ajustes: sin red, tiempo encendido");
-    check(strstr(view.lines[3], "Reloj") && strstr(view.lines[3], "Equipo") && strstr(view.lines[3], "E/S"),
-          "ajustes: funciones Reloj, Equipo y E/S");
+    check(strstr(view.lines[3], "Reloj") && strstr(view.lines[3], "Sleep") && strstr(view.lines[3], "Equipo"),
+          "ajustes: funciones Reloj, Sleep y Equipo");
 
     net_start("Planta", "secreta123");
     fake_wifi_set_status(WIFI_DRV_CONNECTED);
@@ -2077,9 +2078,30 @@ static void test_dashboard()
     settings_page_render(NORMAL, 3, -1, &view);
     check(strcmp(view.lines[2], "Activo 2d05h") == 0, "ajustes: más de un día");
 
-    check(dashboard_next_page(DASH_SCALE, 1) == DASH_BULK && dashboard_next_page(DASH_SETTINGS, 1) == DASH_SCALE &&
-              dashboard_next_page(DASH_SCALE, -1) == DASH_SETTINGS,
-          "páginas: siguiente y anterior con vuelta");
+    check(dashboard_next_page(DASH_SCALE, 1) == DASH_BULK && dashboard_next_page(DASH_POWER, 1) == DASH_SCALE &&
+              dashboard_next_page(DASH_SCALE, -1) == DASH_POWER,
+          "páginas: siguiente y anterior con vuelta; APAGAR a un giro a la izquierda");
+
+    static const char *const OFF[] = {"Apagar"};
+    static const char *const ARMED[] = {"Apagar", "Cancelar"};
+    power_page_format(PowerBusy::NONE, false, OFF, 1, -1, &view);
+    check_widths(view, "apagar: 4 líneas de 20 como máximo");
+    check(strncmp(view.lines[0], "APAGAR", 6) == 0 && view.icon == MENU_ICON_POWER && !view.big_hl &&
+              strcmp(view.lines[1], "Pulse dos veces") == 0 && view.lines[2][0] == '\0' &&
+              strstr(view.lines[3], "Apagar") != nullptr,
+          "apagar: símbolo grande, nada en curso");
+    power_page_format(PowerBusy::COUNT, false, OFF, 1, -1, &view);
+    check(strcmp(view.lines[2], "Se pierde la muestra") == 0, "apagar: conteo en curso");
+    power_page_format(PowerBusy::BULK, true, ARMED, 2, 0, &view);
+    check_widths(view, "apagar armada: 4 líneas de 20 como máximo");
+    check(view.big_hl && strcmp(view.lines[1], "Pulse para apagar") == 0 &&
+              strcmp(view.lines[2], "Se pierde el granel") == 0 && view.hl_line == 3 && view.hl_col <= 1,
+          "apagar: primer pulso, Apagar marcada y símbolo en negativo");
+    power_page_format(PowerBusy::NONE, true, ARMED, 2, 1, &view);
+    check(!view.big_hl && strcmp(view.lines[1], "Pulse para cancelar") == 0, "apagar: girar pasa a Cancelar");
+    power_warning_format(25, &view);
+    check_widths(view, "aviso de apagado automático: 4 líneas de 20 como máximo");
+    check(strcmp(view.lines[2], "en 25 s") == 0, "aviso de apagado automático: segundos restantes");
 }
 
 static Event counter_event(EventType type, uint8_t id, ParamType param = PARAM_UNKNOW, int32_t value = 0)

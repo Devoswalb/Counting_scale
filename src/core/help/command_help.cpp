@@ -121,6 +121,13 @@ static const char *const PACK_EXAMPLES[] = {
     nullptr,
 };
 
+static const char *const POWER_EXAMPLES[] = {
+    "STOP POWER 0             shut down (encoder button powers on)",
+    "SET POWER 0 TIME 15      auto power-off after 15 min idle (0 = off)",
+    "GET POWER 0              auto power-off and idle time",
+    nullptr,
+};
+
 static const char *const BULK_EXAMPLES[] = {
     "START BULK 0             count small pieces in bulk",
     "SET BULK 0 TARE 1        tare with the empty tray",
@@ -182,6 +189,8 @@ static const DomainHelp DOMAIN_HELP[] = {
      "SAVE PACK 0        stores VERIFY, VBOOST and VSPAN"},
     {DOMAIN_BULK, "bulk counting (small pieces)", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_COUNTER), BULK_EXAMPLES,
      "SAVE BULK 0        stores PIECES, CV, NOISE and TARGET"},
+    {DOMAIN_POWER, "power-off", 0, POWER_EXAMPLES,
+     "no SAVE: TIME is saved at once"},
     {DOMAIN_LOG, "field log tables", BIT64(PARAM_STATE) | BIT64(PARAM_VALUE) | BIT64(PARAM_COUNTER), LOG_EXAMPLES,
      "written to flash as they happen"},
     {DOMAIN_SAMPLE, "piece sampling", BIT64(PARAM_STATE) | BIT64(PARAM_COUNTER), SAMPLE_EXAMPLES,

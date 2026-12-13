@@ -58,10 +58,10 @@ void buzzer_play(uint16_t freq, uint16_t duration, uint8_t repeat)
     start_note();
 }
 
-void buzzer_chime(uint16_t low, uint16_t high, uint16_t duration)
+void buzzer_chime(uint16_t first, uint16_t second, uint16_t duration)
 {
-    _notes[0] = {low, duration};
-    _notes[1] = {high, static_cast<uint16_t>(duration * 2)};
+    _notes[0] = {first, duration};
+    _notes[1] = {second, static_cast<uint16_t>(duration * 2)};
     _note_count = 2;
     _note_index = 0;
     _gap_ms = BUZZER_LEGATO_MS;
@@ -71,6 +71,16 @@ void buzzer_chime(uint16_t low, uint16_t high, uint16_t duration)
 void buzzer_ok(void)
 {
     buzzer_chime(BUZZER_OK_LOW, BUZZER_OK_LOW * 3 / 2, BUZZER_OK_MS);
+}
+
+void buzzer_off(void)
+{
+    buzzer_chime(BUZZER_OK_LOW * 3 / 2, BUZZER_OK_LOW, BUZZER_OK_MS);
+}
+
+bool buzzer_busy(void)
+{
+    return _state != 0;
 }
 
 void buzzer_tick(void)

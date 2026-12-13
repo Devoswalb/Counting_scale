@@ -12,6 +12,7 @@
 #include "input/recipe/recipe_runner.h"
 #include "modules/net/net.h"
 #include "modules/output/output.h"
+#include "modules/power/power.h"
 #include "modules/safety/estop.h"
 #include "modules/scale/scale.h"
 #include "modules/sensor/sensor.h"
@@ -39,6 +40,7 @@ void app_run()
     // Servicios.
     net_update(); // WiFi y dashboard web
     clock_update();
+    power_update(); // apagado automático
 
     // Salidas.
     ui_update();

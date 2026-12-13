@@ -46,6 +46,14 @@ constexpr uint8_t PIN_HX711_SCK = 18;  // reloj (salida)
 
 // Sin pedal (2026-12-03): cada pesada se toma al estabilizarse.
 
-// GPIO libres: 13, 14, 16, 17, 23 y 27. El 14 emite una señal durante el arranque:
+// --- Energía (modules/power/power.h) ---
+// EN del regulador Pololu U1V11A (3,3 V de los periféricos): alto = encendido.
+// RTC GPIO: se mantiene bajo durante el deep sleep. Poner 100k a GND.
+// El pulsador del encoder (PIN_ENC_SW, RTC GPIO) además enciende: pone 1k
+// sobre la salida del powerbank (lo despierta) y despierta al ESP32 del
+// deep sleep; va al GPIO por un diodo Schottky (ánodo en el GPIO).
+constexpr uint8_t PIN_PWR_EN = 27;
+
+// GPIO libres: 13, 14, 16, 17 y 23. El 14 emite una señal durante el arranque:
 // usarlo solo como entrada. 16 y 17 están reservados para el estado del
 // cargador de la batería (futuro). Para más E/S: expansor MCP23017 en el bus I2C.

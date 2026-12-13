@@ -52,6 +52,7 @@ static const Section SECTIONS[] = {
     {"scl", CONFIG_VER_SCALE, offsetof(MachineConfig, scale), MEMBER_SIZE(MachineConfig, scale), config_defaults_scale},
     {"pkg", CONFIG_VER_PACK, offsetof(MachineConfig, pack), MEMBER_SIZE(MachineConfig, pack), config_defaults_pack},
     {"blk", CONFIG_VER_BULK, offsetof(MachineConfig, bulk), MEMBER_SIZE(MachineConfig, bulk), config_defaults_bulk},
+    {"pwr", CONFIG_VER_POWER, offsetof(MachineConfig, power), MEMBER_SIZE(MachineConfig, power), config_defaults_power},
 };
 
 constexpr size_t SECTION_COUNT = sizeof(SECTIONS) / sizeof(SECTIONS[0]);

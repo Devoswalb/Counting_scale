@@ -23,7 +23,7 @@ static bool drawn = false;
 
 // Modelos de tamaño fijo: la letra se elige para el número más ancho de cada
 // clase, así no cambia de tamaño mientras el valor varía.
-#define BIG_TEMPLATE_GRAMS "0000.000"  // 2000.000 g
+#define BIG_TEMPLATE_GRAMS "0000.00"   // 2000.00 g
 #define BIG_TEMPLATE_OTHER "~00000"    // ~12345 pz
 
 // Letras de mayor a menor: se usa la primera que quepa. "_tr" (ASCII) y no

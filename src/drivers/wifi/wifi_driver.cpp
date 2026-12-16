@@ -6,11 +6,42 @@
 #include <string.h>
 
 static bool requested = false;
+static volatile uint8_t last_reason = 0; // motivo de la última desconexión (wifi_err_reason_t)
+static bool handler_set = false;
+
+static void on_disconnected(WiFiEvent_t event, WiFiEventInfo_t info)
+{
+    (void)event;
+    last_reason = info.wifi_sta_disconnected.reason;
+}
+
+// Motivos que no se arreglan reintentando la misma red.
+static bool definitive(uint8_t reason)
+{
+    switch (reason)
+    {
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_NO_AP_FOUND:
+    case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
+    case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+        return true;
+    default:
+        return false;
+    }
+}
 
 bool wifi_drv_begin(const char *ssid, const char *pass)
 {
     if (!ssid || !ssid[0])
         return false;
+    if (!handler_set)
+    {
+        WiFi.onEvent(on_disconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+        handler_set = true;
+    }
+    last_reason = 0;
     WiFi.persistent(false);   // las credenciales las guarda el firmware, no el núcleo
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
@@ -32,7 +63,10 @@ WifiDrvStatus wifi_drv_status(void)
 {
     if (!requested)
         return WIFI_DRV_IDLE;
-    switch (WiFi.status())
+    const wl_status_t st = WiFi.status();
+    if (st != WL_CONNECTED && definitive(last_reason))
+        return WIFI_DRV_FAILED;
+    switch (st)
     {
     case WL_CONNECTED:
         return WIFI_DRV_CONNECTED;
@@ -41,6 +75,37 @@ WifiDrvStatus wifi_drv_status(void)
         return WIFI_DRV_FAILED;
     default:
         return WIFI_DRV_CONNECTING;
+    }
+}
+
+uint8_t wifi_drv_fail_code(void)
+{
+    return last_reason;
+}
+
+const char *wifi_drv_fail_reason(void)
+{
+    switch (last_reason)
+    {
+    case 0:
+        return "no answer from the network";
+    case WIFI_REASON_AUTH_FAIL:
+    case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+    case WIFI_REASON_HANDSHAKE_TIMEOUT:
+        return "wrong password?";
+    case WIFI_REASON_NO_AP_FOUND:
+        return "network not found (5 GHz only or out of range?)";
+    case WIFI_REASON_NO_AP_FOUND_W_COMPATIBLE_SECURITY:
+    case WIFI_REASON_NO_AP_FOUND_IN_AUTHMODE_THRESHOLD:
+        return "security not supported (WPA3-only or enterprise?)";
+    case WIFI_REASON_ASSOC_FAIL:
+    case WIFI_REASON_CONNECTION_FAIL:
+    case WIFI_REASON_ASSOC_TOOMANY:
+        return "the router refused the connection";
+    case WIFI_REASON_BEACON_TIMEOUT:
+        return "signal lost";
+    default:
+        return "disconnected";
     }
 }
 

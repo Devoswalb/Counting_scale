@@ -247,7 +247,7 @@ segundo. Con `NO_DATA` o `WIRING`, `RAW` sale como `----`. Con un fallo no
 hay lecturas estables y la página BALANZA lo indica; se recupera solo.
 
 **En la pantalla**, la primera página del dashboard es **BALANZA**: el peso
-neto en grande (`2000.000 g`) y el estado (`ESTABLE`, `SIM`, `SOBRECARGA`,
+neto en grande con dos decimales (`2000.00 g`) y el estado (`ESTABLE`, `SIM`, `SOBRECARGA`,
 `FALLO`). Con `ESTABLE` se muestra la media de la meseta y queda fija hasta
 que el peso se mueve. Abajo están sus funciones, **Tara** y **Ajustes**: pulsar entra a
 elegir, girar mueve la marca y el siguiente pulso activa la elegida

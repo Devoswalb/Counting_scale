@@ -3,12 +3,12 @@
 #include <stdint.h>
 #include "menu.h"
 
-// Página BALANZA del dashboard: el peso en grandes con el formato 2000.000 g
+// Página BALANZA del dashboard: el peso en grandes con el formato 2000.00 g
 // (la OLED lo dibuja con la letra más grande que quepa; la LCD, en texto) y
 // las funciones en pantalla en la última línea.
 //
 //   BALANZA     ESTABLE      línea 0: título y estado de la lectura
-//   2000.000 g               número grande (OLED) / línea 1 (LCD)
+//   2000.00 g                número grande (OLED) / línea 1 (LCD)
 //    Tara     Ajustes        línea 3: funciones; la elegida va entre corchetes
 //
 // Solo compone la vista a partir de los datos: quien la llama lee la balanza.

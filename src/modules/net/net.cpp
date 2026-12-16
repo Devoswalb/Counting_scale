@@ -1,6 +1,7 @@
 #include "net.h"
 
 #include <Arduino.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "drivers/wifi/wifi_driver.h"
@@ -264,7 +265,10 @@ void net_update(void)
         }
         else if (st == WIFI_DRV_FAILED || now - since >= NET_CONNECT_TIMEOUT_MS)
         {
-            const char *why = st == WIFI_DRV_FAILED ? "network not found or wrong password" : "timeout";
+            // Motivo del ESP32 (antes de parar la radio, que lo borra).
+            char why[72];
+            snprintf(why, sizeof(why), "%s%s (reason %u)", st == WIFI_DRV_FAILED ? "" : "timeout, ",
+                     wifi_drv_fail_reason(), static_cast<unsigned>(wifi_drv_fail_code()));
             wifi_drv_stop();
             if (++order_pos < order_count)
             {

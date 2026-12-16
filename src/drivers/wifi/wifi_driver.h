@@ -19,6 +19,13 @@ bool wifi_drv_begin(const char *ssid, const char *pass); // pass "" = red abiert
 void wifi_drv_stop(void);
 WifiDrvStatus wifi_drv_status(void);
 
+// Motivo de la última desconexión del intento en curso, en texto corto
+// ("wrong password?", "network not found"...), y su código del ESP-IDF
+// (0 = ninguno). Con un motivo definitivo, wifi_drv_status() da FAILED sin
+// esperar al tiempo máximo.
+const char *wifi_drv_fail_reason(void);
+uint8_t wifi_drv_fail_code(void);
+
 bool wifi_drv_ip(char *out, size_t size); // "192.168.1.50"; false sin conexión
 int32_t wifi_drv_rssi(void);              // dBm (0 sin conexión)
 void wifi_drv_mac(char *out, size_t size); // "AA:BB:CC:DD:EE:FF"

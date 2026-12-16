@@ -111,6 +111,8 @@ void wifi_drv_stop()
 }
 
 WifiDrvStatus wifi_drv_status() { return requested ? status : WIFI_DRV_IDLE; }
+const char *wifi_drv_fail_reason() { return status == WIFI_DRV_FAILED ? "wrong password?" : "no answer from the network"; }
+uint8_t wifi_drv_fail_code() { return status == WIFI_DRV_FAILED ? 15 : 0; }
 
 bool wifi_drv_ip(char *out, size_t size)
 {

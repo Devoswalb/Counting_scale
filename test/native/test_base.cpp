@@ -1166,11 +1166,15 @@ static void test_scale_page()
 {
     char text[16];
     menu_format_grams(text, sizeof(text), 2000000L);
-    check(strcmp(text, "2000.000") == 0, "gramos: formato 2000.000");
+    check(strcmp(text, "2000.00") == 0, "gramos: formato 2000.00");
     menu_format_grams(text, sizeof(text), 0);
-    check(strcmp(text, "0.000") == 0, "gramos: cero");
-    menu_format_grams(text, sizeof(text), -5);
-    check(strcmp(text, "-0.005") == 0, "gramos: negativo con cero delante");
+    check(strcmp(text, "0.00") == 0, "gramos: cero");
+    menu_format_grams(text, sizeof(text), -15);
+    check(strcmp(text, "-0.02") == 0, "gramos: negativo con cero delante, redondeado");
+    menu_format_grams(text, sizeof(text), -4);
+    check(strcmp(text, "0.00") == 0, "gramos: lo que redondea a cero va sin signo");
+    menu_format_grams(text, sizeof(text), 1234994);
+    check(strcmp(text, "1234.99") == 0, "gramos: redondeo hacia abajo");
 
     const char *const labels[] = {"Tara", "Ajustes"};
     char line[21];
@@ -1201,8 +1205,8 @@ static void test_scale_page()
     MenuView view;
     scale_page_format(data, labels, 2, 0, &view);
     check(strcmp(view.lines[0], "BALANZA      ESTABLE") == 0, "balanza: título y estado");
-    check(strcmp(view.big, "1234.567") == 0 && strcmp(view.big_unit, "g") == 0, "balanza: número grande y unidad");
-    check(strcmp(view.lines[1], "          1234.567 g") == 0 && view.lines[2][0] == '\0',
+    check(strcmp(view.big, "1234.57") == 0 && strcmp(view.big_unit, "g") == 0, "balanza: número grande y unidad");
+    check(strcmp(view.lines[1], "           1234.57 g") == 0 && view.lines[2][0] == '\0',
           "balanza: el peso en texto para la LCD, sin línea de detalle");
     check(view.hl_line == 3 && view.hl_col == 2 && view.hl_len == 6, "balanza: función elegida resaltada");
 
@@ -1784,7 +1788,7 @@ static void test_net()
     reset_console_capture();
     fake_wifi_set_status(WIFI_DRV_FAILED);
     net_update();
-    check(net_state() == NET_RETRY && logged("network not found or wrong password"), "red no encontrada o clave mala");
+    check(net_state() == NET_RETRY && logged("wrong password? (reason 15)"), "clave mala: se informa el motivo del ESP32");
 
     net_stop();
     check(net_state() == NET_OFF && fake_wifi_stops() == 3, "STOP apaga la WiFi");

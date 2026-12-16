@@ -809,7 +809,7 @@ static void test_count_page_packing()
     p.start(&s);
     count_view(s, p, d, &v);
     check(count_stage(s, p) == CountStage::BAG && strcmp(v.lines[0], "CONTEO   Ponga bolsa") == 0 &&
-              strcmp(v.big, "0.000") == 0 && strcmp(v.big_unit, "g") == 0,
+              strcmp(v.big, "0.00") == 0 && strcmp(v.big_unit, "g") == 0,
           "conteo: bolsa, peso en g");
 
     p.bag_tared();
@@ -949,7 +949,7 @@ static void test_bulk_page()
     b.start();
     data.net_mg = 12;
     bulk_page_format(b, data, labels, 2, 0, &v);
-    check(strcmp(v.lines[0], "GRANEL Vacie bandeja") == 0 && strcmp(v.big, "0.012") == 0 &&
+    check(strcmp(v.lines[0], "GRANEL Vacie bandeja") == 0 && strcmp(v.big, "0.01") == 0 &&
               strcmp(v.big_unit, "g") == 0 && v.hl_len > 0,
           "granel tarar: peso en g para ver el cero");
 

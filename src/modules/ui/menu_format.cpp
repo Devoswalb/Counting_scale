@@ -54,9 +54,11 @@ void menu_format_grams(char *out, size_t size, long mg)
 {
     if (!out || size == 0)
         return;
-    // Valor absoluto sin desbordar: se trabaja con unsigned long.
+    // Valor absoluto sin desbordar: se trabaja con unsigned long. Redondeo a
+    // centésimas de gramo; sin signo lo que redondea a cero.
     const unsigned long abs_mg = mg < 0 ? 0UL - static_cast<unsigned long>(mg) : static_cast<unsigned long>(mg);
-    snprintf(out, size, "%s%lu.%03lu", mg < 0 ? "-" : "", abs_mg / 1000UL, abs_mg % 1000UL);
+    const unsigned long cg = (abs_mg + 5UL) / 10UL;
+    snprintf(out, size, "%s%lu.%02lu", mg < 0 && cg > 0 ? "-" : "", cg / 100UL, cg % 100UL);
 }
 
 void menu_format_actions(char *out, size_t size, size_t width, const char *const *labels, unsigned count,

@@ -7,6 +7,13 @@ void power_page_format(PowerBusy busy, bool armed, const char *const *labels, un
 {
     page_begin(view);
     page_title(view, "APAGAR", "");
+    if (busy == PowerBusy::BLOCKED)
+    {
+        page_line(view->lines[1], "Conteo en curso");
+        page_line(view->lines[2], "Termine con Fin");
+        page_actions(view, labels, count, selected);
+        return;
+    }
     view->icon = MENU_ICON_POWER;
     const bool off_marked = armed && selected == 0;
     view->big_hl = off_marked ? 1 : 0;

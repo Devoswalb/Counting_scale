@@ -71,7 +71,10 @@ void warn_near_loss(flog::Table table)
 {
     if (recorder.log(table).near_loss())
         Console_Print(MSG_ERR, "LOG: %s nearly full, download it: the oldest rows will be overwritten",
-                      table == flog::Table::SESSIONS ? "sessions" : table == flog::Table::PIECES ? "pieces" : "packages");
+                      table == flog::Table::SESSIONS ? "sessions"
+                      : table == flog::Table::PIECES ? "pieces"
+                      : table == flog::Table::LOTS   ? "lots"
+                                                     : "packages");
 }
 } // namespace
 
@@ -152,6 +155,29 @@ void field_log_package(const weigh::Weighing &w)
     else if (w.attempt == 1 && recorder.log(flog::Table::PACKAGES).near_loss() &&
              w.package % 50 == 1) // no avisar en cada paquete
         warn_near_loss(flog::Table::PACKAGES);
+}
+
+bool field_log_lot(const flog::LotSummary &s)
+{
+    if (!ready)
+        return false;
+    if (!recorder.lot(s))
+    {
+        write_failed();
+        return false;
+    }
+    warn_near_loss(flog::Table::LOTS);
+    return true;
+}
+
+uint16_t field_log_last_lot(void)
+{
+    return ready ? recorder.last_lot() : 0;
+}
+
+bool field_log_lot_exists(uint16_t lot)
+{
+    return ready && recorder.lot_exists(lot);
 }
 
 flog::FieldRecorder *field_log_recorder(void)

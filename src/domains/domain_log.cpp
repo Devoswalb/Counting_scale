@@ -31,7 +31,7 @@ static void print_log(uint8_t id)
 
 void machine_log_handle(const Event &evt)
 {
-    if (evt.id > 2)
+    if (evt.id > 3)
         return;
     switch (evt.type)
     {
@@ -63,7 +63,7 @@ void machine_log_handle(const Event &evt)
 static bool log_get(uint8_t id, ParamType param, int32_t *out)
 {
     flog::FieldRecorder *rec = field_log_recorder();
-    if (id > 2 || !rec)
+    if (id > 3 || !rec)
         return false;
     const flog::RotatingLog &log = rec->log(table_of(id));
     switch (param)

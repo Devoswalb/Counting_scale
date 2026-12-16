@@ -20,6 +20,8 @@
 //     WAIT_PACKAGE  sin paquete                   paquetes      C F S D
 //     PACKAGE       paquete en la bandeja         cantidad pz   paquete y peso
 //     VERIFY        contar a mano                 piezas pz     "Cuente a mano"
+//   Al parar un conteo con paquetes, hasta responder:
+//     LOT           ¿guardar el lote?             número lote   paquetes y peso medio
 //
 // Solo compone la vista a partir de los datos (se prueba en el PC).
 
@@ -32,18 +34,27 @@ enum class CountStage : uint8_t
     BAG,
     WAIT_PACKAGE,
     PACKAGE,
-    VERIFY
+    VERIFY,
+    LOT
 };
 
-// Etapa de la página: la del conteo de paquetes si está en marcha; si no, la
-// del muestreo.
-CountStage count_stage(const weigh::SamplingSession &session, const weigh::PackCounter &packer);
+// Etapa de la página: la pregunta del lote si está pendiente; si no, la del
+// conteo de paquetes si está en marcha; si no, la del muestreo.
+CountStage count_stage(const weigh::SamplingSession &session, const weigh::PackCounter &packer,
+                       bool lot_pending = false);
 
 typedef struct
 {
     long net_mg;     // peso neto (etapa BAG)
     uint16_t entry;  // piezas contadas a mano que marca el operario (VERIFY)
-    bool editing;    // editando `entry` con el encoder
+    bool editing;    // editando `entry` (o el lote) con el encoder
+    // Pregunta del lote (etapa LOT):
+    bool lot_pending;
+    uint16_t lot;          // número propuesto
+    uint16_t lot_packages;
+    float lot_mean_g;
+    bool lot_repeated;     // ya hay un lote con ese número
+    bool lot_no_clock;     // sin fecha y hora
 } CountPageData;
 
 void count_page_format(const weigh::SamplingSession &session, const weigh::PackCounter &packer,

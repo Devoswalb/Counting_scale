@@ -725,6 +725,10 @@ static void test_packer()
     p.on_stable(0.0f, 0);
     check(p.stats().packages == 3 && p.stats().conform == 2 && p.stats().extra == 1 && p.stats().corrected == 1,
           "resumen: 3 paquetes, 2 conformes, 1 corregido");
+    check(p.stats().weighed == 3 && p.stats().pieces == 91 && fabs(p.stats().weight_min_g - 359.9f) < 1e-3 &&
+              fabs(p.stats().weight_max_g - 372.0f) < 1e-3 &&
+              fabs(p.stats().weight_mean_g() - (360.1 + 359.9 + 372.0) / 3.0) < 1e-3,
+          "lote: última pesada de cada paquete (piezas, peso medio, mín. y máx.)");
 
     // Verificación pedida, conteo que coincide.
     VerifyConfig always;
@@ -745,6 +749,7 @@ static void test_packer()
     p.on_stable(0.0f, 0);
     check(p.submit_k_real(29) == PackEvent::VERIFY_MISMATCH && p.stats().mismatches == 1 && p.boost_left() == 3,
           "conteo distinto: fallo y refuerzo");
+    check(p.stats().pieces == 91 + 30 + 29, "lote: piezas contadas a mano en los verificados");
 
     // Frecuencias al azar: 1 de cada 10, y 1 de cada 2 tras un fallo.
     VerifyConfig ten;
@@ -849,6 +854,29 @@ static void test_count_page_packing()
     d.editing = false;
     count_view(s, p, d, &v);
     check(strstr(v.lines[0], "Verif 1/5 !") != nullptr, "conteo: tras un fallo se ve el refuerzo");
+
+    // Pregunta del lote: tiene prioridad sobre el resto.
+    d.lot_pending = true;
+    d.lot = 42;
+    d.lot_packages = 42;
+    d.lot_mean_g = 152.3f;
+    count_view(s, p, d, &v);
+    check(count_stage(s, p, true) == CountStage::LOT && strncmp(v.lines[0], "GUARDAR LOTE ", 13) == 0 &&
+              strcmp(v.big, "0042") == 0 && v.big_unit[0] == 0 &&
+              strcmp(v.lines[2], "42 paq prom 152.30 g") == 0 && view_fits(v),
+          "lote: número de 4 cifras, paquetes y peso medio");
+    d.lot_repeated = true;
+    d.lot_no_clock = true;
+    d.lot_packages = 1234;
+    d.lot_mean_g = 1234.56f;
+    d.editing = true;
+    count_view(s, p, d, &v);
+    check(strcmp(v.lines[0], "GUARDAR     Repetido") == 0 && v.big_hl == 1 && view_fits(v) &&
+              strncmp(v.lines[2], "1234 paq", 8) == 0,
+          "lote repetido, editando, detalle recortado");
+    d.lot_repeated = false;
+    count_view(s, p, d, &v);
+    check(strcmp(v.lines[0], "GUARDAR     Sin hora") == 0, "lote sin hora");
 }
 
 static BulkConfig uniform_labels()

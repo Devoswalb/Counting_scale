@@ -79,6 +79,13 @@ struct PackStats
     uint16_t corrected = 0; // paquetes con más de una pesada
     uint16_t verified = 0;
     uint16_t mismatches = 0;
+    // Del lote, con la última pesada de cada paquete cerrado:
+    uint16_t weighed = 0;     // paquetes con pesada
+    uint32_t pieces = 0;      // piezas (las contadas a mano si se verificó)
+    double weight_sum_g = 0;  // peso neto: suma, mínimo y máximo
+    float weight_min_g = 0;
+    float weight_max_g = 0;
+    double weight_mean_g() const { return weighed ? weight_sum_g / weighed : 0.0; }
 };
 
 typedef void (*WeighingSink)(const Weighing &w, void *ctx);

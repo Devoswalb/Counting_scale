@@ -104,6 +104,18 @@ void PackCounter::close_package()
         }
         if (last_.attempt > 1)
             stats_.corrected++;
+        // Peso y piezas del lote: la última pesada (si se verifica, las piezas
+        // se corrigen con el conteo manual en submit_k_real).
+        const float w = last_.net_g;
+        if (stats_.weighed++ == 0)
+            stats_.weight_min_g = stats_.weight_max_g = w;
+        if (w < stats_.weight_min_g)
+            stats_.weight_min_g = w;
+        if (w > stats_.weight_max_g)
+            stats_.weight_max_g = w;
+        stats_.weight_sum_g += w;
+        if (last_.result.k_hat > 0)
+            stats_.pieces += static_cast<uint32_t>(last_.result.k_hat);
     }
 }
 
@@ -162,6 +174,8 @@ PackEvent PackCounter::submit_k_real(uint16_t k)
     if (state_ != PackState::VERIFY)
         return PackEvent::NONE;
     last_.k_real = k;
+    const uint32_t calc = last_.result.k_hat > 0 ? static_cast<uint32_t>(last_.result.k_hat) : 0;
+    stats_.pieces = stats_.pieces - calc + k;
     flush();
     state_ = PackState::EMPTY;
     stats_.verified++;

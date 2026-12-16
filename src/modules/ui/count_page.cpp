@@ -13,8 +13,10 @@ using weigh::SessionMetrics;
 using weigh::SessionState;
 using weigh::Verdict;
 
-CountStage count_stage(const SamplingSession &s, const PackCounter &p)
+CountStage count_stage(const SamplingSession &s, const PackCounter &p, bool lot_pending)
 {
+    if (lot_pending)
+        return CountStage::LOT;
     switch (p.state())
     {
     case PackState::WAIT_BAG:
@@ -138,7 +140,8 @@ void count_page_format(const SamplingSession &s, const PackCounter &p, const Cou
     char status[MENU_LINE_LEN] = "";
     char *detail = view->lines[2];
 
-    switch (count_stage(s, p))
+    const char *title = "CONTEO";
+    switch (count_stage(s, p, data.lot_pending))
     {
     case CountStage::NO_SAMPLE:
         page_line(status, "Obj %ld", static_cast<long>(s.config().target));
@@ -222,8 +225,31 @@ void count_page_format(const SamplingSession &s, const PackCounter &p, const Cou
         number(view, data.entry, "pz", data.editing);
         page_line(detail, "Cuente a mano");
         break;
+
+    case CountStage::LOT:
+    {
+        // "GUARDAR LOTE"; con aviso, "GUARDAR" y el aviso (no caben juntos).
+        if (data.lot_repeated)
+            page_line(status, "Repetido");
+        else if (data.lot_no_clock)
+            page_line(status, "Sin hora");
+        title = status[0] ? "GUARDAR" : "GUARDAR LOTE";
+        char text[8];
+        snprintf(text, sizeof(text), "%04u", static_cast<unsigned>(data.lot));
+        page_big(view, text, "", data.editing); // el título ya dice LOTE
+        char line[32];
+        const unsigned n = data.lot_packages;
+        const double g = static_cast<double>(data.lot_mean_g);
+        snprintf(line, sizeof(line), "%u paq prom %.2f g", n, g);
+        if (strlen(line) > PAGE_WIDTH)
+            snprintf(line, sizeof(line), "%u paq prom %.1f g", n, g);
+        if (strlen(line) > PAGE_WIDTH)
+            snprintf(line, sizeof(line), "%u paq %.1f g", n, g);
+        page_line(detail, "%s", line);
+        break;
+    }
     }
 
-    page_title(view, "CONTEO", status);
+    page_title(view, title, status);
     page_actions(view, labels, count, selected);
 }

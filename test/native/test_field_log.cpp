@@ -211,6 +211,35 @@ static void test_recorder()
     FieldRecorder after(&fs);
     after.init();
     check(after.begin(0, 0) == 4, "tras borrar, el número no se repite");
+
+    // Lotes: resumen del conteo de paquetes.
+    check(after.last_lot() == 0 && !after.lot_exists(7), "sin lotes");
+    LotSummary ls;
+    ls.lot = 7;
+    ls.session = 4;
+    ls.duration_s = 600;
+    ls.target = 30;
+    ls.stats.packages = 3;
+    ls.stats.weighed = 3;
+    ls.stats.weight_sum_g = 1080.6;
+    ls.stats.weight_min_g = 359.9f;
+    ls.stats.weight_max_g = 360.5f;
+    ls.stats.pieces = 90;
+    ls.m = 30;
+    ls.unit_g = 12.004;
+    ls.cv = 0.0312;
+    ls.interrupted = true;
+    check(after.lot(ls), "lote guardado");
+    LotRecord lr;
+    after.log(Table::LOTS).read_last(&lr);
+    check(lr.lot == 7 && lr.session == 4 && lr.packages == 3 && lr.pieces == 90 && lr.mean_cg == 36020 &&
+              lr.min_cg == 35990 && lr.max_cg == 36050 && lr.unit_cg == 1200 && lr.cv_bp == 312 &&
+              (lr.flags & LOT_INTERRUPTED),
+          "fila de lote: pesos en cg, muestra, interrumpido");
+    ls.lot = 9;
+    after.lot(ls);
+    check(after.last_lot() == 9 && after.lot_exists(7) && !after.lot_exists(8), "último lote y lotes existentes");
+    check(after.clear_all() && after.log(Table::LOTS).count() == 0, "borrar todo borra los lotes");
 }
 
 // --- CSV -----------------------------------------------------------------------------
@@ -282,6 +311,44 @@ static void test_csv()
     k.result = static_cast<uint8_t>(PackageResult::CONFORM);
     csv_row(Table::PACKAGES, &k, line, sizeof(line));
     check(strcmp(line, "1,2,1,,0.00,0,0.00,0,0,conforme,,0") == 0, "paquete sin k_real ni fecha");
+
+    LotRecord l;
+    memset(&l, 0, sizeof(l));
+    l.lot = 42;
+    l.session = 5;
+    l.start_epoch = datetime_to_epoch(&dt);
+    l.end_epoch = l.start_epoch + 1800;
+    l.duration_s = 1800;
+    l.packages = 42;
+    l.target = 30;
+    l.pieces = 1261;
+    l.mean_cg = 15230;
+    l.min_cg = 15100;
+    l.max_cg = 15400;
+    l.conform = 40;
+    l.corrected = 2;
+    l.doubtful = 1;
+    l.verified = 1;
+    l.m = 30;
+    l.unit_cg = 507;
+    l.cv_bp = 412;
+    csv_row(Table::LOTS, &l, line, sizeof(line));
+    const std::string lot_row(line);
+    check(lot_row == "0042,5,2026-12-03 10:30:05,2026-12-03 11:00:05,1800,84.0,normal,42,30,1261,152.30,151.00,"
+                     "154.00,40,2,1,1,0,30,5.07,4.12",
+          "lote en CSV: número de 4 cifras, paquetes por hora");
+    size_t lot_commas = 0, lot_header_commas = 0;
+    for (char c : lot_row)
+        lot_commas += c == ',';
+    for (const char *c = csv_header(Table::LOTS); *c; c++)
+        lot_header_commas += *c == ',';
+    check(lot_commas == lot_header_commas && strcmp(csv_file_name(Table::LOTS), "lotes.csv") == 0,
+          "lote: tantas columnas como la cabecera");
+    l.flags = LOT_INTERRUPTED;
+    l.start_epoch = l.end_epoch = 0;
+    l.duration_s = 0;
+    csv_row(Table::LOTS, &l, line, sizeof(line));
+    check(strncmp(line, "0042,5,,,0,0.0,interrumpido,", 28) == 0, "lote sin reloj e interrumpido");
 
     // Tabla completa a trozos.
     MemFs fs;

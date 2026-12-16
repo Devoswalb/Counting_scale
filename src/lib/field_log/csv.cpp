@@ -98,6 +98,26 @@ size_t package_row(const PackageRecord &r, char *out, size_t size)
                            static_cast<unsigned long>(r.p_over_ppm), res, kreal, r.settle_ms);
     return finish(n, size);
 }
+size_t lot_row(const LotRecord &r, char *out, size_t size)
+{
+    char start[32], end[32], rate[16], mean[16], lo[16], hi[16], unit[16], cv[12];
+    date(start, sizeof(start), r.start_epoch);
+    date(end, sizeof(end), r.end_epoch);
+    // Paquetes por hora, con un decimal.
+    const long rate_d = r.duration_s ? static_cast<long>((static_cast<uint64_t>(r.packages) * 36000UL + r.duration_s / 2) / r.duration_s) : 0;
+    fixed(rate, sizeof(rate), rate_d, 1);
+    fixed(mean, sizeof(mean), r.mean_cg, 2);
+    fixed(lo, sizeof(lo), r.min_cg, 2);
+    fixed(hi, sizeof(hi), r.max_cg, 2);
+    fixed(unit, sizeof(unit), r.unit_cg, 2);
+    fixed(cv, sizeof(cv), r.cv_bp, 2);
+    const int n = snprintf(out, size, "%04u,%u,%s,%s,%lu,%s,%s,%u,%u,%lu,%s,%s,%s,%u,%u,%u,%u,%u,%u,%s,%s", r.lot,
+                           r.session, start, end, static_cast<unsigned long>(r.duration_s), rate,
+                           (r.flags & LOT_INTERRUPTED) ? "interrumpido" : "normal", r.packages, r.target,
+                           static_cast<unsigned long>(r.pieces), mean, lo, hi, r.conform, r.corrected, r.doubtful,
+                           r.verified, r.mismatches, r.m, unit, cv);
+    return finish(n, size);
+}
 } // namespace
 
 const char *csv_header(Table table)
@@ -110,6 +130,10 @@ const char *csv_header(Table table)
                "certeza_obj_pct,max_viable,excede_capacidad,piezas_ligeras,abandonada";
     case Table::PIECES:
         return "sesion,i,t_ms,peso_g,estado,t_estab_ms";
+    case Table::LOTS:
+        return "lote,sesion,inicio,fin,duracion_s,paquetes_h,cierre,paquetes,objetivo,piezas,peso_prom_g,"
+               "peso_min_g,peso_max_g,conformes,corregidos,dudosos,verificados,fallos_verif,muestra_m,"
+               "peso_unit_g,cv_pct";
     default:
         return "sesion,paquete,intento,t,peso_neto_g,k_calc,p_k_pct,p_corto_ppm,p_regalo_ppm,resultado,k_real,"
                "t_estab_ms";
@@ -124,6 +148,8 @@ const char *csv_file_name(Table table)
         return "sesiones.csv";
     case Table::PIECES:
         return "piezas.csv";
+    case Table::LOTS:
+        return "lotes.csv";
     default:
         return "paquetes.csv";
     }
@@ -147,6 +173,8 @@ size_t csv_row(Table table, const void *record, char *out, size_t size)
         return session_row(*static_cast<const SessionRecord *>(record), out, size);
     case Table::PIECES:
         return piece_row(*static_cast<const PieceRecord *>(record), out, size);
+    case Table::LOTS:
+        return lot_row(*static_cast<const LotRecord *>(record), out, size);
     default:
         return package_row(*static_cast<const PackageRecord *>(record), out, size);
     }

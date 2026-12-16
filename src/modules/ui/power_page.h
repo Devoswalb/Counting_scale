@@ -16,12 +16,16 @@
 //   Pulse dos veces             línea 1 (solo LCD): qué hacer
 //   Se pierde la muestra        línea 2: solo si hay algo en curso
 //          Apagar               línea 3: funciones
+//
+// Con un conteo de paquetes abierto no se apaga (BLOCKED): sin símbolo,
+// "Conteo en curso / Termine con Fin" y la función "Ir a conteo".
 
 enum class PowerBusy : uint8_t
 {
     NONE,  // nada en curso
     COUNT, // muestreo o conteo de paquetes: se pierde la muestra
-    BULK   // conteo a granel en curso
+    BULK,   // conteo a granel en curso
+    BLOCKED // conteo de paquetes abierto o su lote sin responder: no se apaga
 };
 
 // `armed`: tras el primer pulso (funciones Apagar / Cancelar); con Apagar

@@ -1,6 +1,7 @@
 #include "domain_power.h"
 
 #include "config/machine_config.h"
+#include "modules/packing/packing.h"
 #include "modules/console/console.h"
 #include "modules/persistence/persistence.h"
 #include "modules/power/power.h"
@@ -30,7 +31,10 @@ void machine_power_handle(const Event &evt)
     switch (evt.type)
     {
     case EVT_STOP:
-        power_shutdown();
+        if (packing_busy())
+            Console_Print(MSG_ERR, "POWER: counting open, finish it first (STOP PACK 0, then SET PACK 0 LOT <n> | -1)");
+        else
+            power_shutdown();
         break;
     case EVT_SET:
         if (evt.param == PARAM_TIME)

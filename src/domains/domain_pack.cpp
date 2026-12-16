@@ -33,6 +33,10 @@ static void print_pack(void)
                       static_cast<long>(w.result.k_hat), VERDICT_NAMES[static_cast<int>(w.result.verdict)],
                       w.result.p_k_hat * 100.0, w.result.p_short * 100.0, w.result.p_over * 100.0);
     }
+    if (packing_lot_pending())
+        Console_Print(MSG_OUT, "  lot pending: %u packages, proposed %04u%s. SET PACK 0 LOT <n> | -1",
+                      static_cast<unsigned>(packing_lot_packages()), static_cast<unsigned>(packing_lot_entry()),
+                      packing_lot_repeated() ? " (repeated)" : "");
 }
 
 static void set_verify(ParamType param, int32_t value)
@@ -61,6 +65,10 @@ static void handle_set(const Event &evt)
         if (!packing_submit(static_cast<uint16_t>(evt.value)))
             Console_Print(MSG_ERR, "PACK: no verification pending");
         break;
+    case PARAM_LOT:
+        if (!packing_lot_answer(evt.value))
+            Console_Print(MSG_ERR, "PACK: no lot to save (stop a counting with packages first)");
+        break;
     case PARAM_VERIFY:
     case PARAM_VBOOST:
     case PARAM_VSPAN:
@@ -71,7 +79,7 @@ static void handle_set(const Event &evt)
         Console_Print(MSG_ERR, "PACK: STATE and COUNT are read-only");
         break;
     default:
-        Console_Print(MSG_ERR, "Usage: SET PACK 0 TARE 1 | KREAL <n> | VERIFY <n> | VBOOST <n> | VSPAN <n>");
+        Console_Print(MSG_ERR, "Usage: SET PACK 0 TARE 1 | KREAL <n> | LOT <n>|-1 | VERIFY <n> | VBOOST <n> | VSPAN <n>");
         break;
     }
 }
@@ -89,7 +97,9 @@ void machine_pack_handle(const Event &evt)
         handle_set(evt);
         break;
     case EVT_START:
-        if (!packing_start())
+        if (packing_lot_pending())
+            Console_Print(MSG_ERR, "PACK: answer the lot question first (SET PACK 0 LOT <n> | -1)");
+        else if (!packing_start())
             Console_Print(MSG_ERR, "PACK: finish a sampling first (START SAMPLE 0 ... STOP SAMPLE 0)");
         break;
     case EVT_STOP:
@@ -135,6 +145,9 @@ static bool pack_get(uint8_t id, ParamType param, int32_t *out)
         return true;
     case PARAM_KREAL:
         *out = packing_entry();
+        return true;
+    case PARAM_LOT:
+        *out = packing_lot_pending() ? packing_lot_entry() : -1;
         return true;
     default:
         return false;

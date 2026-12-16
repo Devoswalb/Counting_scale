@@ -21,7 +21,7 @@
 // se guarda aparte, en un archivo que no se borra.
 //
 // Capacidad (partición de datos de 128 KB): sesiones 2 × 64, piezas 2 × 1024,
-// paquetes 2 × 640.
+// paquetes 2 × 640, lotes 2 × 128.
 
 namespace flog
 {
@@ -38,12 +38,32 @@ bool piece_state_for(weigh::SampleEvent event, PieceState *out);
 // Resultado de una pregunta (SUSPECT_DOUBLE o SUSPECT_RANGE) ya respondida.
 PieceState piece_state_resolved(weigh::SampleEvent kind, weigh::Decision decision);
 
+// Resumen de un conteo de paquetes (lo arma el modo conteo al pararlo).
+struct LotSummary
+{
+    uint16_t lot = 0;
+    uint16_t session = 0;
+    uint32_t start_epoch = 0; // 0 sin reloj
+    uint32_t end_epoch = 0;
+    uint32_t duration_s = 0;
+    bool interrupted = false;
+    int32_t target = 0;
+    weigh::PackStats stats;
+    uint16_t m = 0;          // piezas de la muestra
+    double unit_g = 0.0;     // peso unitario de la muestra
+    double cv = 0.0;         // CV de la muestra (fracción)
+};
+
+// Fila de lote de un resumen.
+void lot_record_from(const LotSummary &s, LotRecord *out);
+
 class FieldRecorder
 {
 public:
     static const uint32_t SESSION_SEGMENT = 64;
     static const uint32_t PIECE_SEGMENT = 1024;
     static const uint32_t PACKAGE_SEGMENT = 640;
+    static const uint32_t LOT_SEGMENT = 128;
 
     explicit FieldRecorder(LogFs *fs);
 
@@ -59,6 +79,11 @@ public:
 
     // Necesita un muestreo empezado desde el arranque (su número de sesión).
     bool package(const weigh::Weighing &w, uint32_t epoch);
+    bool lot(const LotSummary &s);
+    // Último lote guardado (0 si no hay ninguno en la tabla).
+    uint16_t last_lot();
+    // ¿Ya hay una fila con este número de lote?
+    bool lot_exists(uint16_t lot);
 
     RotatingLog &log(Table table);
     bool clear(Table table);
@@ -69,6 +94,7 @@ private:
     RotatingLog sessions_;
     RotatingLog pieces_;
     RotatingLog packages_;
+    RotatingLog lots_;
     uint16_t last_session_ = 0;
     uint16_t session_ = 0;
     bool open_ = false;

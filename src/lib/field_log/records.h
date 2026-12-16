@@ -14,7 +14,8 @@ enum class Table : uint8_t
 {
     SESSIONS,
     PIECES,
-    PACKAGES
+    PACKAGES,
+    LOTS
 };
 
 // Cada salto del muestreo, con su resultado final.
@@ -49,6 +50,8 @@ constexpr uint8_t SESSION_MODEL_VALID = 1 << 2;
 constexpr uint8_t SESSION_ABANDONED = 1 << 3; // se empezó otro muestreo (o se canceló) sin terminar
 
 constexpr uint16_t K_REAL_NONE = 0xFFFF;
+
+constexpr uint8_t LOT_INTERRUPTED = 1 << 0; // el conteo se paró sin "Fin" (otro modo, muestreo perdido)
 
 #pragma pack(push, 1)
 
@@ -109,10 +112,39 @@ struct PackageRecord
     uint16_t reserved;
 };
 
+// Resumen de una sesión de conteo de paquetes, si el operario lo guarda.
+// Pesos y piezas con la última pesada de cada paquete.
+struct LotRecord
+{
+    uint16_t lot;          // número de lote (0..9999)
+    uint16_t session;      // sesión del muestreo usado
+    uint32_t start_epoch;  // 0 si el reloj no estaba ajustado
+    uint32_t end_epoch;
+    uint32_t duration_s;
+    uint16_t packages;
+    uint16_t target;
+    uint32_t pieces;       // k_real si se verificó, si no k calculada
+    int32_t mean_cg;       // peso neto de los paquetes
+    int32_t min_cg;
+    int32_t max_cg;
+    uint16_t conform;
+    uint16_t corrected;
+    uint16_t doubtful;
+    uint16_t verified;
+    uint16_t mismatches;
+    uint16_t m;            // piezas de la muestra
+    int32_t unit_cg;       // peso unitario de la muestra
+    uint16_t cv_bp;        // CV de la muestra, centésimas de %
+    uint8_t flags;         // LOT_*
+    uint8_t reserved;
+};
+
 #pragma pack(pop)
 
 static_assert(sizeof(SessionRecord) == 72, "SessionRecord: formato en flash");
 static_assert(sizeof(PieceRecord) == 16, "PieceRecord: formato en flash");
 static_assert(sizeof(PackageRecord) == 32, "PackageRecord: formato en flash");
+static_assert(sizeof(LotRecord) == 56, "LotRecord: formato en flash");
+static_assert(sizeof(LotRecord) <= sizeof(SessionRecord), "csv_stream: SessionRecord es el más grande");
 
 } // namespace flog

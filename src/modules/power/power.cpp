@@ -67,7 +67,8 @@ uint32_t power_idle_s(void)
 uint32_t power_auto_off_remaining_ms(void)
 {
     const uint16_t minutes = machine_config_get()->power.auto_off_min;
-    if (minutes == 0)
+    // Sin límite con un conteo de paquetes abierto (o su lote sin responder).
+    if (minutes == 0 || packing_busy())
         return UINT32_MAX;
     const uint32_t limit = static_cast<uint32_t>(minutes) * 60000UL;
     const uint32_t idle = millis() - last_activity;
@@ -137,7 +138,7 @@ void power_shutdown(void)
     Console_Print(MSG_LOG, "POWER: off (encoder button powers on)");
 
     // Modos: las sesiones abiertas quedan como abandonadas en el registro.
-    packing_stop();
+    packing_stop(true);
     bulk_stop();
     sampling_cancel();
     machine_safe_stop_all(); // actuadores apagados

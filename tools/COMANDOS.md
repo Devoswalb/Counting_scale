@@ -99,9 +99,13 @@ pulso envía `RESET`) y **Equipo**.
 
 | Comando | Qué hace |
 |---|---|
-| `STOP POWER 0` | Apaga el equipo |
+| `STOP POWER 0` | Apaga el equipo. Se rechaza con un conteo de paquetes abierto o su lote sin responder |
 | `SET POWER 0 TIME 15` | Apagado automático tras 15 min sin uso (0 = desactivado, máx. 240). Se guarda al momento |
 | `GET POWER 0` | `POWER TIME=15 IDLE=42`: minutos del apagado automático y segundos sin uso |
+
+Con un conteo de paquetes abierto (o la pregunta del lote sin responder) el
+equipo no se apaga: la página APAGAR muestra `Conteo en curso / Termine con
+Fin` con la función **Ir a conteo**, y el apagado automático espera.
 
 **Apagar:** en la página **APAGAR** (símbolo de encendido en grande), **dos
 pulsos**: el primero marca Apagar (el símbolo se invierte) y el segundo apaga.
@@ -337,6 +341,7 @@ el dashboard salta a ella al cambiar de etapa:
 | Sin paquete | paquetes cerrados | **Tarar**, **Fin**, **Ajustes** |
 | Paquete | cantidad; arriba el veredicto | **Terminar**, **Ajustes** |
 | Verificar | piezas contadas a mano | **Listo**, **Cambiar** |
+| Guardar lote | número de lote (4 cifras); debajo `42 paq prom 152.30 g`; arriba `Repetido` o `Sin hora` si toca | **Guardar** (ya marcada), **Cambiar**, **No** |
 
 **Ajustes** abre el submenú **Conteo**: objetivo, riesgos, variación de la
 bolsa, verificación (`VERIFY`, `VBOOST`, `VSPAN`) y márgenes del muestreo;
@@ -372,10 +377,20 @@ se cambian durante el conteo). Sin pedal: cada lectura estable se evalúa sola.
 
 **Terminar** (o **Fin**) para el conteo. Un muestreo nuevo para el conteo.
 
+**Lote.** Al parar un conteo con al menos un paquete, la página pregunta si
+se guarda el resumen como lote (tabla `lotes.csv`, `LOG 3`). El número
+propuesto es el último guardado + 1; **Cambiar** lo ajusta con el encoder
+(girar rápido avanza de 100 en 100). Se admite repetir un número (avisa
+`Repetido`). Sin reloj ajustado se guarda sin fechas (`Sin hora`). Mientras
+no se responda, el conteo sigue abierto: no se puede empezar otro ni apagar.
+Desde la consola: `SET PACK 0 LOT <n>` guarda con ese número, `SET PACK 0 LOT
+-1` no guarda. Un conteo sin paquetes no pregunta.
+
 | Parámetro | Rango | Efecto |
 |---|---|---|
 | `TARE` | 1 | Tara con la bolsa vacía (sin paquete en la bandeja) |
 | `KREAL` | 0..2000 | Piezas contadas a mano del paquete que se verifica |
+| `LOT` | -1..9999 | Responde a la pregunta del lote: guardarlo con ese número, o -1 para no guardarlo. `GET PACK 0 LOT`: el número propuesto (-1 sin pregunta) |
 | `VERIFY` | 0..10000 | Verificar 1 de cada N paquetes (0 = nunca; 100 de fábrica) |
 | `VBOOST` | 1..1000 | Tras un fallo, 1 de cada N (5) |
 | `VSPAN` | 0..10000 | Paquetes con la verificación reforzada (50) |
@@ -453,17 +468,23 @@ puede equivocarse.
 
 El granel no se guarda en el registro de campo.
 
-### LOG: registro de campo, id 0..2
+### LOG: registro de campo, id 0..3
 
 Cada muestreo queda registrado en la flash (LittleFS) para analizar después el
-método con datos reales. Hay tres tablas: **0** sesiones (una fila por muestreo,
+método con datos reales. Hay cuatro tablas: **0** sesiones (una fila por muestreo,
 al terminarlo o abandonarlo), **1** piezas (una fila por cada salto, incluidos
-los descartados y las retiradas) y **2** paquetes (una fila por pesada del
-conteo de paquetes, con el conteo manual si se verificó).
+los descartados y las retiradas), **2** paquetes (una fila por pesada del
+conteo de paquetes, con el conteo manual si se verificó) y **3** lotes (el
+resumen de cada conteo de paquetes que se guardó: lote, sesión, inicio, fin,
+duración, paquetes por hora, cierre normal o interrumpido, paquetes, objetivo,
+piezas, peso medio/mínimo/máximo, conformes, corregidos, dudosos, verificados,
+fallos de verificación y la muestra: piezas, peso unitario y CV). Pesos y
+piezas salen de la última pesada de cada paquete; las piezas de un paquete
+verificado son las contadas a mano.
 
 Se descargan como CSV desde el dashboard web, sección **Datos de campo**, o
 directamente en `http://<IP>/datos/sesiones.csv`, `/datos/piezas.csv` y
-`/datos/paquetes.csv`. El botón **Borrar las tablas** pide la contraseña de la
+`/datos/paquetes.csv` y `/datos/lotes.csv`. El botón **Borrar las tablas** pide la contraseña de la
 consola por red (`SET CONSOLE 0 PASS`); sin contraseña configurada no se puede
 borrar desde la web. Tres intentos fallidos lo bloquean un minuto.
 
@@ -717,7 +738,7 @@ Para corregir un paso: `GET RECIPE 1` muestra los números y
 | Salidas | 2 (id 0..1) |
 | Contadores | 4 (id 0..3), hasta 1000000 |
 | Balanza | 2000 g; calibración con 50..2000 g |
-| Registro de campo | 128 sesiones, 2048 piezas, 1280 paquetes |
+| Registro de campo | 128 sesiones, 2048 piezas, 1280 paquetes, 256 lotes |
 | Muestreo | 20 a 500 piezas, de 9 g como mínimo |
 | Recetas | 4 × 24 pasos de 40 caracteres |
 | Textos en comandos | 40 caracteres |

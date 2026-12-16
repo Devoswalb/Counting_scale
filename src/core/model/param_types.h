@@ -63,6 +63,7 @@ typedef enum
     PARAM_CV,        // granel: CV supuesto de las piezas, en décimas de %
     PARAM_NOISE,     // granel: ruido de la balanza, en mg
     PARAM_SCAN,      // WiFi: buscar las redes disponibles
+    PARAM_LOT,       // conteo: número de lote al cerrar la sesión (-1 = no guardar)
     PARAM_COUNT
 } ParamType;
 

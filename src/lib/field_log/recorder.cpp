@@ -67,7 +67,8 @@ PieceState piece_state_resolved(weigh::SampleEvent kind, weigh::Decision decisio
 FieldRecorder::FieldRecorder(LogFs *fs)
     : fs_(fs), sessions_(fs, "/ses1", sizeof(SessionRecord), SESSION_SEGMENT),
       pieces_(fs, "/pz1", sizeof(PieceRecord), PIECE_SEGMENT),
-      packages_(fs, "/pq1", sizeof(PackageRecord), PACKAGE_SEGMENT)
+      packages_(fs, "/pq1", sizeof(PackageRecord), PACKAGE_SEGMENT),
+      lots_(fs, "/lot1", sizeof(LotRecord), LOT_SEGMENT)
 {
 }
 
@@ -193,6 +194,60 @@ bool FieldRecorder::package(const weigh::Weighing &w, uint32_t epoch)
     return packages_.append(&r);
 }
 
+void lot_record_from(const LotSummary &s, LotRecord *out)
+{
+    LotRecord &r = *out;
+    memset(&r, 0, sizeof(r));
+    const weigh::PackStats &st = s.stats;
+    r.lot = s.lot;
+    r.session = s.session;
+    r.start_epoch = s.start_epoch;
+    r.end_epoch = s.end_epoch;
+    r.duration_s = s.duration_s;
+    r.packages = st.packages;
+    r.target = clamp_u16(s.target);
+    r.pieces = st.pieces;
+    if (st.weighed > 0)
+    {
+        r.mean_cg = to_cg(st.weight_mean_g());
+        r.min_cg = to_cg(st.weight_min_g);
+        r.max_cg = to_cg(st.weight_max_g);
+    }
+    r.conform = st.conform;
+    r.corrected = st.corrected;
+    r.doubtful = st.doubtful;
+    r.verified = st.verified;
+    r.mismatches = st.mismatches;
+    r.m = s.m;
+    r.unit_cg = to_cg(s.unit_g);
+    r.cv_bp = clamp_u16(s.cv * 10000.0);
+    if (s.interrupted)
+        r.flags |= LOT_INTERRUPTED;
+}
+
+bool FieldRecorder::lot(const LotSummary &s)
+{
+    LotRecord r;
+    lot_record_from(s, &r);
+    return lots_.append(&r);
+}
+
+uint16_t FieldRecorder::last_lot()
+{
+    LotRecord r;
+    return lots_.read_last(&r) ? r.lot : 0;
+}
+
+bool FieldRecorder::lot_exists(uint16_t lot)
+{
+    LotRecord r;
+    const uint32_t n = lots_.count();
+    for (uint32_t i = 0; i < n; i++)
+        if (lots_.read(i, &r) && r.lot == lot)
+            return true;
+    return false;
+}
+
 RotatingLog &FieldRecorder::log(Table table)
 {
     switch (table)
@@ -201,6 +256,8 @@ RotatingLog &FieldRecorder::log(Table table)
         return sessions_;
     case Table::PIECES:
         return pieces_;
+    case Table::LOTS:
+        return lots_;
     default:
         return packages_;
     }
@@ -216,7 +273,8 @@ bool FieldRecorder::clear_all()
     const bool a = sessions_.clear();
     const bool b = pieces_.clear();
     const bool c = packages_.clear();
-    return a && b && c;
+    const bool d = lots_.clear();
+    return a && b && c && d;
 }
 
 } // namespace flog

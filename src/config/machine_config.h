@@ -134,6 +134,7 @@ typedef struct
     uint16_t verify_every; // 1 de cada N paquetes (0 = sin verificación)
     uint16_t boost_every;  // tras un fallo, 1 de cada N...
     uint16_t boost_span;   // ...durante estos paquetes
+    uint16_t last_lot;     // último número de lote guardado (el siguiente propone +1)
 } PackConfig;
 
 // Conteo a granel de piezas pequeñas (docs/estrategia.md, 5.2).

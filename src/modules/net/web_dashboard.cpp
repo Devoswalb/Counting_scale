@@ -63,7 +63,7 @@ fill('counters',d.counters.map(c=>['C'+c.id,c.input<0?'—':c.input_name,c.value
 if(d.log)fill('log',d.log.map((l,i)=>{const a=document.createElement('a');a.href='/datos/'+LOGS[i]+'.csv';a.textContent=LOGS[i]+'.csv';
 return [LOGS[i],l.rows,l.pct+' %'+(l.warn?' · casi lleno':''),a]}));
 }catch(e){$('err').style.display='inline'}}
-const LOGS=['sesiones','piezas','paquetes'];
+const LOGS=['sesiones','piezas','paquetes','lotes'];
 $('clr').onsubmit=async e=>{e.preventDefault();if(!confirm('¿Borrar las tablas del registro de campo?'))return;
 const r=await fetch('/datos/borrar',{method:'POST',body:new URLSearchParams({pass:$('pw').value})});
 $('clrmsg').textContent=await r.text();$('pw').value='';tick()};
@@ -133,6 +133,7 @@ static void send_csv(flog::Table table)
 static void handle_csv_sessions(void) { send_csv(flog::Table::SESSIONS); }
 static void handle_csv_pieces(void) { send_csv(flog::Table::PIECES); }
 static void handle_csv_packages(void) { send_csv(flog::Table::PACKAGES); }
+static void handle_csv_lots(void) { send_csv(flog::Table::LOTS); }
 
 // Borrado protegido con la contraseña de la consola por red. Tras 3 intentos
 // fallidos se bloquea 60 s.
@@ -187,6 +188,7 @@ void web_dashboard_start(void)
         server.on("/datos/sesiones.csv", HTTP_GET, handle_csv_sessions);
         server.on("/datos/piezas.csv", HTTP_GET, handle_csv_pieces);
         server.on("/datos/paquetes.csv", HTTP_GET, handle_csv_packages);
+        server.on("/datos/lotes.csv", HTTP_GET, handle_csv_lots);
         server.on("/datos/borrar", HTTP_POST, handle_clear);
         server.onNotFound(handle_not_found);
         routes = true;

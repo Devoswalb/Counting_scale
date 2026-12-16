@@ -5,6 +5,7 @@
 #include "config/machine_config.h"
 #include "drivers/buzzer/buzzer.h"
 #include "modules/bulk/bulk_mode.h"
+#include "modules/clock/clock.h"
 #include "modules/console/console.h"
 #include "modules/field_log/field_log.h"
 #include "modules/persistence/persistence.h"
@@ -20,6 +21,69 @@ namespace
 weigh::PackCounter counter;
 uint32_t revision = 0;
 uint16_t entry = 0;
+
+// Conteo en curso: lo que el resumen del lote toma del principio.
+uint32_t start_ms = 0;
+flog::LotSummary run;
+
+// Pregunta del lote.
+bool lot_pending = false;
+flog::LotSummary lot;
+uint16_t lot_entry = 0;
+// Números de lote ya guardados (se leen una vez al preguntar).
+uint8_t lot_used[(PACK_LOT_MAX + 1 + 7) / 8];
+
+bool lot_used_get(uint16_t n) { return n <= PACK_LOT_MAX && (lot_used[n / 8] & (1u << (n % 8))); }
+void lot_used_set(uint16_t n)
+{
+    if (n <= PACK_LOT_MAX)
+        lot_used[n / 8] |= static_cast<uint8_t>(1u << (n % 8));
+}
+
+void load_used_lots(void)
+{
+    memset(lot_used, 0, sizeof(lot_used));
+    flog::FieldRecorder *rec = field_log_recorder();
+    if (!rec)
+        return;
+    const flog::RotatingLog &log = rec->log(flog::Table::LOTS);
+    flog::LotRecord r;
+    const uint32_t n = log.count();
+    for (uint32_t i = 0; i < n; i++)
+        if (log.read(i, &r))
+            lot_used_set(r.lot);
+}
+
+uint16_t next_lot(void)
+{
+    uint16_t last = machine_config_get()->pack.last_lot;
+    const uint16_t logged = field_log_last_lot();
+    if (logged > last)
+        last = logged;
+    return last >= PACK_LOT_MAX ? 1 : static_cast<uint16_t>(last + 1);
+}
+
+// Al parar el conteo: con paquetes, el resumen queda esperando respuesta.
+void open_lot_question(bool interrupted)
+{
+    const weigh::PackStats &st = counter.stats();
+    if (st.packages == 0)
+        return;
+    lot = run;
+    lot.end_epoch = clock_epoch();
+    if (lot.start_epoch == 0 || lot.end_epoch == 0)
+        lot.start_epoch = lot.end_epoch = 0; // sin reloj, sin fechas
+    lot.duration_s = (millis() - start_ms + 500) / 1000;
+    lot.interrupted = interrupted;
+    lot.target = counter.target();
+    lot.stats = st;
+    lot_pending = true;
+    load_used_lots();
+    lot_entry = next_lot();
+    Console_Print(MSG_LOG, "PACK lot: %u packages, %lu s. Save it: SET PACK 0 LOT <n> (proposed %04u), or LOT -1",
+                  static_cast<unsigned>(st.packages), static_cast<unsigned long>(lot.duration_s),
+                  static_cast<unsigned>(lot_entry));
+}
 
 const char *verdict_name(Verdict v)
 {
@@ -88,6 +152,7 @@ void on_stable(float grams)
         break;
     case PackEvent::SESSION_LOST:
         Console_Print(MSG_ERR, "PACK: sampling no longer finished, counting stopped");
+        open_lot_question(true);
         break;
     default:
         break;
@@ -116,8 +181,19 @@ void packing_apply_config(void)
 
 bool packing_start(void)
 {
+    if (lot_pending)
+        return false;
     if (!counter.start(&sampling_session()))
         return false;
+    // Lo que el lote toma del principio: hora, sesión y la muestra.
+    const weigh::SampleSummary &m = sampling_session().metrics().summary;
+    run = flog::LotSummary();
+    run.session = field_log_session_id();
+    run.start_epoch = clock_epoch();
+    run.m = m.m;
+    run.unit_g = m.mean_g;
+    run.cv = m.cv;
+    start_ms = millis();
     bulk_stop();
     revision++;
     Console_Print(MSG_LOG, "PACK started: target %ld. Put an empty bag and tare (SET PACK 0 TARE 1)",
@@ -125,7 +201,7 @@ bool packing_start(void)
     return true;
 }
 
-void packing_stop(void)
+void packing_stop(bool interrupted)
 {
     if (counter.state() == PackState::IDLE)
         return;
@@ -135,6 +211,78 @@ void packing_stop(void)
     Console_Print(MSG_LOG, "PACK stopped: %u packages, %u conform, %u corrected, %u verified, %u mismatches",
                   static_cast<unsigned>(s.packages), static_cast<unsigned>(s.conform), static_cast<unsigned>(s.corrected),
                   static_cast<unsigned>(s.verified), static_cast<unsigned>(s.mismatches));
+    open_lot_question(interrupted);
+}
+
+bool packing_lot_pending(void)
+{
+    return lot_pending;
+}
+
+uint16_t packing_lot_entry(void)
+{
+    return lot_entry;
+}
+
+void packing_lot_step(int32_t delta)
+{
+    int32_t v = static_cast<int32_t>(lot_entry) + delta;
+    if (v < 0)
+        v = 0;
+    if (v > PACK_LOT_MAX)
+        v = PACK_LOT_MAX;
+    lot_entry = static_cast<uint16_t>(v);
+    revision++;
+}
+
+bool packing_lot_repeated(void)
+{
+    return lot_pending && lot_used_get(lot_entry);
+}
+
+bool packing_lot_has_clock(void)
+{
+    return lot.end_epoch != 0;
+}
+
+uint16_t packing_lot_packages(void)
+{
+    return lot.stats.packages;
+}
+
+float packing_lot_mean_g(void)
+{
+    return static_cast<float>(lot.stats.weight_mean_g());
+}
+
+bool packing_lot_answer(int32_t number)
+{
+    if (!lot_pending)
+        return false;
+    lot_pending = false;
+    revision++;
+    if (number < 0)
+    {
+        Console_Print(MSG_LOG, "PACK lot not saved");
+        return true;
+    }
+    lot.lot = static_cast<uint16_t>(number > PACK_LOT_MAX ? PACK_LOT_MAX : number);
+    if (!field_log_lot(lot))
+    {
+        Console_Print(MSG_ERR, "PACK lot %04u NOT saved (field log not available)", static_cast<unsigned>(lot.lot));
+        return true;
+    }
+    machine_config_edit()->pack.last_lot = lot.lot;
+    machine_config_save();
+    buzzer_ok();
+    Console_Print(MSG_LOG, "PACK lot %04u saved: %u packages, %lu pcs", static_cast<unsigned>(lot.lot),
+                  static_cast<unsigned>(lot.stats.packages), static_cast<unsigned long>(lot.stats.pieces));
+    return true;
+}
+
+bool packing_busy(void)
+{
+    return lot_pending || counter.state() != PackState::IDLE;
 }
 
 bool packing_tare_bag(void)

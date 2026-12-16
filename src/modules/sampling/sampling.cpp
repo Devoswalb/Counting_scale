@@ -109,7 +109,7 @@ static void close_log(bool abandoned)
 
 bool sampling_start(void)
 {
-    packing_stop(); // el conteo usa el muestreo anterior: se para
+    packing_stop(true); // el conteo usa el muestreo anterior: se para
     bulk_stop();    // la balanza es del muestreo
     close_log(true);
     session.start(scale_is_stable(), scale_stable_g());
@@ -135,7 +135,7 @@ FinishResult sampling_finish(void)
 
 void sampling_cancel(void)
 {
-    packing_stop();
+    packing_stop(true);
     close_log(true);
     session.cancel();
     revision++;

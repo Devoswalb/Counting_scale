@@ -531,7 +531,7 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_STEP] = PARAM_UNUSED,
                 [PARAM_INSERT] = PARAM_UNUSED,
                 [PARAM_DELETE] = {.min = 1, .max = 1, .max_step = 0, .has_range = true}},
-            .id_range = {.min = 0, .max = 2, .has_range = true}},
+            .id_range = {.min = 0, .max = 3, .has_range = true}},
         // DOMAIN PACK ***
         {
             .domain = DOMAIN_PACK,
@@ -542,7 +542,8 @@ static const DomainCapabilities domain_table[] =
             BIT64(PARAM_VERIFY) |
             BIT64(PARAM_VBOOST) |
             BIT64(PARAM_VSPAN) |
-            BIT64(PARAM_KREAL),
+            BIT64(PARAM_KREAL) |
+            BIT64(PARAM_LOT),
             .supported_cmds_mask =
             BIT32(EVT_START) |
             BIT32(EVT_STOP) |
@@ -597,7 +598,12 @@ static const DomainCapabilities domain_table[] =
                 [PARAM_VERIFY] = {.min = 0, .max = 10000, .max_step = 10, .has_range = true},
                 [PARAM_VBOOST] = {.min = 1, .max = 1000, .max_step = 1, .has_range = true},
                 [PARAM_VSPAN] = {.min = 0, .max = 10000, .max_step = 10, .has_range = true},
-                [PARAM_KREAL] = {.min = 0, .max = 2000, .max_step = 1, .has_range = true}},
+                [PARAM_KREAL] = {.min = 0, .max = 2000, .max_step = 1, .has_range = true},
+                [PARAM_PIECES] = PARAM_UNUSED,
+                [PARAM_CV] = PARAM_UNUSED,
+                [PARAM_NOISE] = PARAM_UNUSED,
+                [PARAM_SCAN] = PARAM_UNUSED,
+                [PARAM_LOT] = {.min = -1, .max = 9999, .max_step = 100, .has_range = true}},
             .id_range = {.min = 0, .max = 0, .has_range = true}},
         // DOMAIN BULK ***
         {

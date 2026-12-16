@@ -58,6 +58,7 @@ typedef struct
     uint16_t (*get)(void);
     void (*step)(int32_t delta);
     bool (*allowed)(void); // la etapa todavía admite la edición
+    int max_step;          // paso máximo al girar rápido (0: UI_VALUE_STEP_MAX)
 } ValueTarget;
 
 // Editando (nullptr: no). value_original: el valor al empezar, para
@@ -264,6 +265,12 @@ static void action_pack_submit(void) { packing_submit(packing_entry()); }
 static void action_pack_change(void) { start_value_edit(&PACK_VALUE); }
 
 // --- Ajustes ---
+// Lote: Guardar con el número propuesto, Cambiar el número o No guardar.
+static const ValueTarget LOT_VALUE = {DASH_COUNT, packing_lot_entry, packing_lot_step, packing_lot_pending, 100};
+static void action_lot_save(void) { run_command(EVT_SET, DOMAIN_PACK, 0, PARAM_LOT, packing_lot_entry()); }
+static void action_lot_change(void) { start_value_edit(&LOT_VALUE); }
+static void action_lot_discard(void) { run_command(EVT_SET, DOMAIN_PACK, 0, PARAM_LOT, -1); }
+
 static void action_clock(void) { open_settings(MENU_ID_CLOCK); }
 static void action_equipment(void) { open_settings(MENU_ID_EQUIPMENT); }
 // WiFi: busca y muestra las redes disponibles.
@@ -301,6 +308,12 @@ static void action_power_cancel(void) { power_armed = false; }
 static void action_power_off(void) { run_command(EVT_STOP, DOMAIN_POWER, 0); }
 
 static const PageAction SCALE_ACTIONS[] = {{"Tara", action_tare}, {"Ajustes", action_scale_settings}};
+// Con un conteo abierto no se apaga: lleva a CONTEO para terminarlo.
+static void action_goto_count(void)
+{
+    page = DASH_COUNT;
+    action_sel = -1;
+}
 
 // Granel: las funciones dependen de la etapa.
 static const PageAction BULK_IDLE_ACTIONS[] = {{"Iniciar", action_bulk_start}, {"Ajustes", action_bulk_settings}};
@@ -321,6 +334,8 @@ static const PageAction COUNT_PACKAGE_ACTIONS[] = {{"Terminar", action_pack_stop
 static const PageAction COUNT_VERIFY_ACTIONS[] = {{"Listo", action_pack_submit}, {"Cambiar", action_pack_change}};
 
 // Ajustes: con FAULT o E-STOP, Rearmar primero.
+static const PageAction COUNT_LOT_ACTIONS[] = {
+    {"Guardar", action_lot_save}, {"Cambiar", action_lot_change}, {"No", action_lot_discard}};
 static const PageAction SETTINGS_ACTIONS[] = {
     {"Reloj", action_clock}, {"Sleep", action_sleep}, {"WiFi", action_wifi}};
 static const PageAction SETTINGS_FAULT_ACTIONS[] = {{"Rearmar", action_rearm}, {"Equipo", action_equipment}};
@@ -335,11 +350,12 @@ static const PageAction POWER_ACTIONS[] = {{"Apagar", action_power_arm}};
 static const PageAction POWER_ARMED_ACTIONS[] = {{"Apagar", action_power_off}, {"Cancelar", action_power_cancel}};
 
 #define MAX_PAGE_ACTIONS 4
+static const PageAction POWER_BLOCKED_ACTIONS[] = {{"Ir a conteo", action_goto_count}};
 #define ACTIONS(list) (*actions = (list), static_cast<uint8_t>(sizeof(list) / sizeof((list)[0])))
 
 static CountStage current_count_stage(void)
 {
-    return count_stage(sampling_session(), packing_counter());
+    return count_stage(sampling_session(), packing_counter(), packing_lot_pending());
 }
 
 static uint8_t page_actions(DashboardPage p, const PageAction **actions)
@@ -379,6 +395,8 @@ static uint8_t page_actions(DashboardPage p, const PageAction **actions)
             return ACTIONS(COUNT_VERIFY_ACTIONS);
         default:
             return ACTIONS(COUNT_NO_SAMPLE_ACTIONS);
+        case CountStage::LOT:
+            return ACTIONS(COUNT_LOT_ACTIONS);
         }
     case DASH_SETTINGS:
         if (machine_stopped())
@@ -387,6 +405,8 @@ static uint8_t page_actions(DashboardPage p, const PageAction **actions)
     case DASH_POWER:
         if (power_armed)
             return ACTIONS(POWER_ARMED_ACTIONS);
+        if (packing_busy())
+            return ACTIONS(POWER_BLOCKED_ACTIONS);
         return ACTIONS(POWER_ACTIONS);
     default:
         *actions = nullptr;
@@ -471,7 +491,16 @@ static void count_page_render(MenuView *view)
     CountPageData data = {};
     data.net_mg = shown_net_mg();
     data.entry = packing_entry();
-    data.editing = value_target == &PACK_VALUE;
+    data.editing = value_target == &PACK_VALUE || value_target == &LOT_VALUE;
+    data.lot_pending = packing_lot_pending();
+    if (data.lot_pending)
+    {
+        data.lot = packing_lot_entry();
+        data.lot_packages = packing_lot_packages();
+        data.lot_mean_g = packing_lot_mean_g();
+        data.lot_repeated = packing_lot_repeated();
+        data.lot_no_clock = !packing_lot_has_clock();
+    }
 
     const char *labels[MAX_PAGE_ACTIONS];
     const uint8_t count = page_action_labels(DASH_COUNT, labels);
@@ -491,6 +520,8 @@ static PowerBusy power_busy(void)
 {
     if (current_count_stage() != CountStage::NO_SAMPLE)
         return PowerBusy::COUNT;
+    if (packing_busy())
+        return PowerBusy::BLOCKED;
     if (bulk_counter().state() != weigh::BulkState::IDLE)
         return PowerBusy::BULK;
     return PowerBusy::NONE;
@@ -552,7 +583,8 @@ static void value_edit_key(int32_t key)
 {
     if (key == KEY_DOWN || key == KEY_UP)
     {
-        const int step = accel_update(&value_acc, static_cast<uint8_t>(key), 1, UI_VALUE_STEP_MAX);
+        const int max_step = value_target->max_step > 0 ? value_target->max_step : UI_VALUE_STEP_MAX;
+        const int step = accel_update(&value_acc, static_cast<uint8_t>(key), 1, max_step);
         value_target->step(key == KEY_DOWN ? step : -step);
     }
     else if (key == KEY_OK || key == KEY_RIGHT)
@@ -805,7 +837,7 @@ void ui_update(void)
 
     // La pregunta del muestreo exige respuesta: Descartar (lo seguro) queda
     // marcada sin tener que entrar a elegir; un pulso la activa.
-    if (stage == CountStage::QUESTION && mode == UI_DASHBOARD && page == DASH_COUNT && action_sel < 0)
+    if ((stage == CountStage::QUESTION || stage == CountStage::LOT) && mode == UI_DASHBOARD && page == DASH_COUNT && action_sel < 0)
     {
         action_sel = 0;
         dirty = true;

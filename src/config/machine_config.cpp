@@ -88,6 +88,7 @@ void config_defaults_pack(MachineConfig *cfg)
     cfg->pack.verify_every = 100; // acordado
     cfg->pack.boost_every = 5;
     cfg->pack.boost_span = 50;
+    cfg->pack.last_lot = 0;
 }
 
 void config_defaults_bulk(MachineConfig *cfg)

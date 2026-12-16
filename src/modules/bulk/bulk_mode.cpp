@@ -86,7 +86,7 @@ bool bulk_start(void)
 {
     if (sampling_in_progress())
         return false;
-    packing_stop();
+    packing_stop(true);
     counter.start();
     revision++;
     Console_Print(MSG_LOG, "BULK started: empty tray, then tare (SET BULK 0 TARE 1)");

@@ -30,5 +30,10 @@ void field_log_resolved(weigh::SampleEvent kind, weigh::Decision decision, float
 // Una pesada del conteo de paquetes (con la sesión del último muestreo).
 void field_log_package(const weigh::Weighing &w);
 
+// Resumen de un conteo de paquetes (tabla lotes). false si no se pudo guardar.
+bool field_log_lot(const flog::LotSummary &s);
+uint16_t field_log_last_lot(void);       // 0 si no hay
+bool field_log_lot_exists(uint16_t lot);
+
 // nullptr si no hay registro.
 flog::FieldRecorder *field_log_recorder(void);

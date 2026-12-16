@@ -4,12 +4,15 @@
 #include "menu_format.h"
 #include "page_format.h"
 
-void wifi_page_format(bool scanning, bool failed, const WifiRow *rows, unsigned count, unsigned first,
-                      MenuView *view)
+void wifi_page_format(bool on, bool scanning, bool failed, const WifiRow *rows, unsigned count, unsigned first,
+                      const char *const *labels, unsigned label_count, int selected, MenuView *view)
 {
     page_begin(view);
+    page_actions(view, labels, label_count, selected);
     char status[MENU_LINE_LEN];
-    if (scanning)
+    if (!on && !scanning)
+        page_line(status, "apagado");
+    else if (scanning)
         page_line(status, "buscando");
     else if (failed)
         page_line(status, "fallo");
@@ -20,7 +23,6 @@ void wifi_page_format(bool scanning, bool failed, const WifiRow *rows, unsigned 
     if (count == 0)
     {
         page_line(view->lines[1], scanning ? "Buscando redes..." : (failed ? "No se pudo buscar" : "Ninguna red"));
-        page_line(view->lines[2], scanning ? "" : "Pulse para buscar");
         return;
     }
 

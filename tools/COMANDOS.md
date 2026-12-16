@@ -543,15 +543,22 @@ nuevo. Con una sola red conocida conecta directo (sirve para una red oculta).
 |---|---|
 | `SET WIFI <n> SSID "red"` / `PASS "clave"` | Red conocida `n` (0..3) |
 | `SET WIFI 0 SCAN 1` | Lista de redes: `WIFI *  -50 dBm "Planta"` (`*` conocida, `>` en uso, `open` sin clave) |
-| `START WIFI 0` | Conectar a la mejor conocida y marcar la conexión al arrancar |
-| `STOP WIFI 0` | Desconectar y desmarcar la conexión al arrancar |
+| `START WIFI 0` | Encender: conectar a la mejor conocida y conectar también al arrancar (se guarda al momento) |
+| `STOP WIFI 0` | Apagar la radio y no conectar al arrancar (se guarda al momento) |
 | `GET WIFI 0` | Estado, red en uso, IP, señal, MAC, redes conocidas (sin claves), dashboard y telnet |
 | `SAVE WIFI 0` | Guarda las 4 redes y si conecta al arrancar |
 
-**En la pantalla**: AJUSTES → **WiFi** muestra las redes disponibles de
-mejor a peor señal (`>` en uso, `*` conocida), tres por pantalla. Girar
-desplaza la lista, pulsar busca de nuevo, la pulsación larga vuelve. Las
+**En la pantalla**: AJUSTES → **WiFi** muestra arriba si está apagado, las
+redes disponibles de mejor a peor señal (`>` en uso, `*` conocida), dos por
+pantalla, y abajo las funciones **Apagar** (o **Encender**) y **Buscar**.
+Girar desplaza la lista; pulsar marca una función (girar cambia entre las dos,
+pulsar la ejecuta); la pulsación larga vuelve. Las
 redes se cargan por consola (con el encoder no se escribe una clave).
+
+Encender o apagar el WiFi: en esa misma pantalla, o en el menú **Ajustes →
+WiFi → Encender / Apagar** (lo mismo que `START WIFI 0` / `STOP WIFI 0`). Queda guardado: el equipo
+arranca con el WiFi como se dejó. Encender sin ninguna red cargada avisa
+`Sin redes WiFi` en la pantalla.
 
 Con conexión: dashboard en `http://<IP>/`, esta guía en `http://<IP>/help`
 (enlace "Comandos" del dashboard) y estado en JSON en
@@ -565,7 +572,6 @@ SET WIFI 0 PASS "clave1234"
 SET WIFI 1 SSID "Celular"
 SET WIFI 1 PASS "otraclave"
 START WIFI 0
-SAVE WIFI 0
 ```
 
 ### CONSOLE: consola, id 0

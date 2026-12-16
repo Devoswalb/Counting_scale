@@ -69,6 +69,7 @@ static AccelTracker value_acc = {0, 0, 0, 500};
 
 // Lista de redes WiFi: primera fila mostrada y búsqueda vista al dibujar.
 static uint8_t wifi_first = 0;
+static int wifi_sel = -1; // función marcada en la pantalla WiFi (-1: girar desplaza la lista)
 static uint32_t wifi_seen_revision = 0;
 
 // Página APAGAR armada: Apagar marcada, a un pulso de apagar (solo mientras
@@ -264,6 +265,12 @@ static void action_pack_tare(void) { run_command(EVT_SET, DOMAIN_PACK, 0, PARAM_
 static void action_pack_submit(void) { packing_submit(packing_entry()); }
 static void action_pack_change(void) { start_value_edit(&PACK_VALUE); }
 
+// Lote: Guardar con el número propuesto, Cambiar el número o No guardar.
+static const ValueTarget LOT_VALUE = {DASH_COUNT, packing_lot_entry, packing_lot_step, packing_lot_pending, 100};
+static void action_lot_save(void) { run_command(EVT_SET, DOMAIN_PACK, 0, PARAM_LOT, packing_lot_entry()); }
+static void action_lot_change(void) { start_value_edit(&LOT_VALUE); }
+static void action_lot_discard(void) { run_command(EVT_SET, DOMAIN_PACK, 0, PARAM_LOT, -1); }
+
 // --- Ajustes ---
 // Lote: Guardar con el número propuesto, Cambiar el número o No guardar.
 static const ValueTarget LOT_VALUE = {DASH_COUNT, packing_lot_entry, packing_lot_step, packing_lot_pending, 100};
@@ -278,6 +285,7 @@ static void action_wifi(void)
 {
     net_scan(false);
     wifi_first = 0;
+    wifi_sel = -1;
     mode = UI_WIFI;
 }
 
@@ -306,6 +314,12 @@ static void action_power_arm(void)
 }
 static void action_power_cancel(void) { power_armed = false; }
 static void action_power_off(void) { run_command(EVT_STOP, DOMAIN_POWER, 0); }
+// Con un conteo abierto no se apaga: lleva a CONTEO para terminarlo.
+static void action_goto_count(void)
+{
+    page = DASH_COUNT;
+    action_sel = -1;
+}
 
 static const PageAction SCALE_ACTIONS[] = {{"Tara", action_tare}, {"Ajustes", action_scale_settings}};
 // Con un conteo abierto no se apaga: lleva a CONTEO para terminarlo.
@@ -332,6 +346,8 @@ static const PageAction COUNT_WAIT_ACTIONS[] = {
     {"Tarar", action_pack_tare}, {"Fin", action_pack_stop}, {"Ajustes", action_count_settings}};
 static const PageAction COUNT_PACKAGE_ACTIONS[] = {{"Terminar", action_pack_stop}, {"Ajustes", action_count_settings}};
 static const PageAction COUNT_VERIFY_ACTIONS[] = {{"Listo", action_pack_submit}, {"Cambiar", action_pack_change}};
+static const PageAction COUNT_LOT_ACTIONS[] = {
+    {"Guardar", action_lot_save}, {"Cambiar", action_lot_change}, {"No", action_lot_discard}};
 
 // Ajustes: con FAULT o E-STOP, Rearmar primero.
 static const PageAction COUNT_LOT_ACTIONS[] = {
@@ -348,6 +364,7 @@ static bool machine_stopped(void)
 
 static const PageAction POWER_ACTIONS[] = {{"Apagar", action_power_arm}};
 static const PageAction POWER_ARMED_ACTIONS[] = {{"Apagar", action_power_off}, {"Cancelar", action_power_cancel}};
+static const PageAction POWER_BLOCKED_ACTIONS[] = {{"Ir a conteo", action_goto_count}};
 
 #define MAX_PAGE_ACTIONS 4
 static const PageAction POWER_BLOCKED_ACTIONS[] = {{"Ir a conteo", action_goto_count}};
@@ -393,6 +410,8 @@ static uint8_t page_actions(DashboardPage p, const PageAction **actions)
             return ACTIONS(COUNT_PACKAGE_ACTIONS);
         case CountStage::VERIFY:
             return ACTIONS(COUNT_VERIFY_ACTIONS);
+        case CountStage::LOT:
+            return ACTIONS(COUNT_LOT_ACTIONS);
         default:
             return ACTIONS(COUNT_NO_SAMPLE_ACTIONS);
         case CountStage::LOT:
@@ -403,6 +422,8 @@ static uint8_t page_actions(DashboardPage p, const PageAction **actions)
             return ACTIONS(SETTINGS_FAULT_ACTIONS);
         return ACTIONS(SETTINGS_ACTIONS);
     case DASH_POWER:
+        if (packing_busy())
+            return ACTIONS(POWER_BLOCKED_ACTIONS);
         if (power_armed)
             return ACTIONS(POWER_ARMED_ACTIONS);
         if (packing_busy())
@@ -518,6 +539,8 @@ static void settings_render(MenuView *view)
 // Qué se pierde al apagar.
 static PowerBusy power_busy(void)
 {
+    if (packing_busy())
+        return PowerBusy::BLOCKED;
     if (current_count_stage() != CountStage::NO_SAMPLE)
         return PowerBusy::COUNT;
     if (packing_busy())
@@ -532,6 +555,37 @@ static void power_render(MenuView *view)
     const char *labels[MAX_PAGE_ACTIONS];
     const uint8_t count = page_action_labels(DASH_POWER, labels);
     power_page_format(power_busy(), power_armed, labels, count, shown_selection(DASH_POWER), view);
+}
+
+// WiFi encendido: lo que se eligió (START / STOP WIFI 0, guardado).
+static bool wifi_on(void) { return machine_config_get()->wifi.autostart != 0; }
+
+static uint8_t wifi_labels(const char *labels[2])
+{
+    labels[0] = wifi_on() ? "Apagar" : "Encender";
+    labels[1] = "Buscar";
+    return 2;
+}
+
+// Encender (sin redes cargadas no hay a cuál conectar: se avisa) o apagar.
+static void wifi_toggle(void)
+{
+    if (wifi_on())
+    {
+        run_command(EVT_STOP, DOMAIN_WIFI, 0);
+        return;
+    }
+    const WifiConfig &w = machine_config_get()->wifi;
+    bool known = false;
+    for (uint8_t i = 0; i < CONFIG_WIFI_NETWORKS; i++)
+        known = known || wifi_config_ssid(w, i)[0] != '\0';
+    if (!known)
+    {
+        show_notice("Sin redes WiFi", "Carguelas por consola");
+        mode = UI_DASHBOARD;
+        return;
+    }
+    run_command(EVT_START, DOMAIN_WIFI, 0);
 }
 
 // Lista de redes: la búsqueda de net, con la marca de la red en uso y de las
@@ -554,13 +608,37 @@ static void wifi_render(MenuView *view)
         rows[i] = {e->ssid, e->rssi, mark};
     }
     const NetScanState st = net_scan_state();
-    wifi_page_format(st == NET_SCAN_RUNNING, st == NET_SCAN_FAILED, rows, count, wifi_first, view);
+    const char *labels[2];
+    const uint8_t label_count = wifi_labels(labels);
+    wifi_page_format(wifi_on(), st == NET_SCAN_RUNNING, st == NET_SCAN_FAILED, rows, count, wifi_first, labels,
+                     label_count, wifi_sel, view);
 }
 
-// Teclas en la lista de redes: girar desplaza, pulsar busca de nuevo, la
-// pulsación larga (o izquierda) vuelve al dashboard.
+// Teclas en la pantalla WiFi. Sin función marcada: girar desplaza la lista,
+// pulsar marca la primera función, la pulsación larga vuelve al dashboard.
+// Con función marcada: girar la cambia, pulsar la ejecuta, la pulsación larga
+// la desmarca.
 static void wifi_key(int32_t key)
 {
+    if (wifi_sel >= 0)
+    {
+        if (key == KEY_DOWN || key == KEY_UP)
+            wifi_sel = wifi_sel == 0 ? 1 : 0;
+        else if (key == KEY_OK || key == KEY_RIGHT)
+        {
+            if (wifi_sel == 0)
+                wifi_toggle();
+            else
+            {
+                net_scan(false);
+                wifi_first = 0;
+            }
+            wifi_sel = -1;
+        }
+        else if (key == KEY_LONG || key == KEY_LEFT)
+            wifi_sel = -1;
+        return;
+    }
     const uint8_t count = net_scan_count();
     const uint8_t last_first = count > WIFI_PAGE_ROWS ? count - WIFI_PAGE_ROWS : 0;
     if (key == KEY_DOWN && wifi_first < last_first)
@@ -568,10 +646,7 @@ static void wifi_key(int32_t key)
     else if (key == KEY_UP && wifi_first > 0)
         wifi_first--;
     else if (key == KEY_OK || key == KEY_RIGHT)
-    {
-        net_scan(false);
-        wifi_first = 0;
-    }
+        wifi_sel = 0;
     else if (key == KEY_LONG || key == KEY_LEFT)
         mode = UI_DASHBOARD;
 }

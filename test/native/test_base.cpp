@@ -1831,13 +1831,14 @@ static void test_wifi_domain()
     machine_wifi_handle(wifi_event(EVT_START));
     check(net_state() == NET_CONNECTING && fake_wifi_ssid() == "Planta" && fake_config.wifi.autostart == 1,
           "START conecta y marca conectar al arrancar");
+    check(config_saves == 1, "START lo guarda al momento");
     reset_console_capture();
     machine_wifi_handle(wifi_event(EVT_GET));
-    check(logged("WIFI STATE=CONNECTING SSID=\"Planta\" AUTO=1 UNSAVED") &&
+    check(logged("WIFI STATE=CONNECTING SSID=\"Planta\" AUTO=1") && !logged("UNSAVED") &&
               logged("WIFI 0 SSID=\"Planta\" PASS=set") && !logged("secreta123"),
           "GET informa sin mostrar la clave");
     machine_wifi_handle(wifi_event(EVT_SAVE));
-    check(config_saves == 1, "SAVE guarda");
+    check(config_saves == 2, "SAVE guarda");
 
     fake_wifi_set_status(WIFI_DRV_CONNECTED);
     net_update();
@@ -2167,15 +2168,21 @@ static void test_dashboard()
     check(!view.big_hl && strcmp(view.lines[1], "Pulse para cancelar") == 0, "apagar: girar pasa a Cancelar");
     const WifiRow rows[] = {{"Taller", -48, '>'}, {"Planta_de_produccion", -67, '*'}, {"Vecino", -81, ' '},
                             {"Otro", -90, ' '}};
-    wifi_page_format(false, false, rows, 4, 0, &view);
+    const char *const WIFI_ON[] = {"Apagar", "Buscar"};
+    wifi_page_format(true, false, false, rows, 4, 0, WIFI_ON, 2, -1, &view);
     check_widths(view, "redes: 4 líneas de 20 como máximo");
     check(strncmp(view.lines[0], "REDES WIFI", 10) == 0 && view.lines[0][strlen(view.lines[0]) - 1] == '4' &&
               strncmp(view.lines[1], ">Taller", 7) == 0 && strstr(view.lines[1], "-48dB") &&
               strncmp(view.lines[2], "*Planta_de_pr", 13) == 0 && strstr(view.lines[2], "-67dB"),
           "redes: marca, nombre recortado y señal");
-    wifi_page_format(false, false, rows, 4, 9, &view);
-    check(strncmp(view.lines[3], " Otro", 5) == 0, "redes: el desplazamiento se limita al final");
-    wifi_page_format(true, false, rows, 0, 0, &view);
+    check(strstr(view.lines[3], "Apagar") && strstr(view.lines[3], "Buscar"), "redes: funciones Apagar y Buscar");
+    wifi_page_format(true, false, false, rows, 4, 9, WIFI_ON, 2, -1, &view);
+    check(strncmp(view.lines[2], " Otro", 5) == 0, "redes: el desplazamiento se limita al final");
+    const char *const WIFI_OFF[] = {"Encender", "Buscar"};
+    wifi_page_format(false, false, false, rows, 0, 0, WIFI_OFF, 2, 0, &view);
+    check(strstr(view.lines[0], "apagado") && strstr(view.lines[3], "Encender") && view.hl_line == 3,
+          "redes: apagado, Encender marcada");
+    wifi_page_format(true, true, false, rows, 0, 0, WIFI_ON, 2, -1, &view);
     check(strstr(view.lines[0], "buscando") && strcmp(view.lines[1], "Buscando redes...") == 0, "redes: buscando");
 
     power_warning_format(25, &view);

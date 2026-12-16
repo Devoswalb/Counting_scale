@@ -142,6 +142,19 @@ static bool connect_known(void)
     return net_start_list(list, CONFIG_WIFI_NETWORKS);
 }
 
+// Encendido o apagado al arrancar: se guarda al momento (también desde el
+// menú Ajustes > WiFi), junto con lo demás de WiFi que estuviera sin guardar.
+static void set_autostart(uint8_t on)
+{
+    if (cfg().autostart == on)
+        return;
+    cfg().autostart = on;
+    if (machine_config_save())
+        unsaved = false;
+    else
+        unsaved = true;
+}
+
 void machine_wifi_handle(const Event &evt)
 {
     switch (evt.type)
@@ -158,19 +171,11 @@ void machine_wifi_handle(const Event &evt)
             Console_Print(MSG_ERR, "WIFI: set a network first (SET WIFI 0 SSID \"...\")");
             return;
         }
-        if (!cfg().autostart)
-        {
-            cfg().autostart = 1;
-            unsaved = true;
-        }
+        set_autostart(1);
         break;
     case EVT_STOP:
         net_stop();
-        if (cfg().autostart)
-        {
-            cfg().autostart = 0;
-            unsaved = true;
-        }
+        set_autostart(0);
         break;
     case EVT_SAVE:
         machine_config_mark_dirty();

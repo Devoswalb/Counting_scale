@@ -12,6 +12,7 @@
 #include "scale_page.h"
 #include "settings_page.h"
 #include "power_page.h"
+#include "wifi_page.h"
 #include "splash.h"
 #include "core/model/key_types.h"
 #include "core/model/token_types.h"
@@ -23,6 +24,7 @@
 #include "modules/packing/packing.h"
 #include "modules/persistence/persistence.h"
 #include "modules/power/power.h"
+#include "modules/net/net.h"
 #include "modules/sampling/sampling.h"
 #include "modules/scale/scale.h"
 
@@ -38,7 +40,8 @@ typedef enum
 {
     UI_SPLASH,     // pantalla inicial temporizada
     UI_DASHBOARD,
-    UI_MENU
+    UI_MENU,
+    UI_WIFI        // redes WiFi disponibles
 } UiMode;
 
 static UiMode mode = UI_DASHBOARD;
@@ -62,6 +65,10 @@ typedef struct
 static const ValueTarget *value_target = nullptr;
 static uint16_t value_original = 0;
 static AccelTracker value_acc = {0, 0, 0, 500};
+
+// Lista de redes WiFi: primera fila mostrada y búsqueda vista al dibujar.
+static uint8_t wifi_first = 0;
+static uint32_t wifi_seen_revision = 0;
 
 // Página APAGAR armada: Apagar marcada, a un pulso de apagar (solo mientras
 // se elige la función).
@@ -259,6 +266,14 @@ static void action_pack_change(void) { start_value_edit(&PACK_VALUE); }
 // --- Ajustes ---
 static void action_clock(void) { open_settings(MENU_ID_CLOCK); }
 static void action_equipment(void) { open_settings(MENU_ID_EQUIPMENT); }
+// WiFi: busca y muestra las redes disponibles.
+static void action_wifi(void)
+{
+    net_scan(false);
+    wifi_first = 0;
+    mode = UI_WIFI;
+}
+
 // Sleep: directo a editar los minutos del apagado automático.
 static void action_sleep(void)
 {
@@ -307,7 +322,7 @@ static const PageAction COUNT_VERIFY_ACTIONS[] = {{"Listo", action_pack_submit},
 
 // Ajustes: con FAULT o E-STOP, Rearmar primero.
 static const PageAction SETTINGS_ACTIONS[] = {
-    {"Reloj", action_clock}, {"Sleep", action_sleep}, {"Equipo", action_equipment}};
+    {"Reloj", action_clock}, {"Sleep", action_sleep}, {"WiFi", action_wifi}};
 static const PageAction SETTINGS_FAULT_ACTIONS[] = {{"Rearmar", action_rearm}, {"Equipo", action_equipment}};
 
 static bool machine_stopped(void)
@@ -488,6 +503,48 @@ static void power_render(MenuView *view)
     power_page_format(power_busy(), power_armed, labels, count, shown_selection(DASH_POWER), view);
 }
 
+// Lista de redes: la búsqueda de net, con la marca de la red en uso y de las
+// conocidas.
+static void wifi_render(MenuView *view)
+{
+    WifiRow rows[NET_SCAN_MAX];
+    const uint8_t count = net_scan_count();
+    const WifiConfig &w = machine_config_get()->wifi;
+    for (uint8_t i = 0; i < count; i++)
+    {
+        const NetScanEntry *e = net_scan_entry(i);
+        char mark = ' ';
+        if (net_state() == NET_CONNECTED && strcmp(e->ssid, net_ssid()) == 0)
+            mark = '>';
+        else
+            for (uint8_t k = 0; k < CONFIG_WIFI_NETWORKS; k++)
+                if (wifi_config_ssid(w, k)[0] && strcmp(wifi_config_ssid(w, k), e->ssid) == 0)
+                    mark = '*';
+        rows[i] = {e->ssid, e->rssi, mark};
+    }
+    const NetScanState st = net_scan_state();
+    wifi_page_format(st == NET_SCAN_RUNNING, st == NET_SCAN_FAILED, rows, count, wifi_first, view);
+}
+
+// Teclas en la lista de redes: girar desplaza, pulsar busca de nuevo, la
+// pulsación larga (o izquierda) vuelve al dashboard.
+static void wifi_key(int32_t key)
+{
+    const uint8_t count = net_scan_count();
+    const uint8_t last_first = count > WIFI_PAGE_ROWS ? count - WIFI_PAGE_ROWS : 0;
+    if (key == KEY_DOWN && wifi_first < last_first)
+        wifi_first++;
+    else if (key == KEY_UP && wifi_first > 0)
+        wifi_first--;
+    else if (key == KEY_OK || key == KEY_RIGHT)
+    {
+        net_scan(false);
+        wifi_first = 0;
+    }
+    else if (key == KEY_LONG || key == KEY_LEFT)
+        mode = UI_DASHBOARD;
+}
+
 // Teclas mientras se edita el número de la página. Girar cambia el valor;
 // pulsar lo confirma y deja marcada Listo (otro pulso lo usa); la pulsación
 // larga cancela y restaura el anterior.
@@ -614,6 +671,12 @@ static void ui_handle(const Event &evt)
         return;
     }
 
+    if (mode == UI_WIFI)
+    {
+        wifi_key(evt.value);
+        return;
+    }
+
     // En el dashboard: las funciones de la página; girar cambia de página y
     // la pulsación larga (o pulsar en una página sin funciones) abre el menú.
     if (mode == UI_DASHBOARD)
@@ -686,7 +749,7 @@ void ui_update(void)
         dirty = true;
     }
 
-    if (mode == UI_MENU && menu_get_state() != MENU_STATE_EDIT &&
+    if (((mode == UI_MENU && menu_get_state() != MENU_STATE_EDIT) || mode == UI_WIFI) &&
         now - last_activity > UI_TIMEOUT_MS)
     {
         mode = UI_DASHBOARD;
@@ -761,6 +824,12 @@ void ui_update(void)
         dirty = true;
     }
 
+    if (net_scan_revision() != wifi_seen_revision)
+    {
+        wifi_seen_revision = net_scan_revision();
+        dirty = true;
+    }
+
     const uint32_t revision = sampling_revision();
     const uint32_t pack_revision = packing_revision();
     const uint32_t blk_revision = bulk_revision();
@@ -794,6 +863,8 @@ void ui_update(void)
         count_page_render(&view);
     else if (mode == UI_DASHBOARD && page == DASH_POWER)
         power_render(&view);
+    else if (mode == UI_WIFI)
+        wifi_render(&view);
     else if (mode == UI_DASHBOARD)
         settings_render(&view);
     else

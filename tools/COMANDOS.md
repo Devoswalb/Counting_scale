@@ -85,7 +85,11 @@ el tiempo encendido (`Activo 3h12m`). Sus funciones abren los submenús de
 |---|---|
 | **Reloj** | Year, Month, Day, Hour, Minute, Second |
 | **Sleep** | Apagar tras (min sin uso; 0 = no). Abre ya editando el valor |
-| **Equipo** | Parar todo (`STOP`), Rearmar (`RESET`) y E/S (Salidas, Sensores, Recetas y Contadores) |
+| **WiFi** | Redes disponibles de mejor a peor señal (ver `WIFI`) |
+
+**Equipo** (Parar todo, Rearmar y E/S: Salidas, Sensores, Recetas y
+Contadores) queda en el menú: pulsación larga → Ajustes → Equipo, y como
+función de la página con FAULT o E-STOP.
 
 Con **FAULT o E-STOP** la pantalla salta a AJUSTES: el motivo (`Fallo: HW` /
 `Parada emergencia`), qué hacer, y las funciones **Rearmar** (ya marcada: un
@@ -499,30 +503,46 @@ Columnas de **piezas**: `sesion`, `i` (orden), `t_ms` (desde el inicio),
 
 Sin `SAVE`: el RTC conserva la hora. Sin RTC, la hora ajustada se pierde al reiniciar.
 
-### WIFI: red y dashboard web, id 0
+### WIFI: redes y dashboard web, ids 0..3
+
+Hasta **4 redes conocidas** (una por id). Al conectar, el equipo busca las
+redes disponibles y prueba las conocidas que están al alcance **de mejor a
+peor señal**; si una falla (clave, tiempo agotado), pasa a la siguiente. Si
+ninguna conecta, o la conexión se pierde, reintenta cada 10 s buscando de
+nuevo. Con una sola red conocida conecta directo (sirve para una red oculta).
 
 | Parámetro | Rango | Efecto |
 |---|---|---|
-| `SSID` | texto, 1..32 | Nombre de la red |
-| `PASS` | texto, 8..40 (`""` = red abierta) | Clave |
-| `STATE` | solo lectura | 0 OFF, 1 CONNECTING, 2 CONNECTED, 3 RETRY |
+| `SSID` | texto, 0..32 (`""` = borrar la red) | Nombre de la red `<n>` |
+| `PASS` | texto, 8..40 (`""` = red abierta) | Clave de la red `<n>` |
+| `SCAN` | 1 | Buscar las redes disponibles y listarlas |
+| `STATE` | solo lectura | 0 OFF, 1 CONNECTING, 2 CONNECTED, 3 RETRY, 4 SCANNING |
 
 | Comando | Efecto |
 |---|---|
-| `START WIFI 0` | Conectar y marcar la conexión al arrancar |
+| `SET WIFI <n> SSID "red"` / `PASS "clave"` | Red conocida `n` (0..3) |
+| `SET WIFI 0 SCAN 1` | Lista de redes: `WIFI *  -50 dBm "Planta"` (`*` conocida, `>` en uso, `open` sin clave) |
+| `START WIFI 0` | Conectar a la mejor conocida y marcar la conexión al arrancar |
 | `STOP WIFI 0` | Desconectar y desmarcar la conexión al arrancar |
-| `GET WIFI 0` | Estado, IP, señal, MAC, dirección del dashboard y de telnet |
-| `SAVE WIFI 0` | Guarda SSID, PASS y si conecta al arrancar |
+| `GET WIFI 0` | Estado, red en uso, IP, señal, MAC, redes conocidas (sin claves), dashboard y telnet |
+| `SAVE WIFI 0` | Guarda las 4 redes y si conecta al arrancar |
+
+**En la pantalla**: AJUSTES → **WiFi** muestra las redes disponibles de
+mejor a peor señal (`>` en uso, `*` conocida), tres por pantalla. Girar
+desplaza la lista, pulsar busca de nuevo, la pulsación larga vuelve. Las
+redes se cargan por consola (con el encoder no se escribe una clave).
 
 Con conexión: dashboard en `http://<IP>/`, esta guía en `http://<IP>/help`
 (enlace "Comandos" del dashboard) y estado en JSON en
 `http://<IP>/api/status` (de solo lectura). El dashboard descarga además el
-registro de campo como CSV (ver `LOG`). Si la red no aparece o se pierde, se
-reintenta cada 10 s; la máquina funciona igual con o sin red.
+registro de campo como CSV (ver `LOG`). La máquina funciona igual con o sin
+red.
 
 ```
 SET WIFI 0 SSID "Planta"
 SET WIFI 0 PASS "clave1234"
+SET WIFI 1 SSID "Celular"
+SET WIFI 1 PASS "otraclave"
 START WIFI 0
 SAVE WIFI 0
 ```

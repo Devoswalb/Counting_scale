@@ -10,7 +10,7 @@
 //   AJUSTES        14:32      línea 0: título y hora (sin hora: reloj sin ajustar)
 //   IP 192.168.1.40           línea 1: red ("WiFi apagada", "WiFi conectando"...)
 //   Senal -62dBm  Tel:si      línea 2: con red, señal y telnet; sin red, tiempo encendido
-//    Reloj Equipo  E/S        línea 3: funciones
+//    Reloj Sleep  WiFi        línea 3: funciones
 //
 // Con FAULT o E-STOP, las líneas 1 y 2 dicen el motivo y qué hacer, y la
 // primera función es Rearmar (ui.cpp la deja marcada).

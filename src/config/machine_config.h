@@ -75,13 +75,30 @@ typedef struct
     char steps[CONFIG_RECIPE_STEPS][CONFIG_RECIPE_STEP_LEN];
 } RecipeConfig;
 
-// Red WiFi. La clave se guarda en la NVS sin cifrar.
+// Redes WiFi conocidas (hasta CONFIG_WIFI_NETWORKS); se conecta a la de mejor
+// señal. Las claves se guardan en la NVS sin cifrar.
+#define CONFIG_WIFI_NETWORKS 4
+typedef struct
+{
+    char ssid[CONFIG_WIFI_SSID_LEN]; // "" = sin red
+    char pass[CONFIG_WIFI_PASS_LEN]; // "" = red abierta
+} WifiNetwork;
+
+// La red 0 va primero y con el formato de la versión 1 (una sola red): al
+// ampliar la sección se conserva la red ya guardada.
 typedef struct
 {
     char ssid[CONFIG_WIFI_SSID_LEN];
     char pass[CONFIG_WIFI_PASS_LEN];
-    uint8_t autostart; // 1 = conectar al arrancar
+    uint8_t autostart;                            // 1 = conectar al arrancar
+    WifiNetwork more[CONFIG_WIFI_NETWORKS - 1];   // redes 1..3
 } WifiConfig;
+
+// SSID y clave de la red `i` (0..CONFIG_WIFI_NETWORKS-1).
+inline char *wifi_config_ssid(WifiConfig &w, uint8_t i) { return i == 0 ? w.ssid : w.more[i - 1].ssid; }
+inline char *wifi_config_pass(WifiConfig &w, uint8_t i) { return i == 0 ? w.pass : w.more[i - 1].pass; }
+inline const char *wifi_config_ssid(const WifiConfig &w, uint8_t i) { return i == 0 ? w.ssid : w.more[i - 1].ssid; }
+inline const char *wifi_config_pass(const WifiConfig &w, uint8_t i) { return i == 0 ? w.pass : w.more[i - 1].pass; }
 
 // Contadores: solo la entrada asignada (la cuenta no se guarda).
 typedef struct

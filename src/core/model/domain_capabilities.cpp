@@ -246,12 +246,14 @@ static const DomainCapabilities domain_table[] =
             .id_range = {.min = 0, .max = CONFIG_RECIPE_COUNT - 1, .has_range = true}
          },
          {
-            // WiFi: SSID y PASS son textos (los valida el dominio); STATE, solo lectura.
+            // WiFi: una instancia por red conocida. SSID y PASS son textos (los
+            // valida el dominio); STATE, solo lectura; SCAN 1 busca redes.
             .domain = DOMAIN_WIFI,
             .supported_params_mask =
             BIT64(PARAM_STATE) |
             BIT64(PARAM_SSID) |
-            BIT64(PARAM_PASS),
+            BIT64(PARAM_PASS) |
+            BIT64(PARAM_SCAN),
             .supported_cmds_mask =
             BIT32(EVT_SET) |
             BIT32(EVT_GET) |
@@ -261,8 +263,57 @@ static const DomainCapabilities domain_table[] =
             .param_ranges =
             {
                 [PARAM_UNKNOW] = PARAM_UNUSED,
-                [PARAM_STATE] = {.min = 0, .max = 3, .max_step = 0, .has_range = true}},
-            .id_range = {.min = 0, .max = 0, .has_range = true}
+                [PARAM_STATE] = {.min = 0, .max = 4, .max_step = 0, .has_range = true},
+                [PARAM_SPEED] = PARAM_UNUSED,
+                [PARAM_DUTY] = PARAM_UNUSED,
+                [PARAM_TIME] = PARAM_UNUSED,
+                [PARAM_YEAR] = PARAM_UNUSED,
+                [PARAM_MONTH] = PARAM_UNUSED,
+                [PARAM_DAY] = PARAM_UNUSED,
+                [PARAM_HOUR] = PARAM_UNUSED,
+                [PARAM_MINUTE] = PARAM_UNUSED,
+                [PARAM_SECOND] = PARAM_UNUSED,
+                [PARAM_PULSE] = PARAM_UNUSED,
+                [PARAM_VALUE] = PARAM_UNUSED,
+                [PARAM_COUNTER] = PARAM_UNUSED,
+                [PARAM_LOW] = PARAM_UNUSED,
+                [PARAM_HIGH] = PARAM_UNUSED,
+                [PARAM_ACCEL] = PARAM_UNUSED,
+                [PARAM_POS] = PARAM_UNUSED,
+                [PARAM_MOVE] = PARAM_UNUSED,
+                [PARAM_RUN] = PARAM_UNUSED,
+                [PARAM_HOME] = PARAM_UNUSED,
+                [PARAM_ORIGIN] = PARAM_UNUSED,
+                [PARAM_LEVEL] = PARAM_UNUSED,
+                [PARAM_LINE1] = PARAM_UNUSED,
+                [PARAM_LINE2] = PARAM_UNUSED,
+                [PARAM_ADD] = PARAM_UNUSED,
+                [PARAM_STEP] = PARAM_UNUSED,
+                [PARAM_INSERT] = PARAM_UNUSED,
+                [PARAM_DELETE] = PARAM_UNUSED,
+                [PARAM_CYCLES] = PARAM_UNUSED,
+                [PARAM_SSID] = PARAM_UNUSED,
+                [PARAM_PASS] = PARAM_UNUSED,
+                [PARAM_INPUT] = PARAM_UNUSED,
+                [PARAM_TARGET] = PARAM_UNUSED,
+                [PARAM_TARE] = PARAM_UNUSED,
+                [PARAM_RSHORT] = PARAM_UNUSED,
+                [PARAM_ROVER] = PARAM_UNUSED,
+                [PARAM_BAGSD] = PARAM_UNUSED,
+                [PARAM_ACCEPT] = PARAM_UNUSED,
+                [PARAM_DOUBLE] = PARAM_UNUSED,
+                [PARAM_CAL] = PARAM_UNUSED,
+                [PARAM_FACTOR] = PARAM_UNUSED,
+                [PARAM_RAW] = PARAM_UNUSED,
+                [PARAM_VERIFY] = PARAM_UNUSED,
+                [PARAM_VBOOST] = PARAM_UNUSED,
+                [PARAM_VSPAN] = PARAM_UNUSED,
+                [PARAM_KREAL] = PARAM_UNUSED,
+                [PARAM_PIECES] = PARAM_UNUSED,
+                [PARAM_CV] = PARAM_UNUSED,
+                [PARAM_NOISE] = PARAM_UNUSED,
+                [PARAM_SCAN] = {.min = 1, .max = 1, .max_step = 0, .has_range = true}},
+            .id_range = {.min = 0, .max = CONFIG_WIFI_NETWORKS - 1, .has_range = true}
          },
          {
             // Contadores: STATE (en marcha) es de solo lectura.

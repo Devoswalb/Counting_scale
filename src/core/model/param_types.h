@@ -62,6 +62,7 @@ typedef enum
     PARAM_PIECES,    // granel: piezas de la muestra en bloque
     PARAM_CV,        // granel: CV supuesto de las piezas, en décimas de %
     PARAM_NOISE,     // granel: ruido de la balanza, en mg
+    PARAM_SCAN,      // WiFi: buscar las redes disponibles
     PARAM_COUNT
 } ParamType;
 

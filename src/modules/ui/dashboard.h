@@ -16,8 +16,9 @@
 // 1 Granel: conteo a granel; funciones según la etapa (modules/ui/bulk_page.h).
 // 2 Conteo: muestreo y conteo de paquetes; funciones según la etapa
 //   (modules/ui/count_page.h).
-// 3 Ajustes: hora, red y estado del equipo; funciones Reloj, Equipo y E/S, o
-//   Rearmar con FAULT / E-STOP (modules/ui/settings_page.h).
+// 3 Ajustes: hora, red y estado del equipo; funciones Reloj, Sleep y WiFi
+//   (redes disponibles, modules/ui/wifi_page.h), o Rearmar y Equipo con
+//   FAULT / E-STOP (modules/ui/settings_page.h).
 // 4 Apagar: Apagar con confirmación (modules/ui/power_page.h). La última, a un
 //   giro a la izquierda de Balanza.
 

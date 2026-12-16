@@ -44,6 +44,7 @@
 #include "modules/ui/dashboard.h"
 #include "modules/ui/settings_page.h"
 #include "modules/ui/power_page.h"
+#include "modules/ui/wifi_page.h"
 #include "modules/ui/scale_page.h"
 #include "modules/system/system.h"
 #include "modules/display/display_select.h"
@@ -1812,12 +1813,11 @@ static void test_wifi_domain()
     check(console_error_count() == 1 && net_state() == NET_OFF, "START sin SSID: error");
 
     reset_console_capture();
-    machine_wifi_handle(wifi_event(EVT_SET, PARAM_SSID, ""));
     machine_wifi_handle(wifi_event(EVT_SET, PARAM_SSID, "123456789012345678901234567890123"));
     machine_wifi_handle(wifi_event(EVT_SET, PARAM_SSID, "Ca\xC3\xB1o"));
     machine_wifi_handle(wifi_event(EVT_SET, PARAM_PASS, "corta"));
     machine_wifi_handle(wifi_event(EVT_SET, PARAM_STATE, "1"));
-    check(console_error_count() == 5 && fake_config.wifi.ssid[0] == '\0', "valores inválidos rechazados");
+    check(console_error_count() == 4 && fake_config.wifi.ssid[0] == '\0', "valores inválidos rechazados");
 
     machine_wifi_handle(wifi_event(EVT_SET, PARAM_SSID, "Planta"));
     machine_wifi_handle(wifi_event(EVT_SET, PARAM_PASS, "secreta123"));
@@ -1829,7 +1829,8 @@ static void test_wifi_domain()
           "START conecta y marca conectar al arrancar");
     reset_console_capture();
     machine_wifi_handle(wifi_event(EVT_GET));
-    check(logged("WIFI STATE=CONNECTING SSID=\"Planta\" PASS=set AUTO=1 UNSAVED") && !logged("secreta123"),
+    check(logged("WIFI STATE=CONNECTING SSID=\"Planta\" AUTO=1 UNSAVED") &&
+              logged("WIFI 0 SSID=\"Planta\" PASS=set") && !logged("secreta123"),
           "GET informa sin mostrar la clave");
     machine_wifi_handle(wifi_event(EVT_SAVE));
     check(config_saves == 1, "SAVE guarda");
@@ -1852,6 +1853,67 @@ static void test_wifi_domain()
     domain_wifi_init();
     check(net_state() == NET_CONNECTING && fake_wifi_begins() == 1, "con red guardada conecta al arrancar");
     net_stop();
+
+    // Varias redes: busca y elige la de mejor señal.
+    Event e2 = wifi_event(EVT_SET, PARAM_SSID, "Taller");
+    e2.id = 2;
+    machine_wifi_handle(e2);
+    e2 = wifi_event(EVT_SET, PARAM_PASS, "otraclave9");
+    e2.id = 2;
+    machine_wifi_handle(e2);
+    check(strcmp(fake_config.wifi.more[1].ssid, "Taller") == 0 && strcmp(fake_config.wifi.more[1].pass, "otraclave9") == 0,
+          "red 2 guardada en su lugar");
+    fake_wifi_reset();
+    fake_wifi_add_network("Vecino", -40);
+    fake_wifi_add_network("Planta", -75);
+    fake_wifi_add_network("Taller", -52);
+    machine_wifi_handle(wifi_event(EVT_START));
+    check(net_state() == NET_SCANNING && fake_wifi_scans() == 1 && fake_wifi_begins() == 0,
+          "varias redes: primero busca");
+    net_update();
+    check(net_state() == NET_SCANNING, "busca sin bloquear");
+    fake_wifi_finish_scan();
+    net_update();
+    check(net_state() == NET_CONNECTING && fake_wifi_ssid() == "Taller" && fake_wifi_pass() == "otraclave9" &&
+              strcmp(net_ssid(), "Taller") == 0,
+          "conecta a la conocida de mejor señal");
+    reset_console_capture();
+    fake_wifi_set_status(WIFI_DRV_FAILED);
+    net_update();
+    check(net_state() == NET_CONNECTING && fake_wifi_ssid() == "Planta" && logged("trying the next one"),
+          "si falla, prueba la siguiente");
+    fake_wifi_set_status(WIFI_DRV_FAILED);
+    net_update();
+    check(net_state() == NET_RETRY, "ninguna conecta: espera para reintentar");
+    fake_now += NET_RETRY_MS;
+    net_update();
+    check(net_state() == NET_SCANNING && fake_wifi_scans() == 2, "el reintento busca de nuevo");
+    net_stop();
+
+    // Búsqueda pedida por consola, con la WiFi apagada.
+    fake_wifi_reset();
+    fake_wifi_add_network("Planta", -70);
+    fake_wifi_add_network("Libre", -60, true);
+    fake_wifi_add_network("Planta", -50); // otro punto de acceso de la misma red
+    reset_console_capture();
+    Event scan = wifi_event(EVT_SET, PARAM_SCAN);
+    scan.value = 1;
+    machine_wifi_handle(scan);
+    check(logged("WIFI scanning...") && net_scan_state() == NET_SCAN_RUNNING && fake_wifi_radio_on(),
+          "SCAN enciende la radio y busca");
+    fake_wifi_finish_scan();
+    net_update();
+    check(net_scan_state() == NET_SCAN_DONE && net_scan_count() == 2 && strcmp(net_scan_entry(0)->ssid, "Planta") == 0 &&
+              net_scan_entry(0)->rssi == -50 && net_scan_entry(1)->open,
+          "resultados de mejor a peor señal, sin repetir SSID");
+    check(logged("WIFI scan: 2 networks") && logged("WIFI *  -50 dBm \"Planta\"") &&
+              logged("WIFI    -60 dBm open \"Libre\"") && !fake_wifi_radio_on(),
+          "lista en la consola (* conocida) y la radio se apaga");
+
+    e2 = wifi_event(EVT_SET, PARAM_SSID, "");
+    e2.id = 2;
+    machine_wifi_handle(e2);
+    check(fake_config.wifi.more[1].ssid[0] == '\0' && fake_config.wifi.more[1].pass[0] == '\0', "SSID vacío borra la red");
 }
 
 static bool json_balanced(const char *s)
@@ -2038,7 +2100,7 @@ static void test_dashboard()
     net_init();
     telnet_set_password("");
 
-    static const char *const NORMAL[] = {"Reloj", "Sleep", "Equipo"};
+    static const char *const NORMAL[] = {"Reloj", "Sleep", "WiFi"};
     static const char *const STOPPED[] = {"Rearmar", "Equipo"};
     MenuView view;
     settings_page_render(NORMAL, 3, -1, &view);
@@ -2047,8 +2109,8 @@ static void test_dashboard()
           "ajustes: título (sin hora: reloj sin ajustar)");
     check(strcmp(view.lines[1], "WiFi apagada") == 0 && strcmp(view.lines[2], "Activo 3h12m") == 0,
           "ajustes: sin red, tiempo encendido");
-    check(strstr(view.lines[3], "Reloj") && strstr(view.lines[3], "Sleep") && strstr(view.lines[3], "Equipo"),
-          "ajustes: funciones Reloj, Sleep y Equipo");
+    check(strstr(view.lines[3], "Reloj") && strstr(view.lines[3], "Sleep") && strstr(view.lines[3], "WiFi"),
+          "ajustes: funciones Reloj, Sleep y WiFi");
 
     net_start("Planta", "secreta123");
     fake_wifi_set_status(WIFI_DRV_CONNECTED);
@@ -2099,6 +2161,19 @@ static void test_dashboard()
           "apagar: primer pulso, Apagar marcada y símbolo en negativo");
     power_page_format(PowerBusy::NONE, true, ARMED, 2, 1, &view);
     check(!view.big_hl && strcmp(view.lines[1], "Pulse para cancelar") == 0, "apagar: girar pasa a Cancelar");
+    const WifiRow rows[] = {{"Taller", -48, '>'}, {"Planta_de_produccion", -67, '*'}, {"Vecino", -81, ' '},
+                            {"Otro", -90, ' '}};
+    wifi_page_format(false, false, rows, 4, 0, &view);
+    check_widths(view, "redes: 4 líneas de 20 como máximo");
+    check(strncmp(view.lines[0], "REDES WIFI", 10) == 0 && view.lines[0][strlen(view.lines[0]) - 1] == '4' &&
+              strncmp(view.lines[1], ">Taller", 7) == 0 && strstr(view.lines[1], "-48dB") &&
+              strncmp(view.lines[2], "*Planta_de_pr", 13) == 0 && strstr(view.lines[2], "-67dB"),
+          "redes: marca, nombre recortado y señal");
+    wifi_page_format(false, false, rows, 4, 9, &view);
+    check(strncmp(view.lines[3], " Otro", 5) == 0, "redes: el desplazamiento se limita al final");
+    wifi_page_format(true, false, rows, 0, 0, &view);
+    check(strstr(view.lines[0], "buscando") && strcmp(view.lines[1], "Buscando redes...") == 0, "redes: buscando");
+
     power_warning_format(25, &view);
     check_widths(view, "aviso de apagado automático: 4 líneas de 20 como máximo");
     check(strcmp(view.lines[2], "en 25 s") == 0, "aviso de apagado automático: segundos restantes");

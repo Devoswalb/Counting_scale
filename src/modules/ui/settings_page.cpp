@@ -32,6 +32,8 @@ static void network_lines(MenuView *view)
         page_line(view->lines[1], "IP %s", ip);
     else if (net == NET_CONNECTING)
         page_line(view->lines[1], "WiFi conectando");
+    else if (net == NET_SCANNING)
+        page_line(view->lines[1], "WiFi buscando red");
     else if (net == NET_RETRY)
         page_line(view->lines[1], "WiFi reintentando");
     else

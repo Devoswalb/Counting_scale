@@ -15,7 +15,7 @@ static const char *const PARAM_NAMES[] = {
     "TARGET", "TARE", "RSHORT", "ROVER", "BAGSD", "ACCEPT",
     "DOUBLE", "CAL", "FACTOR", "RAW",
     "VERIFY", "VBOOST", "VSPAN", "KREAL",
-    "PIECES", "CV", "NOISE"};
+    "PIECES", "CV", "NOISE", "SCAN"};
 
 static_assert(sizeof(DOMAIN_NAMES) / sizeof(DOMAIN_NAMES[0]) == DOMAIN_COUNT,
               "DOMAIN_NAMES debe tener un nombre por cada DomainType");
